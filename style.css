@@ -745,3 +745,18 @@ html:not(.dark) [data-component-part="code-block-root"] .line-diff.line-remove::
   color: #F33B3B !important; border-left-color: rgba(243,59,59,.8) !important;   /* Lava 600 */
   background: rgba(243,59,59,.15) !important;
 }
+
+
+/* ---- Dark mode code: no navy. Code blocks sit on the page background (#131415) and keep their
+   border; inline code is a neutral chip. Mirrors the light-mode code rules above. ---- */
+.dark :not(pre) > code,
+.dark kbd,
+.dark samp {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.dark pre,
+.dark pre code { background-color: transparent !important; }
+.dark .code-group,
+.dark div.code-block,
+.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #131415 !important; }
+.dark :is(.code-block, .code-group) { border-color: rgba(255, 255, 255, 0.1) !important; }
