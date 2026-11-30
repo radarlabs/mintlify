@@ -5,12 +5,12 @@ const RADAR_DEMO_KEY = 'org_test_pk_7e1e22718af02cb9ed4a01233556999c2c02c947';
 
 const RADAR_DEMO_ASSETS = {
   css: [
-    'https://js.radar.com/maps/v1.2.0/radar-maps.css',
+    'https://js.radar.com/maps/v1.1.0/radar-maps.css',
     'https://js.radar.com/autocomplete/v1.2.0/radar-autocomplete.css',
   ],
   js: [
     'https://js.radar.com/v5.3.0/radar.min.js',
-    'https://js.radar.com/maps/v1.2.0/radar-maps.min.js',
+    'https://js.radar.com/maps/v1.1.0/radar-maps.min.js',
     'https://js.radar.com/autocomplete/v1.2.0/radar-autocomplete.min.js',
   ],
 };
