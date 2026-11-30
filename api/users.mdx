@@ -32,6 +32,13 @@ A user represents a user tracked in your project. You can reference a user by Ra
 | `foreground` | boolean | `true` if the user's current location was updated in the foreground, `false` if it was updated in the background. |
 | `stopped` | boolean | `true` if the user's current location was updated while stopped, `false` if it was updated while moving. |
 | `deviceType` | string | The user's device type. One of `iOS`, `Android`, or `Web`. |
+| `xPlatformType` | string | The framework the SDK runs in, such as `Native`, `Capacitor`, or `ReactNative`. |
+| `deviceOS` | string | The operating system version of the user's device, for example `15`. |
+| `deviceMake` | string | The manufacturer of the user's device, for example `samsung`. |
+| `deviceModel` | string | The model of the user's device, for example `SM-S916U`. |
+| `sdkVersion` | string | The version of the Radar SDK that sent the last update, for example `3.21.2`. |
+| `userAgent` | string | The user agent string of the app or browser. |
+| `sessionId` | string | Radar's ID for the app session. |
 | `createdAt` | ISO 8601 string | The datetime when the user was created. |
 | `updatedAt` | ISO 8601 string | The datetime when the user's location was last updated. |
 | `geofences` | array of objects | The user's current [geofences](/api/geofences#geofence-object). |
