@@ -6,7 +6,7 @@ description: "Install and configure the Radar fraud plugin on iOS, Android, web,
 Verified location checks (`Radar.trackVerified()`) and device risk checks (`Radar.revealRisk()`) need a fraud plugin in addition to the core SDK. At the end of this page, the plugin is installed for your platform, device attestation is configured, and a verified location check returns a token instead of `ERROR_PLUGIN`.
 
 <Info>
-  Fraud is available on the [Enterprise plan](https://radar.com/pricing).
+  Fraud detection and verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
 Before you test, enable Fraud for your project under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard.
@@ -245,19 +245,9 @@ With script tags, load the plugin after the core SDK. The plugin bundle register
 
 The plugin's methods are on `Radar.fraud`, for example `Radar.fraud.trackVerified()`. The same methods on `Radar`, such as `Radar.trackVerified()`, still work and are deprecated.
 
-### Choose the companion app or the no-download path
+### Companion app and no-download paths
 
-The web plugin supports two paths.
-
-| | Companion app | No-download |
-| --- | --- | --- |
-| How it runs | The page talks to the Radar Verify app running on the user's computer. | The check runs in the browser. |
-| What the user installs | [Radar Verify for Mac](https://app.radar-verify.com/mac/latest) or [Radar Verify for Windows](https://app.radar-verify.com/windows/latest) | Nothing |
-| Signals | Adds remote desktop detection for the `sharing` flag, more advanced `mocked` and `proxy` detection, and more stable device IDs. | Browser signals only. |
-| How to select it | Default. `skipVerifyApp` is `false`. | Pass `skipVerifyApp: true`. |
-| When the app is missing | The call fails with `ERROR_VERIFY_APP` (`RadarVerifyAppError`). | Not applicable |
-
-Pass `skipVerifyApp` to `Radar.fraud.trackVerified()`, `Radar.fraud.startTrackingVerified()`, and `Radar.fraud.getVerifiedLocationToken()`. Use the same value in all three.
+By default, the web plugin runs a check through the Radar Verify companion app on the user's computer. Pass `skipVerifyApp: true` to run the check in the browser instead, with nothing for the user to install. To decide which path fits your product, and for download links, see [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path).
 
 To customize the Radar Verify installer or branding, contact your Radar account team.
 
@@ -294,7 +284,7 @@ Radar.fraud.trackVerified(params?: RadarTrackVerifiedParams): Promise<RadarTrack
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `skipVerifyApp` | boolean | `false` | `false` runs the check through the Radar Verify companion app. `true` runs the check in the browser. See [Choose the companion app or the no-download path](#choose-the-companion-app-or-the-no-download-path). |
+| `skipVerifyApp` | boolean | `false` | `false` runs the check through the Radar Verify companion app. `true` runs the check in the browser. See [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path). |
 | `reason` | string | None | A label for why you ran the check. See [Request parameters](#request-parameters). |
 | `transactionId` | string | None | Your identifier for the action the check protects. See [Request parameters](#request-parameters). |
 | `userId` | string | The value set with `Radar.setUserId()` | A stable unique ID for the user. A value you pass here is saved as the user ID for later calls. |
@@ -839,7 +829,7 @@ On iOS and Android, a check can also range nearby beacons. Pass `beacons: true` 
 
 ## Desktop apps
 
-A native macOS or Windows app runs the check itself with the Radar Verify SDK, without the web SDK or the companion app. The desktop SDKs differ from the mobile and web SDKs in three ways:
+A native macOS or Windows app runs the check itself with the Mac or Windows SDK, without the web SDK or the companion app. The desktop SDKs differ from the mobile and web SDKs in three ways:
 
 - **Call setup first**: Call `RadarVerify.setup()` on macOS, or `Radar.Setup()` on Windows (`using RadarVerify;`), once at launch before the first check. On macOS it requests location permission, on Windows it checks it, and on both it warms up location services.
 - **Pass identity on each call**: There is no separate initialize, `setUserId()`, or `setProduct()` call. Pass the publishable key, user ID, and product to each `RadarVerify.trackVerified(...)` call on macOS, or `Radar.TrackVerified()` call on Windows.
@@ -858,7 +848,7 @@ Both SDKs take the same parameters:
 | `expectedStateCode` | string | No | The state code you expect the user to be in. |
 | `metadata` | object | No | Custom key-value pairs for the user. |
 
-Your backend validates a desktop token the same way as any other. For the complete macOS and Windows examples, see [Verify from a native desktop app](/geo-compliance/gaming#verify-from-a-native-desktop-app).
+Your backend validates a desktop token the same way as any other. For the complete macOS and Windows examples, see [Verify from a native desktop app](/geo-compliance/verify-location#verify-from-a-native-desktop-app).
 
 ## See also
 

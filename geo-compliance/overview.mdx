@@ -7,7 +7,7 @@ description: "Run one Radar verified location check end to end, and read the pas
 Geo-compliance verifies that a user is in a location where your product is allowed, and that the location can be trusted. At the end of this quickstart, your app runs one verified location check, your backend verifies the returned geolocation token and reads `passed`, and you have seen both a passed and a failed check.
 
 <Info>
-  Fraud is available on the [Enterprise plan](https://radar.com/pricing).
+  Fraud detection and verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
 ## Quickstart
@@ -366,21 +366,15 @@ A check produces four separate facts. They aren't interchangeable:
 
 Perform a protected action only when the last statement holds.
 
-## Choose a guide
+## Next steps
 
-<CardGroup cols={2}>
-  <Card title="Gaming" icon="dice" href="/geo-compliance/gaming">
-    Sportsbooks, casinos, daily fantasy sports, prediction markets, and sweepstakes: products, when to check, the web path, and testing.
-  </Card>
-  <Card title="Non-gaming use cases" icon="location-dot" href="/geo-compliance/non-gaming">
-    Verify presence in a region, at a store or workplace, or near an expected address.
-  </Card>
-</CardGroup>
+For products, when to run checks, the companion app, and desktop apps, see [Verify location for compliance](/geo-compliance/verify-location).
 
 To assess device and network risk without a location requirement, start with [Fraud overview and quickstart](/fraud/overview) instead.
 
 ## See also
 
+- [Verify location for compliance](/geo-compliance/verify-location): the full implementation guide.
 - [Geolocation token schema](/api/geolocation-tokens): token validation, every field, [failure reasons](/api/geolocation-tokens#failure-reasons), and [expiry](/api/geolocation-tokens#expiry).
 - [Fraud plugin setup](/sdk/fraud): install and initialize the fraud plugin on each platform.
 - [Understand foreground and background location permissions](/fundamentals/location-permissions)

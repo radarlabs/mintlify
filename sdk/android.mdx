@@ -981,25 +981,6 @@ Radar.updateCurrentTripLeg(
 )
 ```
 
-### Context
-
-Context is what Radar knows about a location: its geofences, place, regions, and beacons. See [Understand geofences, places, regions, beacons, and fraud context](/fundamentals/context-types).
-
-To get the geofences, place, and regions for a location without sending device or user identifiers to the server, call:
-
-```kotlin
-Radar.getContext(callback: RadarContextCallback)
-Radar.getContext(location: Location, callback: RadarContextCallback)
-```
-
-The first form gets the device's current location first. `onComplete` receives `(status: RadarStatus, location: Location?, context: RadarContext?)`. `RadarContext` has `geofences`, `place`, `country`, `state`, `dma`, and `postalCode`. For example:
-
-```kotlin
-Radar.getContext { status, location, context ->
-    // do something with context?.geofences
-}
-```
-
 ### Geocoding
 
 With the [forward geocoding API](/api/geocoding), geocode an address, converting address to coordinates:

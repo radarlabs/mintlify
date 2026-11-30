@@ -412,17 +412,7 @@ Beacon ranging needs Bluetooth permission and native setup. See [Track indoor lo
 
 ### Other APIs
 
-The package also exposes context, geocoding, search, routing, and conversion APIs.
-
-#### Context
-
-Get context for the device location:
-
-```csharp
-var (status, location, context) = await Radar.GetContext();
-```
-
-Pass a `RadarLocation` to use a location you already have. `context` has `Geofences`, `Place`, `Country`, `State`, `Dma`, and `PostalCode`.
+The package also exposes geocoding, search, routing, and conversion APIs.
 
 #### Geocoding
 

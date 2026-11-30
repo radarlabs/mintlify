@@ -15,10 +15,8 @@ A backend can't manufacture a verified client-location result: the check runs on
 
 | What you want to do | Platforms | What you get back | Guide |
 | --- | --- | --- | --- |
-| Allow sportsbook, casino, or fantasy play only in permitted jurisdictions | iOS, Android, React Native, web, macOS, Windows | Signed geolocation token | [Verify location eligibility for sportsbooks, casinos, and fantasy](/geo-compliance/gaming) |
-| Confirm a user is in a region, at a store or workplace, or near an address | iOS, Android, React Native, web | Signed geolocation token | [Verify location for non-gaming use cases](/geo-compliance/non-gaming) |
-| Assess logins, registrations, and promotion redemptions | iOS, Android, React Native, web | Risk assessment with a signed token | [Prevent account takeover, new account fraud, and promo abuse](/fraud/account-fraud) |
-| Check a payment or withdrawal, and verify location only when risk calls for it | iOS, Android, React Native, web | Risk assessment, then a signed geolocation token | [Detect risky transactions and verify precise location](/fraud/risky-transactions) |
+| Allow sportsbook, casino, fantasy, or predictions play only in permitted jurisdictions | iOS, Android, React Native, web, macOS, Windows | Signed geolocation token | [Verify location for compliance](/geo-compliance/verify-location) |
+| Assess logins, registrations, promotion redemptions, payments, and withdrawals, and verify location when risk calls for it | iOS, Android, React Native, web | Risk assessment with a signed token, then a signed geolocation token | [Assess risk and verify location](/fraud/assess-risk) |
 | Know when a user enters, dwells in, or leaves a store or venue | iOS, Android, web | `user.geofences`, `user.place`, and events | [Detect geofence events and place visits](/geofencing/geofences-and-places) |
 | Track a customer, driver, or worker to a destination | iOS, Android, React Native | Trip status, ETA, and arrival events | [Track pickups, deliveries, and workers](/geofencing/trips) |
 | Detect presence indoors, where GPS isn't precise enough | iOS, Android, React Native | `user.beacons` and beacon events | [Track indoor location with beacons](/geofencing/beacons) |

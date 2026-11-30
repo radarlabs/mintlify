@@ -1,12 +1,12 @@
 ---
 title: "Maps overview and quickstart"
 sidebarTitle: "Overview and quickstart"
-description: "Make your first Radar Maps request, display a map, and find the guide for maps, store locators, addresses, search, and routing."
+description: "Make your first geocoding request, display a map, and find the guide for maps, store locators, addresses, search, and routing."
 ---
 
 import { RadarMapDemo } from '/snippets/radar-demos.jsx';
 
-Radar Maps gives you base maps, geocoding, address autocomplete and validation, search, and routing behind one publishable key. By the end of this page you have made one geocoding request and rendered one map.
+Radar gives you base maps, geocoding, address autocomplete and validation, search, and routing behind one publishable key. By the end of this page you have made one geocoding request and rendered one map.
 
 <RadarMapDemo center={[-73.9867, 40.7041]} markerText="20 Jay St" />
 
@@ -117,8 +117,8 @@ Radar Maps gives you base maps, geocoding, address autocomplete and validation, 
 | Capability | What it does | Guide | Reference |
 | --- | --- | --- | --- |
 | Map display | Interactive vector maps on the web and in native apps, plus static map images. | [Display maps](/maps/maps) | [Maps API](/api/maps), [Web SDK](/sdk/web) |
-| Address tools | Autocomplete as a user types, forward and reverse geocoding, IP geocoding, and address validation. | [Autocomplete, geocode, and validate addresses](/maps/addresses) | [Geocoding API](/api/geocoding), [Search API](/api/search) |
-| Search | Find your own locations (geofences) or places near a point. | [Build store locators](/maps/store-locators) | [Search API](/api/search) |
+| Address tools | Autocomplete as a user types, forward and reverse geocoding, IP geocoding, and address validation. | [Autocomplete, geocode, and validate addresses](/maps/addresses) | [Geocoding API](/api/geocoding), [Autocomplete API](/api/search#autocomplete) |
+| Search | Find your own locations (geofences) or places near a point. | [Build store locators](/maps/store-locators) | [Search geofences](/api/search#search-geofences), [Search places](/api/search#search-places) |
 | Routing | Distance and duration, matrices, directions, route matching, and route optimization. | [Build store locators](/maps/store-locators#show-route-distance-and-travel-time) | [Routing API](/api/routing) |
 
 Radar map data comes from [OpenStreetMap](https://www.openstreetmap.org). The interactive map component is built on [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/), so MapLibre options, events, and plugins work with it.
@@ -137,10 +137,10 @@ Radar map data comes from [OpenStreetMap](https://www.openstreetmap.org). The in
   </Card>
 </CardGroup>
 
-## Migrate to Radar Maps
+## Migrate to Radar
 
 For a web page built on the Google Maps JavaScript API, replace the Google Maps script tag with the Radar [Migration SDK](/maps/migration-sdk) script tag, and existing `google.maps` calls are served by Radar. The Migration SDK is a compatibility layer, so test every map interaction, control, and overlay after the swap.
 
-Google web services (geocoding, places, routes) aren't covered by the Migration SDK. Port each call to the matching operation in the [Geocoding API](/api/geocoding), [Search API](/api/search), or [Routing API](/api/routing).
+Google web services (geocoding, places, routes) aren't covered by the Migration SDK. Port each call to the matching operation in the [Geocoding API](/api/geocoding), [Autocomplete API](/api/search), or [Routing API](/api/routing).
 
 There's no migration SDK for Mapbox, MapLibre, or Leaflet. Point your existing map at a Radar style URL, or move to the Radar web SDK. See [Compatibility](/maps/maps#compatibility).

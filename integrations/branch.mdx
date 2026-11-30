@@ -124,7 +124,7 @@ Create a geofence in the Radar Test environment. Run a test build of your app th
 
 In the **Branch** section, **View integration logs** shows the request with a success response and the Branch key redacted. In the request, `name` is `entered_geofence` and `user_data` has the `idfv` or `android_id` of your test device. In Branch's test environment, the `entered_geofence` custom event has your geofence's `geofence_external_id` in its custom data.
 
-You can also generate the event with the [Tracking API](/api/tracking) by sending `deviceType=iOS` or `deviceType=Android`. Branch attributes the event only if the `deviceId` you send is an identifier that Branch has already seen. For skipped and rejected requests, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
+You can also generate the event with the [Track API](/api/tracking) by sending `deviceType=iOS` or `deviceType=Android`. Branch attributes the event only if the `deviceId` you send is an identifier that Branch has already seen. For skipped and rejected requests, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
 ## Limitations
 

@@ -150,7 +150,7 @@ See [Track indoor location with beacons](/geofencing/beacons).
 Fraud context reports whether Radar can trust the location and the device behind it. Radar checks for a mocked or spoofed location, movement that is too far too fast, a known proxy or VPN, screen sharing or remote control, a compromised device or app, and a location that is too inaccurate to rely on. Your app requests the checks with `Radar.trackVerified()`.
 
 <Info>
-  Fraud is available on the [Enterprise plan](https://radar.com/pricing).
+  Fraud detection and verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
 The user's `fraud` field has one boolean flag for each check, the overall result in `passed`, and the last time each flag was raised:
@@ -246,7 +246,6 @@ Every context type is written to the same user object, so you read all of them i
 | --- | --- |
 | `Radar.trackOnce()` and `Radar.startTracking()` | The updated user and the events from that update. |
 | `Radar.trackVerified()` | The user with `fraud`, and a signed token that your backend validates. See [Geolocation token schema](/api/geolocation-tokens). |
-| `Radar.getContext()` and `GET /v1/context` | Geofences, places, and regions for a coordinate, without creating or updating a user and without generating events. |
 | `POST /v1/track` | The updated user and the events generated, for a location you send. See [Track](/api/tracking#track). |
 | `GET /v1/users/:id` | The user's most recent context, read from your backend. See [User object](/api/users#user-object). |
 | [Webhooks](/integrations/webhooks) and event integrations | The events from one update and the user's state after that update. See [Event object](/api/events#event-object). |

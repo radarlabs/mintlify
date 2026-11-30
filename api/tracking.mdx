@@ -1,18 +1,17 @@
 ---
-title: "Tracking API"
-description: "Reference for Radar's track and context endpoints, which send a location update and return the user, events, and location context."
+title: "Track API"
+description: "Reference for Radar's track endpoint, which sends a location update and returns the user and the events the update generated."
 ---
 
-Use the Tracking API to send a location update for a user and get back the user's current state and any events the update generated, or to get location context for a coordinate without creating a user.
+Use the Track API to send a location update for a user and get back the user's current state and any events the update generated.
 
 | Operation | Endpoint | Authentication |
 | --- | --- | --- |
 | [Track](#track) | `POST /v1/track` | Publishable key |
-| [Get context](#get-context) | `GET /v1/context` | Publishable key |
 
 The base URL is `https://api.radar.io`. Send your API key in the `Authorization` header. For key types, the error format, and rate limits, see [Authentication, errors, and rate limits](/api/fundamentals).
 
-On iOS and Android, use the [SDK](/sdk/sdk) to track users in the foreground or in the background. The SDK calls these endpoints for you and handles permissions, batching, and offline replay. Call the endpoints directly only when you can't use an SDK, for example from a device or backend that already has a location.
+On iOS and Android, use the [SDK](/sdk/sdk) to track users in the foreground or in the background. The SDK calls this endpoint for you and handles permissions, batching, and offline replay. Call the endpoint directly only when you can't use an SDK, for example from a device or backend that already has a location.
 
 ## Track
 
@@ -187,96 +186,6 @@ A `400` response looks like this:
   }
 }
 ```
-
-## Get context
-
-Gets location context for a coordinate: the geofences that contain it, and the place and regions when those features are enabled. This operation doesn't create or update a user and doesn't generate events.
-
-- **Endpoint**: `GET /v1/context`
-- **Authentication**: Publishable key
-- **Rate limit**: 100 requests per second
-- **Used by**: [Detect geofence events and place visits](/geofencing/geofences-and-places)
-
-In the SDKs, this operation is `Radar.getContext()`.
-
-### Query parameters
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `coordinates` | string | Yes | The coordinates to get context for, in the format `latitude,longitude`. |
-
-### Response
-
-A `200` response contains `meta` and a `context` object:
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `live` | boolean | `true` if the request used a live key, `false` if it used a test key. |
-| `geofences` | array of objects | The [geofences](/api/geofences#geofence-object) that contain the coordinates. Empty if there are none. |
-| `place` | object | When Places is enabled, the place at the coordinates. Omitted if there is none. |
-| `country` | object | When Regions is enabled, the country for the coordinates. |
-| `state` | object | When Regions is enabled, the state for the coordinates. |
-| `dma` | object | When Regions is enabled, the DMA (market area) for the coordinates. |
-| `postalCode` | object | When Regions is enabled, the postal code for the coordinates. |
-
-Fields for features that aren't enabled, or that have no match at the coordinates, are omitted.
-
-### Example
-
-This request gets context for a coordinate.
-
-```bash
-curl "https://api.radar.io/v1/context?coordinates=40.78382,-73.97536" \
-  -H "Authorization: prj_live_pk_..."
-```
-
-Radar returns this response:
-
-```json
-{
-  "meta": {
-    "code": 200
-  },
-  "context": {
-    "live": true,
-    "geofences": [
-      {
-        "_id": "56db1f4613012711002229f5",
-        "tag": "store",
-        "externalId": "store-42",
-        "description": "Store 42",
-        "metadata": {
-          "parking": false
-        }
-      }
-    ],
-    "country": {
-      "code": "US",
-      "name": "United States"
-    },
-    "state": {
-      "code": "NY",
-      "name": "New York"
-    },
-    "dma": {
-      "code": "501",
-      "name": "New York"
-    },
-    "postalCode": {
-      "code": "10024",
-      "name": "10024"
-    }
-  }
-}
-```
-
-### Errors
-
-| Status | Meaning | What to do |
-| --- | --- | --- |
-| `400` | `coordinates` is missing or isn't a valid `latitude,longitude` pair. | Fix the request before you retry. |
-| `401` | The API key is missing or invalid. | Send a valid API key in the `Authorization` header. |
-| `429` | The rate limit was exceeded. | Retry with backoff. See [Rate limits](/api/fundamentals#rate-limits). |
 
 ## See also
 

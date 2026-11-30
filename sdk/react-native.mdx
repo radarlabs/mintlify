@@ -577,18 +577,7 @@ On Android, motion activity needs the `ACTIVITY_RECOGNITION` permission. With Ex
 
 ### Other APIs
 
-The module also exposes context, geocoding, search, routing, and conversion APIs. Each returns a promise and rejects with a status string on failure.
-
-#### Context
-
-Context is what Radar knows about a location: its geofences, place, regions, and beacons. See [Understand geofences, places, regions, beacons, and fraud context](/fundamentals/context-types).
-
-`Radar.getContext(location?)` resolves to `{ status, location, context }` for the device location or for a location you pass:
-
-```javascript
-const result = await Radar.getContext({ latitude: 40.783826, longitude: -73.975363 });
-// result.context.geofences, result.context.place, result.context.country
-```
+The module also exposes geocoding, search, routing, and conversion APIs. Each returns a promise and rejects with a status string on failure.
 
 #### Geocoding
 

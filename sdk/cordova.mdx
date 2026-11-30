@@ -473,19 +473,7 @@ Beacon ranging needs Bluetooth permission and native setup. See [Track indoor lo
 
 ### Other APIs
 
-The plugin also exposes context, geocoding, search, routing, and conversion APIs. Each takes a callback that receives an object with a `status`.
-
-#### Context
-
-Get context for the device location:
-
-```javascript
-cordova.plugins.radar.getContext((result) => {
-  // do something with result.status, result.location, result.context
-});
-```
-
-Pass `{ latitude, longitude }` as the first argument to use a location you already have.
+The plugin also exposes geocoding, search, routing, and conversion APIs. Each takes a callback that receives an object with a `status`.
 
 #### Geocoding
 

@@ -1,10 +1,10 @@
 ---
 title: "Understand foreground and background location permissions"
 sidebarTitle: "Location permissions"
-description: "Choose the location permission each Radar feature needs on iOS and Android, request it in the right order, and handle denial, revocation, and active trips."
+description: "Choose the location permission each Radar feature needs on iOS, Android, and the web, request it in the right order, and handle denial, revocation, and active trips."
 ---
 
-By the end of this page you know which location permission each Radar feature needs, your app requests it in an order both platforms accept, and it keeps working when the user says no.
+By the end of this page you know which location permission each Radar feature needs, your app or site requests it in a way each platform accepts, and it keeps working when the user says no.
 
 ## Choose permissions by scenario
 
@@ -19,7 +19,7 @@ Request the lowest scope that supports your feature. Foreground means When In Us
 | Verification with `Radar.trackVerified()` | Foreground. Reduced accuracy can cause a check to fail its accuracy requirement. | Foreground. Approximate location can cause the same failure. |
 | Beacons | Foreground to range beacons with `Radar.trackOnce()`. Background to monitor them with `Radar.startTracking()`. | The same, plus Bluetooth permissions, including `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` at runtime when you target API level 31 or later. |
 
-Without background access, events are generated only while the app is in use. On the web, the browser shows its own location prompt the first time the Radar web SDK asks for a location, and has no background permission.
+Without background access, events are generated only while the app is in use. The web has a single permission and no background access. See [Request location on the web](#request-location-on-the-web).
 
 ## Request permissions in order
 
@@ -169,6 +169,36 @@ For the Flutter background request, see [Flutter SDK](/sdk/flutter). Both platfo
 - **Settings on Android**: On Android 11 and later, the background request opens your app's location settings page, where the user chooses **Allow all the time**.
 - **Limited prompts**: On iOS, you can ask to upgrade from When In Use to Always one time. On Android 11 and later, after the user selects **Deny** more than once, the system stops showing the dialog. After that, the only path is the system Settings app.
 
+## Request location on the web
+
+A browser has one location permission for each site and no background access, so the web SDK gets a location only while your page is open.
+
+- **The first location call prompts**: There's no separate request method. The browser shows its prompt the first time your page calls a method that reads the device location, such as `Radar.trackOnce()`, or `Radar.fraud.trackVerified()` on the no-download path. Make that call from a user action, such as a button, after your own explanation.
+- **HTTPS is required**: Browsers give a location only to pages served over HTTPS, with an exception for `localhost` during development. Inside an iframe, the embedding page must also set `allow="geolocation"` on the frame.
+- **A block is remembered**: After the user blocks location for your site, the browser doesn't prompt again, and the call fails with `ERROR_PERMISSIONS` (`RadarPermissionsError`). The user has to allow location in the browser's site settings.
+- **The operating system comes first**: Location services must be turned on for the browser in macOS or Windows settings. If they're off, the call fails even when your site is allowed. Desktop browsers estimate location mostly from nearby Wi-Fi networks, so ask the user to keep Wi-Fi on.
+
+Check the current state before you ask, so that you can explain the prompt or show recovery steps:
+
+```javascript
+const permission = await navigator.permissions.query({ name: 'geolocation' });
+
+if (permission.state === 'denied') {
+  // show how to allow location for this site in the browser's settings
+} else {
+  // 'prompt' or 'granted': explain why you need location, then call from a button click
+  try {
+    const { user } = await Radar.trackOnce();
+  } catch (err) {
+    if (err instanceof Radar.errors.RadarPermissionsError) {
+      // the user blocked the prompt
+    }
+  }
+}
+```
+
+With the Radar Verify companion app, the app gets the location instead of the browser, so the user allows location for Radar Verify in the operating system. See [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path).
+
 ## Explain the request before the system prompt
 
 The system prompt doesn't say why you need location. Show your own screen first, and trigger the system prompt only when the user chooses to continue. A good screen is:
@@ -189,6 +219,7 @@ Check the current status every time a location feature starts.
 | Denied, or background declined | Keep the app usable. Show which feature is unavailable, and offer a link to Settings only when the user tries to use it. |
 | Restricted on iOS, for example by parental controls | Treat as denied, but don't send the user to Settings. |
 | Revoked or downgraded later | Stop tracking that the new status doesn't allow. iOS calls `locationManagerDidChangeAuthorization(_:)`. On Android, check the permission in `onResume()`. |
+| Blocked in the browser | Show how to allow location for your site in the browser's site settings. The browser won't prompt again. |
 | Approximate location only | Geofence entry and location verification need precise location. Tell the user which feature is limited. |
 
 A tracking or verification call made without location permission returns `ERROR_PERMISSIONS`. Show the no-location experience, and don't retry in a loop.
@@ -239,12 +270,12 @@ See [Track pickups, deliveries, and workers](/geofencing/trips).
 
 The location permission statistics in the Radar dashboard use four states:
 
-| Dashboard state | iOS `authorizationStatus` | Android |
-| --- | --- | --- |
-| Granted background | `.authorizedAlways` | `ACCESS_BACKGROUND_LOCATION` is granted. |
-| Granted foreground | `.authorizedWhenInUse` | Fine or coarse location is granted, and background isn't. |
-| Denied | `.denied` or `.restricted` | No location permission is granted, and the SDK has seen a foreground permission denied. |
-| Not determined | `.notDetermined` | None of the above. |
+| Dashboard state | iOS `authorizationStatus` | Android | Web |
+| --- | --- | --- | --- |
+| Granted background | `.authorizedAlways` | `ACCESS_BACKGROUND_LOCATION` is granted. | Not applicable |
+| Granted foreground | `.authorizedWhenInUse` | Fine or coarse location is granted, and background isn't. | The site is allowed. |
+| Denied | `.denied` or `.restricted` | No location permission is granted, and the SDK has seen a foreground permission denied. | The site is blocked. |
+| Not determined | `.notDetermined` | None of the above. | The browser hasn't asked yet, or will ask each time. |
 
 ## Verify your permission flow
 
@@ -257,7 +288,14 @@ On a physical iPhone and a physical Android device:
 5. Deny access in Settings, then return to the app. Confirm that tracking stops and the app explains which feature is unavailable.
 6. Start a trip with foreground access only, lock the device, and move. Confirm that locations arrive in the dashboard.
 
+On the web, in a fresh browser profile:
+
+1. Load the page. Confirm that no browser prompt appears until you start a location feature.
+2. Block the prompt. Confirm that the page explains how to allow location, and that it doesn't call again in a loop.
+3. Allow location in the site settings and try again. Confirm that the feature works.
+
 ## Platform references
 
 - Apple: [Requesting authorization to use location services](https://developer.apple.com/documentation/CoreLocation/requesting-authorization-to-use-location-services)
+- Web: [Geolocation API](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API)
 - Android: [Request location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions/runtime) and [Request background location](https://developer.android.com/develop/sensors-and-location/location/permissions/background)

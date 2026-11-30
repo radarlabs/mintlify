@@ -1,16 +1,16 @@
 ---
-title: "Detect risky transactions and verify precise location"
-sidebarTitle: "Risky transactions"
-description: "Assess device and network risk before a sensitive action, and ask for a verified location check on your backend only when the risk is elevated."
+title: "Assess risk and verify location"
+sidebarTitle: "Assess risk and verify location"
+description: "Assess device and network risk at login, registration, redemption, or payment, and require a verified location check when the risk is elevated."
 ---
 
-By the end of this guide, a sensitive action in your app, such as a payment or a cashout, goes through a risk assessment first. When Radar reports a risk level of `none` or `low`, the action continues. When the level is anything else, or no assessment is available, the user must pass a verified location check before your backend authorizes the action.
+By the end of this guide, your app runs a device and network risk assessment, with no location permission, at a login, a registration, a promotion redemption, a payment, or a cashout, and your backend verifies the signed result and reads the risk level. When the level is anything other than `none` or `low`, or no assessment is available, the user must pass a verified location check before your backend authorizes the action.
 
-If the action always requires the user to be in a particular place, regardless of risk, you don't need the risk step. See [Verify location for non-gaming use cases](/geo-compliance/non-gaming), which runs the same check as a fixed condition.
+If an action always requires the user to be in an allowed jurisdiction, as a wager does, see [Verify location for compliance](/geo-compliance/verify-location).
 
 ## Complete example
 
-This is the whole client flow for one withdrawal, and the sections below explain each part. `api` is your own backend client, which calls back on the main thread, and the `show` functions are your UI.
+This is the whole client flow for one withdrawal. `api` is your own backend client, which calls back on the main thread, and the `show` functions are your UI.
 
 <CodeGroup>
 
@@ -327,39 +327,65 @@ app.post('/api/withdrawals/:id/location', requireSession, async (req, res) => {
 - The device and network risk assessment must be enabled for your project. Contact your Radar account team.
 - The Radar SDK and fraud plugin for your platform. See [Fraud plugin setup](/sdk/fraud). `Radar.revealRisk()` requires iOS SDK 3.38.0 or later, Android SDK 3.35.0 or later, `@radarlabs/plugin-fraud` 1.4.0 or later, or React Native SDK 4.36.0 or later.
 - A Test publishable key in your app, and the project's JWT secret key on your backend only. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
-- An authenticated user, with `Radar.setUserId()` called with that user's ID before the verified location check. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
+- A stable, opaque ID for each account in your own system. Don't use an email address or a phone number.
 
 ## Create the transaction on your backend
 
-Create the transaction before any Radar call, on an authenticated request, as the `POST /api/withdrawals` route does. Generate the transaction ID on your backend so your app can't choose it, and give the transaction a time limit that fits the action. The example uses 10 minutes.
+For an action that your backend authorizes, such as a payment or a cashout, create the transaction before any Radar call, on an authenticated request, as the `POST /api/withdrawals` route does. Generate the transaction ID on your backend so your app can't choose it, and give the transaction a time limit that fits the action, 10 minutes in the example.
 
-The transaction waits for a risk result (`awaiting_risk`), then either becomes `authorized` or waits for a location check (`awaiting_location`). The `transactions` store is yours. Its `transition` operation must be a compare-and-set, so two concurrent requests can't both authorize.
+The transaction waits for a risk result (`awaiting_risk`), then either becomes `authorized` or waits for a location check (`awaiting_location`). The `transition` operation of your store must be a compare-and-set, so two concurrent requests can't both authorize.
 
-## Assess risk and branch on the risk level
+A login, a registration, or a redemption has no transaction. Send the risk token with that request instead, as the [quickstart](/fraud/overview#quickstart-assess-device-and-network-risk) does.
 
-In your app, call `Radar.revealRisk()` and send the signed token with the transaction ID. If the call fails or returns no token, still call your backend without one.
+## Assess risk on the client
 
-On your backend, verify the token before you read it, then read `risk.level`. The `/risk` route has the only branch in this guide: `none` or `low` authorizes the action, and anything else requires the verified location check. Unknown risk, from a missing, invalid, expired, or reused token, takes the location path, because unknown risk isn't low risk.
+Call `Radar.revealRisk()` at the moment you want to assess, and send the signed `token` to your backend. The call doesn't request location permission and doesn't need a user ID, so it works before an account exists.
 
-The risk token is signed with `HS256` and your project's JWT secret key, and it carries no user ID. It is tied to the user and the transaction only because your backend received it on that user's authenticated request and recorded its `jti` once.
+The token is optional in every SDK model. When the call fails or returns no token, still call your backend without one, so your backend records the risk as unknown.
 
-A risk level isn't a probability of fraud, and there is no universal threshold. Which levels need the location check is your choice for each action. See [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
+Call `Radar.setUserId()` with your account ID after you authenticate the user, or as soon as your backend creates the account, and always before a verified location check. The `userId` is nullable. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
 
-## Ask for location permission
+## Verify the token and read the result on your backend
 
-When your backend asks for the location check, tell the user why you need their location for this action, then request foreground location permission, as each tab of the complete example does. On the web, the browser shows its own prompt when the check runs. See [Understand foreground and background location permissions](/fundamentals/location-permissions).
+The risk token is a JSON Web Token signed with `HS256` and your project's JWT secret key. Verify the signature and the expiry before you read any field, and accept `HS256` only, as `verifyRadarToken` does.
 
-Granting permission isn't verification. The transaction stays in `awaiting_location` until a check passes and your backend verifies it.
+<Warning>
+  Never act on a risk level or a `passed` value that your app sends outside a verified token. Never put a secret key in an app or web page.
+</Warning>
+
+The token carries no user ID. It is tied to the user and the transaction only because your backend received it on that user's authenticated request and recorded its `jti` claim, which equals the assessment `_id`, once. At registration, accept the token with the registration request, and store the assessment ID and `device.deviceId` with the account you create.
+
+Then read `risk.level`, which is one of `none`, `low`, `medium`, or `high`, and `risk.reasons`, which lists the signals found. For every field, see [Read the result](/fraud/overview#read-the-result).
+
+The `/risk` route has the only branch in this guide: `none` or `low` authorizes the action, and anything else requires the verified location check. Unknown risk, from a missing, invalid, expired, or reused token, takes the location path, because unknown risk isn't low risk.
+
+A risk level isn't a probability of fraud, and which levels need the location check is your choice for each action. See [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
+
+## Read the fields for your scenario
+
+Each scenario runs the same assessment at a different moment.
+
+| Scenario | When to call | What to read |
+| --- | --- | --- |
+| Login (account takeover) | After you verify credentials. | `risk.level`, `risk.reasons`, `network.privacy`, and whether `device.deviceId` is one you stored for this user. |
+| Sensitive account action | Before a change of email, password, phone number, or payout details. | `risk.level`, `risk.reasons`, and the `device.deviceId` values you stored for this user. |
+| Registration (new account fraud and multi-accounting) | When the user submits the registration form, before you create the account. | `risk.level`, `risk.reasons`, `network.privacy`, and `device.deviceId` against your earlier registrations. |
+| Promotion redemption (promo abuse) | Before your backend grants the promotion. | `risk.level`, `risk.reasons`, and `device.deviceId` against earlier redemptions of the same promotion. |
+| Payment or cashout | After your backend creates the transaction and before it authorizes the action. | `risk.level`. |
+
+On `medium` or `high`, an app typically asks for another authentication factor at login, asks for phone or document verification at registration, or holds a redemption for review.
+
+A new device, several users on one device, or a shared network is context, not proof, so don't block on one of these alone.
+
+Compare `device.deviceId` values only with other values from risk assessments. Signals that depend on the user ID or on location, such as `user.fraud.usersForThisDevice` and `user.fraud.mocked`, come only from a verified location check. When an outcome is confirmed, record it as a label with the [Labels API](/api/labels).
 
 ## Request the verified location check
 
-Call `Radar.trackVerified()` with the transaction ID from your backend as `transactionId`, and a `reason` from a small, fixed set, such as `withdrawal`. Radar returns both in the token and shows the reason in the Radar dashboard. Keep the same `transactionId` for every retry of the same transaction.
+Ask for location permission only at this step. Tell the user why you need their location for this action, then request foreground location permission, as each tab of the complete example does. See [Understand foreground and background location permissions](/fundamentals/location-permissions). Granting permission isn't verification.
 
-On the web, pass `skipVerifyApp: true`, which runs the check in the browser without the Radar Verify companion app.
+Call `Radar.trackVerified()` with the transaction ID from your backend as `transactionId`, and a `reason` from a small, fixed set, such as `withdrawal`. Radar returns both in the token and shows the reason in the Radar dashboard. Keep the same `transactionId` for every retry of the same transaction. On the web, pass `skipVerifyApp: true`, which runs the check in the browser without the Radar Verify companion app.
 
-The check returns a signed geolocation token whether it passed or failed. Send the token to your backend either way. When the check returns an error status, there is no token, and nothing was verified.
-
-To compare the location with an address you hold for the user, call `Radar.setExpectedAddress()` before the check. Address verification must be enabled for your project. For the result, see [Expected address fields](/api/geolocation-tokens#expected-address-fields).
+The check returns a signed geolocation token whether it passed or failed. Send it to your backend either way. When the check returns an error status, there is no token, and nothing was verified.
 
 ## Validate the token and authorize once
 
@@ -369,38 +395,38 @@ The geolocation token is signed with the same key as the risk token. The `/locat
 2. In production, `user.live` is `true`.
 3. `passed` is `true`. Otherwise it responds with `failureReasons` and leaves the transaction in `awaiting_location`.
 
-Only then does it move the transaction to `authorized`, with a compare-and-set, and call your downstream system. Never authorize from a `passed` value that your app sends outside a verified token. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token).
+Only then does it move the transaction to `authorized`, with a compare-and-set, and call your downstream system. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token).
 
 ## Handle results and errors
 
-No row authorizes the action on the client. In every row except the last, the transaction stays in `awaiting_location`, and a retry uses the same `transactionId`.
+No row authorizes the action on the client.
 
 | Result or error | What it means | What to do |
 | --- | --- | --- |
+| `risk.level` is `none` or `low` | Radar found no signals, or weak ones. | Continue. |
+| `risk.level` is `medium` or `high` | Radar found more, or stronger, signals. `risk.reasons` says which. | Require the verified location check, or the follow-up you chose for this scenario. |
 | No valid risk token | The assessment failed, or the token is invalid, expired, or already used. | Require the verified location check. |
-| Permission denied | The user declined the prompt, or the check returned `ERROR_PERMISSIONS`. | Explain why location is needed and how to turn it on in settings, and offer an alternative such as support. |
-| Location unavailable | The check returned `ERROR_LOCATION`. | Ask the user to turn on location services and Wi-Fi, and let them try again. |
-| Technical error | The check returned `ERROR_NETWORK`, `ERROR_SERVER`, or another error status, and no token. It isn't a failed check and not a pass. | Ask the user to check the connection and try again. |
-| Cancelled | The user left before a check completed. Radar sends no signal for this. | Let the transaction expire at its time limit. The user starts a new one. |
-| Token expired | Your backend's verification fails because `exp` has passed. | Respond with `400`. Your app runs a new check and resends. |
-| Token for another user or transaction | `user.userId` or `transactionId` doesn't match. | Respond with `400`. Your app sets the correct user ID and runs a new check. |
-| Failed check | A verified token with `passed` set to `false`. | Respond with `403` and `failureReasons`. Let the user fix the cause, such as disconnecting a VPN, before a new check. Don't loop. |
+| Permission denied | The user declined the prompt, or the check returned `ERROR_PERMISSIONS`. | Explain why location is needed and how to turn it on in settings. |
+| Location unavailable or technical error | The check returned `ERROR_LOCATION`, `ERROR_NETWORK`, `ERROR_SERVER`, or another error status, and no token. It isn't a failed check. | Ask the user to turn on location services and Wi-Fi, check the connection, and try again. |
+| Token expired, or for another user or transaction | `exp` has passed, or `user.userId` or `transactionId` doesn't match. | Respond with `400`. Your app sets the correct user ID and runs a new check. |
+| Failed check | A verified token with `passed` set to `false`. | Respond with `403` and `failureReasons`. Let the user fix the cause, such as disconnecting a VPN, before a new check. |
+| A reason you don't recognize | Some reasons aren't published. | Record it without failing. |
 
 ## Test the integration
 
 Run these in the Test environment with a Test publishable key.
 
-- **Passing case**: Run the flow on a device with location permission granted. Confirm that your backend responds with `authorized` set to `true`, from the risk route when the level is `none` or `low` and from the location route otherwise. Send the same passing token again, and confirm a `409`.
+- **Passing case**: Run the flow on a device with location permission granted. Confirm that your backend responds with `authorized` set to `true`. Send the same passing token again, and confirm a `409`.
 - **Failing case**: Call the risk route with no token, and confirm that `locationRequired` is `true`. Then block your test user with a block rule and run the check. Confirm a `403` with `passed` set to `false` and `fraud_blocked_user_id` in `failureReasons`.
 
-To create and remove the block rule, see [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail). Bypass rules are for internal testing only.
+To create and remove the block rule, see [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
 
 ## Production checklist
 
-- [ ] Your backend creates the transaction ID. Your app never chooses it.
+- [ ] Your backend creates the transaction ID.
 - [ ] Both tokens are verified on your backend with the JWT secret key and an explicit `HS256` allowlist.
 - [ ] A missing, invalid, or expired risk token leads to the verified location check, not to direct authorization.
-- [ ] The geolocation token is bound to the authenticated user and to the transaction ID.
+- [ ] The risk token's `jti` is recorded once, and the geolocation token is bound to the authenticated user and to the transaction ID.
 - [ ] The transaction is authorized at most once, with an atomic state change, and never from a client-side value.
 - [ ] Production builds use a Live publishable key, and your backend rejects tokens with `user.live` set to `false`.
 
@@ -409,16 +435,16 @@ To create and remove the block rule, see [Force a pass or a fail](/fundamentals/
 Copy this prompt into a coding agent that has access to your repository.
 
 ```text
-Add a risk-triggered verified location check to one sensitive action in this
-repository. Ask me which action if it isn't obvious.
-Read https://docs.radar.com/fraud/risky-transactions.md, then
+Add a Radar risk assessment and a risk-triggered verified location check to one
+sensitive action in this repository. Ask me which action if it isn't obvious.
+Read https://docs.radar.com/fraud/assess-risk.md, then
 https://docs.radar.com/sdk/fraud.md and
 https://docs.radar.com/api/geolocation-tokens.md.
+Client: call Radar.revealRisk() and send the token, or no token on failure.
 Backend: create the transaction, verify the risk token (HS256 only, project JWT
 secret key, expiry), record its jti once, and authorize on risk.level none or
 low. Otherwise require a geolocation token for this user and transactionId with
-passed true. Authorize only on the backend, at most once.
-Never put the JWT secret key in client code. Don't invent methods or fields.
+passed true. Authorize only on the backend, at most once. No secrets in clients.
 Add backend tests: low risk authorizes, high or missing risk requires location,
 a failed check and a token for another user or transaction don't authorize.
 ```
@@ -428,5 +454,6 @@ a failed check and a token for another user or transaction don't authorize.
 - [Fraud overview and quickstart](/fraud/overview)
 - [Fraud plugin setup](/sdk/fraud)
 - [Geolocation token schema](/api/geolocation-tokens)
-- [Verify location for non-gaming use cases](/geo-compliance/non-gaming)
+- [Fraud API](/api/fraud)
+- [Verify location for compliance](/geo-compliance/verify-location)
 - [Test, troubleshoot, and go live](/fundamentals/testing-and-launch)

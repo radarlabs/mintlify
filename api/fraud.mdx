@@ -24,7 +24,7 @@ Fraud checks run on the device and on Radar's servers when your app requests a v
 | You want to | Use |
 | --- | --- |
 | Verify a user's location and get a signed result | `Radar.trackVerified()` in the SDK, then validate the token on your backend. See [Geo-compliance overview and quickstart](/geo-compliance/overview) and the [Geolocation token schema](/api/geolocation-tokens). |
-| Assess device and network risk without a location | `Radar.revealRisk()` in the SDK. See [Detect risky transactions and verify precise location](/fraud/risky-transactions) and [Fraud plugin setup](/sdk/fraud). |
+| Assess device and network risk without a location | `Radar.revealRisk()` in the SDK. See [Assess risk and verify location](/fraud/assess-risk) and [Fraud plugin setup](/sdk/fraud). |
 | Read the latest fraud result for a user from your backend | [Get a user](/api/users#get-a-user) and read the [fraud object](#fraud-object). |
 | Block or unblock a user or device | The operations on this page. |
 | Report a confirmed outcome for a user | The [Labels API](/api/labels). |
@@ -86,7 +86,7 @@ Creates block rules for existing users or devices. Each item targets exactly one
 - **Endpoint**: `POST /v1/fraud/block`
 - **Authentication**: Secret key
 - **Rate limit**: 5 requests per second
-- **Used by**: [Prevent account takeover and account sharing](/fraud/account-fraud), [Prevent new account fraud, multi-accounting, and promo abuse](/fraud/account-fraud)
+- **Used by**: [Assess risk and verify location](/fraud/assess-risk)
 
 Each successful block creates a new rule, even if the target is already blocked. If a user or device doesn't exist in the project and environment of your API key, the item succeeds without creating a rule.
 

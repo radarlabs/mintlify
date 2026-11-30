@@ -230,29 +230,6 @@ Radar.trackOnce({
 });
 ```
 
-### Context
-
-Context is what Radar knows about a location: its geofences, place, regions, and beacons. See [Understand geofences, places, regions, beacons, and fraud context](/fundamentals/context-types).
-
-To get the geofences, place, and regions for a location without tracking the user, call:
-
-```typescript
-Radar.getContext(params: { latitude: number; longitude: number }): Promise<RadarContextResponse>
-```
-
-For example:
-
-```javascript
-Radar.getContext({ latitude: 40.783826, longitude: -73.975363 })
-  .then((result) => {
-    const { geofences, place, country, state, dma, postalCode } = result;
-    // do something with context
-  })
-  .catch((err) => {
-    // handle error
-  });
-```
-
 ### Trips
 
 Use trips to track a user to a destination geofence and get ETAs. For the full workflow, see [Track pickups, deliveries, and workers](/geofencing/trips).

@@ -1,7 +1,7 @@
-// Live Radar Maps demos for the docs. Each one runs the Radar web SDK in the page
+// Live maps demos for the docs. Each one runs the Radar web SDK in the page
 // with a publishable test key that is limited to these demos.
 
-const RADAR_DEMO_KEY = 'org_test_pk_5857c63d9c1565175db8b00750808a66a002acb8';
+const RADAR_DEMO_KEY = 'org_test_pk_7e1e22718af02cb9ed4a01233556999c2c02c947';
 
 const RADAR_DEMO_ASSETS = {
   css: [

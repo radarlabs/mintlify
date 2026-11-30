@@ -48,6 +48,16 @@ b,
   font-weight: 500 !important;
 }
 
+/* Table column headings use the same medium weight, so they read as labels, not as a row. */
+#content-area th {
+  font-weight: 500 !important;
+  color: #051723 !important;
+}
+
+.dark #content-area th {
+  color: #F6FAFC !important;
+}
+
 .link:hover,
 .prose a[download]:hover {
   text-decoration: underline !important;

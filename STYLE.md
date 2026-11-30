@@ -317,7 +317,8 @@ Each implementation guide has a `## Build with an agent` section near the end, b
 
 | Use | Not |
 | --- | --- |
-| Geo-compliance, Fraud, Geofencing, Maps (products) | Protect, Engage, Optimize, Reveal, Geofencing Platform, Maps Platform |
+| Geo-compliance, Fraud, Geofencing, Maps (section names) | Radar Fraud, Radar Geofencing, Radar Maps, Radar Geo-compliance, Protect, Engage, Optimize, Reveal, Geofencing Platform, Maps Platform |
+| Track API, Autocomplete API, Geocoding API, Routing API | Tracking API, Search API (for autocomplete), Context API, Project settings API |
 | Radar dashboard, the dashboard | Dashboard (capitalized), back office, admin |
 | publishable key, secret key | public key, private key, API key (when the type matters) |
 | Test environment, Live environment | sandbox, production environment, test mode |
@@ -326,6 +327,10 @@ Each implementation guide has a `## Build with an agent` section near the end, b
 | geolocation token, then "token" | JWT (unless describing the format), location token |
 | geofence, place, trip, beacon (lowercase) | Geofence, Trip |
 | Places (the feature), Radar SDK, Radar API | Radar Places, places feature, the SDK's API |
+
+Don't turn a section name into a product name. Describe what Radar does in the words radar.com uses: geo-compliance for gaming and predictions, fraud prevention and location verification, location tracking and geofencing SDKs, and maps, geocoding, autocomplete, and routing APIs. Write "Radar gives you base maps", not "Radar Maps gives you base maps". Geofences, Places, Regions, Trips, and Beacons are context types, never "Radar Places" or "Radar Trips". Radar Verify, the desktop companion app, is the one product name that keeps the prefix.
+
+The context endpoint (`GET /v1/context`) and the Places settings endpoints aren't documented for now. Don't link to or mention a Context API or a Project settings API.
 | user ID (concept), `userId` (field) | UserID, user id |
 | iOS, Android, web (lowercase web) | Web, the browser SDK |
 | turn on, turn off | enable, disable (for toggles) |

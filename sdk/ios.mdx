@@ -625,7 +625,7 @@ For how Radar creates and matches user records, see [Accounts and authentication
 
 ## Verified location
 
-`Radar.trackVerified()` tracks the user's location with device integrity information and returns a signed `RadarVerifiedLocationToken` that your backend validates. The verified location and risk methods require the Radar fraud plugin in addition to `RadarSDK`. Without a compatible plugin, they return `.errorPlugin`. From iOS SDK 3.44.0, these methods require Radar Fraud SDK 1.6.0.
+`Radar.trackVerified()` tracks the user's location with device integrity information and returns a signed `RadarVerifiedLocationToken` that your backend validates. The verified location and risk methods require the Radar fraud plugin in addition to `RadarSDK`. Without a compatible plugin, they return `.errorPlugin`. From iOS SDK 3.44.0, these methods require version 1.6.0 of the fraud plugin.
 
 Before you call these methods, install and configure the plugin. See [Fraud plugin setup](/sdk/fraud), which also lists the current version pairing. For the end-to-end workflow, including backend token validation, see the [Geo-compliance overview](/geo-compliance/overview).
 
@@ -891,25 +891,6 @@ Radar.startTrip(options: tripOptions, trackingOptions: .presetContinuous) { (sta
 // later, when the driver finishes the current stop
 Radar.updateCurrentTripLeg(status: .completed) { (status: RadarStatus, trip: RadarTrip?, leg: RadarTripLeg?, events: [RadarEvent]?) in
     // do something with trip?.currentLegId
-}
-```
-
-### Context
-
-Context is what Radar knows about a location: its geofences, place, regions, and beacons. See [Understand geofences, places, regions, beacons, and fraud context](/fundamentals/context-types).
-
-To get the geofences, place, and regions for a location without sending device or user identifiers to the server, call:
-
-```swift
-Radar.getContext(completionHandler: RadarContextCompletionHandler)
-Radar.getContext(location: CLLocation, completionHandler: RadarContextCompletionHandler)
-```
-
-The first form gets the device's current location first. The completion handler receives `(status: RadarStatus, location: CLLocation?, context: RadarContext?)`. `RadarContext` has `geofences`, `place`, `country`, `state`, `dma`, and `postalCode`. For example:
-
-```swift
-Radar.getContext { (status: RadarStatus, location: CLLocation?, context: RadarContext?) in
-    // do something with context?.geofences
 }
 ```
 
@@ -1283,7 +1264,7 @@ Breaking changes in recent versions. For the full list, see the [migration guide
 | --- | --- |
 | 3.46.0 | Adds `RadarAutocompleteSession` and the structured `Radar.validateAddress()` methods. `Radar.validateAddress(address:)` is deprecated. |
 | 3.45.0 | `trackVerified()` retries against a backup host by default. To opt out, set `trackVerifiedAutoFailover` to `false`. |
-| 3.44.0 | Verified tracking and reveal risk requests encrypt the complete request body and require Radar Fraud SDK 1.6.0. A missing or incompatible fraud plugin returns `.errorPlugin`. |
+| 3.44.0 | Verified tracking and reveal risk requests encrypt the complete request body and require version 1.6.0 of the fraud plugin. A missing or incompatible fraud plugin returns `.errorPlugin`. |
 | 3.42.0 | Several models are declared in Swift. In Objective-C, import the whole SDK with `@import RadarSDK;` or `#import <RadarSDK/RadarSDK.h>` instead of single headers. Models that the SDK returns can no longer be created with a plain `init` or subclassed. |
 | 3.41.0 | The minimum supported iOS version is 15.0. |
 | 3.21.0 | `Radar.searchPlaces()` takes an additional `countryCodes` parameter. |

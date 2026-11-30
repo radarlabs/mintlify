@@ -214,7 +214,7 @@
     },
     {
       "source": "/tutorials/migrate-from-google-maps",
-      "destination": "/maps/overview#migrate-to-radar-maps"
+      "destination": "/maps/overview#migrate-to-radar"
     },
     {
       "source": "/tutorials/showing-a-notification-when-a-user-enters-a-geofence",
@@ -223,6 +223,26 @@
     {
       "source": "/tutorials/:slug*",
       "destination": "/get-started/choose-your-integration#find-your-guide"
+    },
+    {
+      "source": "/geo-compliance/gaming",
+      "destination": "/geo-compliance/verify-location"
+    },
+    {
+      "source": "/geo-compliance/non-gaming",
+      "destination": "/geo-compliance/verify-location"
+    },
+    {
+      "source": "/fraud/account-fraud",
+      "destination": "/fraud/assess-risk"
+    },
+    {
+      "source": "/fraud/risky-transactions",
+      "destination": "/fraud/assess-risk"
+    },
+    {
+      "source": "/api/project-settings",
+      "destination": "/api"
     }
   ],
   "navigation": {
@@ -238,16 +258,14 @@
         "group": "Geo-compliance",
         "pages": [
           "geo-compliance/overview",
-          "geo-compliance/gaming",
-          "geo-compliance/non-gaming"
+          "geo-compliance/verify-location"
         ]
       },
       {
         "group": "Fraud",
         "pages": [
           "fraud/overview",
-          "fraud/account-fraud",
-          "fraud/risky-transactions"
+          "fraud/assess-risk"
         ]
       },
       {
@@ -301,19 +319,18 @@
           "api",
           "api/fundamentals",
           "api/geolocation-tokens",
-          "api/tracking",
-          "api/fraud",
-          "api/users",
-          "api/geofences",
-          "api/events",
-          "api/trips",
-          "api/beacons",
-          "api/labels",
           "api/geocoding",
           "api/search",
           "api/routing",
           "api/maps",
-          "api/project-settings"
+          "api/tracking",
+          "api/labels",
+          "api/fraud",
+          "api/geofences",
+          "api/beacons",
+          "api/trips",
+          "api/events",
+          "api/users"
         ]
       },
       {
