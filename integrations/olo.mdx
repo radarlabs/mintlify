@@ -31,19 +31,19 @@ For the trip lifecycle in your app, see [Track pickups](/geofencing/trips#track-
     An order that Radar fires must set a `timeWanted` for advance orders, or set the external reference to any value that starts with `radar_`, for example `radar_h87y12rgb`. Radar reads it from the webhook body as `externalReference`.
   </Step>
   <Step title="Configure the Olo settings in Radar">
-    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Olo** section. Each environment has its own group of settings, and every label starts with the environment name, for example **Live brand ID** and **Test brand ID**. Click **Save**. The page confirms with `Updated integration.`
+    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Olo** section. Each environment has its own group of settings, and every label starts with the environment name, for example **Live brand ID** and **Test brand ID**. The table lists each setting once, without the environment name. Click **Save**. The page confirms with `Updated integration.`
 
     | Setting | What to enter |
     | --- | --- |
-    | **Live brand ID** | The Olo brand ID for that environment. A webhook whose `brandId` matches the Live brand ID creates trips in the Live environment. Other webhooks for your project create trips in the Test environment. |
-    | **Live destination geofence tag** | The tag shared by your store geofences, for example `store`. |
-    | **Live trip metadata mapping** | Optional. Pairs of an Olo webhook field path, such as `customer.firstName`, and the Radar trip metadata key to copy it to. Mapped metadata appears in the dashboard, the [Trips API](/api/trips), and trip events, so map only the fields your store team or messaging needs. |
-    | **Live handoff modes** | The Olo handoff modes to track, for example `curbside` and `pickup`. If empty, Radar handles every handoff mode. If set, Radar ignores webhooks for other modes and doesn't fire their orders. |
+    | **Brand ID** | The Olo brand ID for that environment. A webhook whose `brandId` matches a configured brand ID creates trips with a `pending` status in the applicable environment. |
+    | **Destination geofence tag** | The tag shared by your store geofences, for example `store`. |
+    | **Trip metadata mapping** | Optional. Pairs of an Olo webhook field path, such as `customer.firstName`, and the Radar trip metadata key to copy it to. Mapped metadata appears in the dashboard, the [Trips API](/api/trips), and trip events, so map only the fields your store team or messaging needs. |
+    | **Handoff modes** | The Olo handoff modes to track, for example `curbside` and `pickup`. If empty, Radar handles every handoff mode. If set, Radar ignores webhooks for other modes and doesn't fire their orders. |
     | **enable order firing**, **client ID**, **secret key** | Turns on order firing, with the Olo API credentials that Radar signs its requests with. Live trips fire against Olo's production ordering API, and Test trips against Olo's sandbox ordering API. |
-    | **Live scheduled order earliest fire time (minutes)** | When set, Radar doesn't fire an order on approach or arrival earlier than this many minutes before `scheduledArrivalAt`. |
-    | **Live auto-calculate trip scheduled arrival time** | Sets `scheduledArrivalAt` for ASAP orders. See [Order firing](#order-firing). |
-    | **Live backup fire delay (minutes)** | Shown when the previous setting is on. The dashboard default is 10. |
-    | **Live auto-calculate trip approaching threshold** | Sets `approachingThreshold` for ASAP orders. |
+    | **Scheduled order earliest fire time (minutes)** | When set, Radar doesn't fire an order on approach or arrival earlier than this many minutes before `scheduledArrivalAt`. |
+    | **Auto-calculate trip scheduled arrival time** | Sets `scheduledArrivalAt` for ASAP orders. See [Order firing](#order-firing). |
+    | **Backup fire delay (minutes)** | Shown when the previous setting is on. The dashboard default is 10. |
+    | **Auto-calculate trip approaching threshold** | Sets `approachingThreshold` for ASAP orders. |
     | **allow multiple orders per trip** | Adds a customer's second order to their existing trip when both go to the same destination and their expected arrival times are within one hour of each other. |
   </Step>
   <Step title="Create store geofences">
