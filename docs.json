@@ -3,7 +3,7 @@
   "theme": "mint",
   "name": "Radar",
   "colors": {
-    "primary": "#0005FB",
+    "primary": "#0004F8",
     "light": "#A6BAED",
     "dark": "#0003A5"
   },
@@ -31,7 +31,7 @@
   },
   "background": {
     "color": {
-      "light": "#FFFFFF",
+      "light": "#F8F8F8",
       "dark": "#131415"
     }
   },
