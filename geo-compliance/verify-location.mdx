@@ -1,10 +1,10 @@
 ---
 title: "Verify location for compliance"
 sidebarTitle: "Verify location for compliance"
-description: "Run verified location checks for sportsbooks, casinos, fantasy, and predictions, validate the geolocation token on your backend, and act on the pass or fail result."
+description: "Run verified location checks for sportsbooks, casinos, fantasy, sweepstakes, and predictions, validate the geolocation token on your backend, and act on the pass or fail result."
 ---
 
-By the end of this guide, your app will run a verified location check for the signed-in user and the selected product, and your backend will perform a restricted action, such as a wager, a contest entry, or a withdrawal, only when the geolocation token it verified has `passed` set to `true`. Sportsbooks, casinos, fantasy, and predictions all follow the same path: configure allowed locations, run a check, validate the token on your backend, and act on `passed`.
+By the end of this guide, your app will run a verified location check for the signed-in user and the selected product, and your backend will perform a restricted action, such as a wager, a contest entry, or a withdrawal, only when the geolocation token it verified has `passed` set to `true`. Sportsbooks, casinos, fantasy, sweepstakes, and predictions all follow the same path: configure allowed locations, run a check, validate the token on your backend, and act on `passed`.
 
 ## Complete example
 
@@ -338,7 +338,7 @@ For every validation step, see [Validate a token](/api/geolocation-tokens#valida
 
 ## Select the product
 
-A product is a named configuration inside a project, such as `sportsbook`, `casino`, or `fantasy`, with its own allowed countries and states. Call `Radar.setProduct()` before the check with the product the user is using. `passed` in the token is the result for that product, so when the user switches product, set the new product and run a new check.
+A product is a named configuration inside a project, such as `sportsbook`, `casino`, or `fantasy`, with its own allowed countries and states. You configure products in the **Fraud** section of the [Settings](https://dashboard.radar.com/settings#fraud-settings) page. Call `Radar.setProduct()` before the check with the product the user is using. `passed` in the token is the result for that product, so when the user switches product, set the new product and run a new check.
 
 If you have one offering with one set of allowed locations, you don't need products. Leave out `Radar.setProduct()`.
 
