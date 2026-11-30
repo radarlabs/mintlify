@@ -458,12 +458,29 @@ pre span[style*="color:#57606A" i] {
 
 
 /* === Custom icons in dark mode ===
-   The icons in images/icons/ are drawn in sapphire (#0004F8), and an <img> SVG can't pick up
-   the theme, so in dark mode a filter turns them white. Match on *= because the deployed site
-   serves the files from a CDN URL that only contains the path. */
+   The icons in images/icons/ are drawn in sapphire (#0004F8). An <img> SVG can't pick up the
+   theme, so in dark mode each icon is redrawn as a mask filled with sapphire light (#A6BAED)
+   and the original image is pushed out of its box. Selectors match on *= because the deployed
+   site serves the images from a CDN URL that only contains the path. A new icon needs its own
+   mask-image line here. */
 .dark img[src*="/images/icons/"] {
-  filter: brightness(0) invert(1);
+  background-color: #A6BAED !important;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  object-position: -9999px 0;
 }
+.dark img[src*="/images/icons/api.svg"] { mask-image: url("/images/icons/api.svg"); }
+.dark img[src*="/images/icons/autocomplete.svg"] { mask-image: url("/images/icons/autocomplete.svg"); }
+.dark img[src*="/images/icons/detect-arrival.svg"] { mask-image: url("/images/icons/detect-arrival.svg"); }
+.dark img[src*="/images/icons/display-map.svg"] { mask-image: url("/images/icons/display-map.svg"); }
+.dark img[src*="/images/icons/fraud.svg"] { mask-image: url("/images/icons/fraud.svg"); }
+.dark img[src*="/images/icons/geo-compliance.svg"] { mask-image: url("/images/icons/geo-compliance.svg"); }
+.dark img[src*="/images/icons/geofencing.svg"] { mask-image: url("/images/icons/geofencing.svg"); }
+.dark img[src*="/images/icons/key.svg"] { mask-image: url("/images/icons/key.svg"); }
+.dark img[src*="/images/icons/maps.svg"] { mask-image: url("/images/icons/maps.svg"); }
+.dark img[src*="/images/icons/track-pickup.svg"] { mask-image: url("/images/icons/track-pickup.svg"); }
+.dark img[src*="/images/icons/verify-location.svg"] { mask-image: url("/images/icons/verify-location.svg"); }
 
 
 /* ==========================================================================
