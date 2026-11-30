@@ -1,12 +1,12 @@
 ---
 title: "Assess risk and verify location"
 sidebarTitle: "Assess risk and verify location"
-description: "Assess device and network risk at login, registration, redemption, or payment, and require a verified location check when the risk is elevated."
+description: "Assess device and network risk at login, registration, redemption, or payment, require a verified location check when the risk is elevated, and verify that a user is at a place or an address."
 ---
 
 By the end of this guide, your app runs a device and network risk assessment, with no location permission, at a login, a registration, a promotion redemption, a payment, or a cashout, and your backend verifies the signed result and reads the risk level. When the level is anything other than `none` or `low`, or no assessment is available, the user must pass a verified location check before your backend authorizes the action.
 
-If an action always requires the user to be in an allowed jurisdiction, as a wager does, see [Verify location for compliance](/geo-compliance/verify-location).
+To require a particular store, workplace, or address, see [Verify that the user is at a place or an address](#verify-that-the-user-is-at-a-place-or-an-address). If an action always requires the user to be in an allowed jurisdiction, as a wager does, see [Verify location for compliance](/geo-compliance/verify-location).
 
 ## Complete example
 
@@ -396,6 +396,55 @@ The geolocation token is signed with the same key as the risk token. The `/locat
 3. `passed` is `true`. Otherwise it responds with `failureReasons` and leaves the transaction in `awaiting_location`.
 
 Only then does it move the transaction to `authorized`, with a compare-and-set, and call your downstream system. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token).
+
+## Verify that the user is at a place or an address
+
+`passed` covers the fraud checks and your allowed countries and states. It doesn't say the user is at a particular store, workplace, or address. For an action tied to a location, such as a clock-in, an in-store redemption, or a delivery handoff, your backend reads `passed` first, then checks the place or the address in the verified payload. The required location comes from your own records, never from the request body.
+
+- **A place**: Create one geofence for each store, workplace, or service location, each with an `externalId` that matches the ID in your own system, such as `store-42`. See [Detect geofence events and place visits](/geofencing/geofences-and-places). A geofence doesn't change `passed`. Radar reports the geofences the user is in as `user.geofences`. Location accuracy indoors varies, so a boundary drawn tightly around a building can exclude users who are inside it.
+- **An address**: Call `Radar.setExpectedAddress()` with the address from your backend's records before the check. Radar geocodes the address and returns the comparison in `user.expectedAddress`: `atAddress` is `true` when the location is within the distance threshold of the address, 60 meters by default, and `confidence` is `high`, `medium`, `low`, or `unknown`. When the user isn't at the address, the token carries the warning `address_not_expected`, and `passed` can still be `true`. See [Expected address fields](/api/geolocation-tokens#expected-address-fields).
+
+<Info>
+  Address verification must be enabled for your project. Contact your Radar account team.
+</Info>
+
+<CodeGroup>
+
+```swift Swift
+Radar.setExpectedAddress("123 Example St, New York, NY 10001")
+```
+
+```kotlin Kotlin
+Radar.setExpectedAddress("123 Example St, New York, NY 10001")
+```
+
+```javascript JavaScript
+Radar.fraud.setExpectedAddress('123 Example St, New York, NY 10001');
+```
+
+</CodeGroup>
+
+The SDK sends the address with each later check until you clear it. Pass `nil` in Swift or `null` in Kotlin, or call `Radar.fraud.setExpectedAddress()` with no argument on web, when the workflow ends.
+
+After your backend reads `passed`, these functions check each condition against the verified payload:
+
+```javascript Node.js
+function isInsideGeofence(payload, externalId) {
+  const geofences = payload.user.geofences ?? [];
+  return geofences.some((geofence) => geofence.externalId === externalId);
+}
+
+function isAtExpectedAddress(payload, addressOnFile) {
+  const result = payload.user.expectedAddress;
+  // The check must have compared against the address in your records.
+  if (!result || result.expectedAddress !== addressOnFile) return false;
+  // Choose which confidence levels your workflow accepts.
+  const confident = result.confidence === 'high' || result.confidence === 'medium';
+  return result.atAddress === true && confident;
+}
+```
+
+A user who is outside the store still gets a token with `passed` set to `true` when nothing is wrong with the device or the region, so a backend that reads only `passed` would accept the action. Reject the action, and tell the user where they need to be.
 
 ## Handle results and errors
 
