@@ -9,8 +9,6 @@ Pick one implementation guide before you write code. Radar returns three kinds o
 - **Verified location**: `Radar.trackVerified()` returns a signed geolocation token with `passed` and failure reasons. It needs the fraud plugin and foreground location permission.
 - **Device and network risk**: `Radar.revealRisk()` returns `risk.level`, `risk.reasons`, and a signed token. It needs the fraud plugin and doesn't request location.
 
-A verified location check has to run on the user's device. Radar signs the result and your backend validates the token, so your backend can't produce a verified result on its own.
-
 ## Find your guide
 
 | What you want to do | Platforms | What you get back | Guide |
