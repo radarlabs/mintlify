@@ -782,3 +782,15 @@ html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #080D18 !important; } /*
    inline to the syntax theme's backgrounds (#ffffff / #0d1117). Match them to the code area. */
 html:not(.dark) [data-fade-overlay] { --fade-color-light: #EBECED !important; } /* Background/Subtle */
 html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        /* code area: Gray 1000 */
+
+/* ---- Selected sidebar item: real weight instead of Mintlify's text-shadow faux bold ----
+   Matches the dashboard sidebar (font-weight 600, no shadow, normal tracking). The repo ships
+   Graphik 400 and 500 only, so font-synthesis stops the browser from smearing a fake 600 and
+   the text renders in Graphik Medium until a 600 file is added to fonts/ and @font-face. */
+#navigation-items a[aria-current="page"],
+#navigation-items a.bg-primary\/10 {
+  text-shadow: none !important;
+  font-weight: 600 !important;
+  font-synthesis: none;
+  letter-spacing: 0 !important;
+}
