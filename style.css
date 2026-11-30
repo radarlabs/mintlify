@@ -830,13 +830,13 @@ html:not(.dark) [data-component-part="step-indicator"] {
   color: #000001 !important;              /* Text/Primary */
 }
 
-/* ---- Dark mode code blocks: same fill as inline code chips (white 10% on the page, #2B2C2C),
+/* ---- Dark mode code blocks: same fill as inline code chips (white 10% on the page, #22252B),
    as light mode uses one grey for both. Overrides the #080D18 code area above. ---- */
 html.dark .code-group,
-html.dark div.code-block { background-color: #2B2C2C !important; }
-html.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #2B2C2C !important; }
-html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #2B2C2C !important; }
-html.dark [data-fade-overlay] { --fade-color-dark: #2B2C2C !important; }
+html.dark div.code-block { background-color: #22252B !important; }
+html.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #22252B !important; }
+html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #22252B !important; }
+html.dark [data-fade-overlay] { --fade-color-dark: #22252B !important; }
 
 /* ---- Assistant send button in dark mode: sapphire light, as the other dark-mode accents ---- */
 html.dark .chat-assistant-send-button:not(:disabled) { background-color: #A6BAED !important; }
