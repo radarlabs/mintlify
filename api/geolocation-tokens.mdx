@@ -498,9 +498,11 @@ Until a new check succeeds and your backend validates its token, keep the protec
 
 ## Failure and warning reasons
 
-A check can fail for one or more reasons. When `passed` is `false`, `failureReasons` lists why. Depending on your compliance requirements and fraud preferences, some failure reasons can be downgraded to warning reasons. `warningReasons` lists those signals without failing the check, so a token with warnings can have `passed` set to `true`.
+<Info>
+  Some sensitive or proprietary failure reasons aren't documented here. Contact your Radar account team for more information. Handle values you don't recognize with a general message.
+</Info>
 
-Some sensitive or proprietary reasons aren't documented here, so handle values you don't recognize with a general message.
+A check can fail for one or more reasons. When `passed` is `false`, `failureReasons` lists why. Depending on your compliance requirements and fraud preferences, some failure reasons can be downgraded to warning reasons. `warningReasons` lists those signals without failing the check, so a token with warnings can have `passed` set to `true`.
 
 ### Jurisdiction reasons
 
