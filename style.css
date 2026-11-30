@@ -768,3 +768,9 @@ html.dark :not(pre) > code {
   background-color: rgb(255 255 255 / 0.10) !important;  /* composites to #2B2C2C on the #131415 page */
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.10);    /* 1px outline, composites to #404141 */
 }
+
+/* Mintlify paints the code area with `html.dark .code-block-background { background-color:
+   var(--shiki-dark-bg) !important }`. That rule is in a CSS @layer, so its !important beats the
+   unlayered rules above and the area stayed GitHub's #0D1117. Change the variable it reads
+   instead (the inline style sets it without !important). */
+html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #080D18 !important; } /* code area: Gray 1000 */
