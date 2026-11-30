@@ -167,6 +167,147 @@ To limit what Radar sends, see [Filters](/integrations/integrations#filters).
 
 Each batch of Radar events produces an event request that carries every event in the batch, then a customer request that carries the user attributes. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
+## In-app messaging
+
+You can use Radar location context to trigger a MoEngage in-app message when a user opens your app, for example an offer when the app opens inside a store geofence. To do this, call `Radar.trackOnce()` when the app opens and send the returned geofences or place to MoEngage as a custom event from the MoEngage SDK.
+
+Before you add the examples, initialize both SDKs, set up MoEngage in-app messaging and its display lifecycle, and identify the user. Use the same MoEngage identity that you set with `moengage:customer_id`. See [Identity mapping](#identity-mapping).
+
+The examples send the events `radarForegroundGeofences` and `radarForegroundPlace`. These names keep foreground location checks separate from the events that Radar sends from its servers.
+
+Add this to your `RadarDelegate` on iOS and your `RadarReceiver` on Android. See [Listening for events with a delegate](/sdk/ios#listening-for-events-with-a-delegate) and [Listening for events with a receiver](/sdk/android#listening-for-events-with-a-receiver).
+
+<CodeGroup>
+
+```swift Swift
+import CoreLocation
+import RadarSDK
+import MoEngageSDKCore
+
+func didUpdateLocation(_ location: CLLocation, user: RadarUser) {
+    guard user.foreground,
+          user.source == .foregroundLocation else {
+        return
+    }
+
+    if let geofences = user.geofences, !geofences.isEmpty {
+        let properties = MoEngageProperties()
+
+        properties.addAttribute(
+            geofences.compactMap { $0.__description },
+            withName: "radar_geofence_descriptions"
+        )
+        properties.addAttribute(
+            geofences.compactMap { $0.tag },
+            withName: "radar_geofence_tags"
+        )
+        properties.addAttribute(
+            geofences.compactMap { $0.externalId },
+            withName: "radar_geofence_external_ids"
+        )
+
+        MoEngageSDKAnalytics.sharedInstance.trackEvent(
+            "radarForegroundGeofences",
+            withProperties: properties
+        )
+    }
+
+    if let place = user.place {
+        let properties = MoEngageProperties()
+
+        properties.addAttribute(
+            place.name ?? "",
+            withName: "radar_place_name"
+        )
+        properties.addAttribute(
+            place.categories ?? [],
+            withName: "radar_place_categories"
+        )
+        properties.addAttribute(
+            place.chain?.slug ?? "",
+            withName: "radar_place_chain_slug"
+        )
+
+        MoEngageSDKAnalytics.sharedInstance.trackEvent(
+            "radarForegroundPlace",
+            withProperties: properties
+        )
+    }
+}
+```
+
+```kotlin Kotlin
+import android.content.Context
+import android.location.Location
+import com.moengage.core.Properties
+import com.moengage.core.analytics.MoEAnalyticsHelper
+import io.radar.sdk.Radar
+import io.radar.sdk.model.RadarUser
+
+override fun onLocationUpdated(
+    context: Context,
+    location: Location,
+    user: RadarUser
+) {
+    if (!user.foreground ||
+        user.source != Radar.RadarLocationSource.FOREGROUND_LOCATION
+    ) {
+        return
+    }
+
+    user.geofences?.takeIf { it.isNotEmpty() }?.let { geofences ->
+        val properties = Properties()
+            .addAttribute(
+                "radar_geofence_descriptions",
+                geofences.mapNotNull { it.description }
+            )
+            .addAttribute(
+                "radar_geofence_tags",
+                geofences.mapNotNull { it.tag }
+            )
+            .addAttribute(
+                "radar_geofence_external_ids",
+                geofences.mapNotNull { it.externalId }
+            )
+
+        MoEAnalyticsHelper.trackEvent(
+            context,
+            "radarForegroundGeofences",
+            properties
+        )
+    }
+
+    user.place?.let { place ->
+        val properties = Properties()
+            .addAttribute("radar_place_name", place.name ?: "")
+            .addAttribute(
+                "radar_place_categories",
+                place.categories?.toList() ?: emptyList<String>()
+            )
+            .addAttribute(
+                "radar_place_chain_slug",
+                place.chain?.slug ?: ""
+            )
+
+        MoEAnalyticsHelper.trackEvent(
+            context,
+            "radarForegroundPlace",
+            properties
+        )
+    }
+}
+```
+
+</CodeGroup>
+
+The examples use the MoEngage SDK's event tracking methods. See MoEngage's [iOS analytics reference](https://moengage.github.io/ios-api-reference/Classes/MoEngageSDKAnalytics.html) and [Android analytics reference](https://moengage.github.io/android-api-reference/core/com.moengage.core.analytics/-mo-e-analytics-helper/index.html).
+
+### Configure the message
+
+In MoEngage, create an event-triggered in-app campaign that uses the custom event and its location attributes. For example, trigger on `radarForegroundGeofences` and filter on `radar_geofence_external_ids` to target one store.
+
+These events describe where the user is when the app checks. They aren't necessarily a new geofence entry or place visit, and they repeat each time the app opens in the same location. Set campaign frequency limits, or deduplicate in your app, so that a user doesn't see the same message on every open.
+
 ## Test the integration
 
 Set `moengage:customer_id` to the ID of a user that exists in MoEngage, move that user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows two MoEngage requests, each with a `2xx` response, and the MoEngage profile, in the environment that matches the Radar environment, shows the `[Radar] Geofence Entered` event and the `radar_geofence_tags` attribute. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).

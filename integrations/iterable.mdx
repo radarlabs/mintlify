@@ -193,6 +193,128 @@ To limit what Radar sends, see [Filters](/integrations/integrations#filters).
 
 Radar sends one `users/update` request and one `events/track` request per event, in parallel, so an event can reach Iterable before the user update does. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
+## In-app messaging
+
+You can use Radar location context to trigger an Iterable in-app message when a user opens your app, for example an offer when the app opens inside a store geofence. To do this, call `Radar.trackOnce()` when the app opens and send the returned geofences or place to Iterable as a custom event from the Iterable SDK.
+
+Before you add the examples, initialize both SDKs, set up Iterable in-app messaging, and identify the user with their Iterable user ID.
+
+The examples send the events `radarForegroundGeofences` and `radarForegroundPlace`. These names keep foreground location checks separate from the events that Radar sends from its servers.
+
+Iterable can also send in-app messages that are triggered on its servers. Use this pattern when the message depends on a fresh location at app open. See the [Iterable in-app messaging FAQ](https://support.iterable.com/hc/en-us/articles/360035624191-Mobile-Frequently-Asked-Questions).
+
+Add this to your `RadarDelegate` on iOS and your `RadarReceiver` on Android. See [Listening for events with a delegate](/sdk/ios#listening-for-events-with-a-delegate) and [Listening for events with a receiver](/sdk/android#listening-for-events-with-a-receiver).
+
+<CodeGroup>
+
+```swift Swift
+import CoreLocation
+import RadarSDK
+import IterableSDK
+
+func didUpdateLocation(_ location: CLLocation, user: RadarUser) {
+    guard user.foreground,
+          user.source == .foregroundLocation else {
+        return
+    }
+
+    if let geofences = user.geofences, !geofences.isEmpty {
+        IterableAPI.track(
+            event: "radarForegroundGeofences",
+            dataFields: [
+                "radar_geofence_descriptions":
+                    geofences.compactMap { $0.__description },
+                "radar_geofence_tags":
+                    geofences.compactMap { $0.tag },
+                "radar_geofence_external_ids":
+                    geofences.compactMap { $0.externalId }
+            ]
+        )
+    }
+
+    if let place = user.place {
+        IterableAPI.track(
+            event: "radarForegroundPlace",
+            dataFields: [
+                "radar_place_name": place.name ?? "",
+                "radar_place_categories": place.categories ?? [],
+                "radar_place_chain_slug": place.chain?.slug ?? ""
+            ]
+        )
+    }
+}
+```
+
+```kotlin Kotlin
+import android.content.Context
+import android.location.Location
+import com.iterable.iterableapi.IterableApi
+import io.radar.sdk.Radar
+import io.radar.sdk.model.RadarUser
+import org.json.JSONArray
+import org.json.JSONObject
+
+override fun onLocationUpdated(
+    context: Context,
+    location: Location,
+    user: RadarUser
+) {
+    if (!user.foreground ||
+        user.source != Radar.RadarLocationSource.FOREGROUND_LOCATION
+    ) {
+        return
+    }
+
+    user.geofences?.takeIf { it.isNotEmpty() }?.let { geofences ->
+        val dataFields = JSONObject().apply {
+            put(
+                "radar_geofence_descriptions",
+                JSONArray(geofences.mapNotNull { it.description })
+            )
+            put(
+                "radar_geofence_tags",
+                JSONArray(geofences.mapNotNull { it.tag })
+            )
+            put(
+                "radar_geofence_external_ids",
+                JSONArray(geofences.mapNotNull { it.externalId })
+            )
+        }
+
+        IterableApi.getInstance().track(
+            "radarForegroundGeofences",
+            dataFields
+        )
+    }
+
+    user.place?.let { place ->
+        val dataFields = JSONObject().apply {
+            put("radar_place_name", place.name ?: "")
+            put(
+                "radar_place_categories",
+                JSONArray(place.categories?.toList() ?: emptyList<String>())
+            )
+            put("radar_place_chain_slug", place.chain?.slug ?: "")
+        }
+
+        IterableApi.getInstance().track(
+            "radarForegroundPlace",
+            dataFields
+        )
+    }
+}
+```
+
+</CodeGroup>
+
+The examples use the Iterable SDK's custom event methods. See Iterable's [event tracking documentation](https://support.iterable.com/hc/en-us/articles/360035395671-Tracking-Events-and-Purchases-with-Iterable-s-Mobile-SDKs).
+
+### Configure the message
+
+In Iterable, create a journey triggered by the custom event, add any location filters, and add an in-app message. For example, trigger on `radarForegroundGeofences` and filter on `radar_geofence_external_ids` to target one store.
+
+These events describe where the user is when the app checks. They aren't necessarily a new geofence entry or place visit, and they repeat each time the app opens in the same location. Delivery still depends on Iterable's delivery timing, campaign eligibility, and frequency limits. Set frequency limits, or deduplicate in your app, so that a user doesn't see the same message on every open.
+
 ## Test the integration
 
 Move a user whose `userId`, or `iterable:user_id` metadata, matches an Iterable user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows requests to `users/update` and `events/track`, each with a `2xx` response, and the Iterable user shows the `radarGeofenceEntered` event and the `radarGeofenceTags` data field. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
