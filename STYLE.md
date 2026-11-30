@@ -301,7 +301,7 @@ Don't frontload edge-case lifecycle code such as logout resets. Say that `userId
 
 ## Live demos
 
-The Maps guides embed live components from `snippets/radar-demos.jsx` (a map, an address autocomplete, a store locator). They run the Radar web SDK in the page with a demo publishable key.
+The Maps guides embed live demos through `snippets/radar-demos.jsx` (a map, an address autocomplete, a store locator). The snippet renders iframes from `https://maps-demo.radar.com`; the hosted app runs the Radar web SDK and supplies its publishable key. Keep SDK loading, keys, and demo logic in the hosted app.
 
 - Place a demo directly under the page opening, or next to the code it demonstrates, and make sure the code shown on the page produces what the demo shows.
 - A demo never replaces instructions or code. The page must work as Markdown without it.
