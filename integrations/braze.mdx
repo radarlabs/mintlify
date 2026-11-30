@@ -184,10 +184,136 @@ Besides the shared [filters](/integrations/integrations#filters), Braze has **Pl
 
 Events from one location update go in one request with the user attributes, and events without a location aren't sent. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
+## In-app messaging
+
+An event that Radar sends from its servers can't trigger a Braze in-app message when the app opens, because the message has to be triggered through the Braze SDK. To show a message based on where the user is at app open, for example an offer when the app opens inside a store geofence, call `Radar.trackOnce()` when the app opens and send the returned geofences or place to Braze as a custom event from the Braze SDK.
+
+Before you add the examples, initialize both SDKs, set up Braze in-app messages, and identify the user in Braze.
+
+The examples send the events `radar_fg_geofences_entered` and `radar_fg_place_entered`. These names keep foreground location checks separate from the events that Radar sends from its servers.
+
+Add this to your `RadarDelegate` on iOS and your `RadarReceiver` on Android. See [Listening for events with a delegate](/sdk/ios#listening-for-events-with-a-delegate) and [Listening for events with a receiver](/sdk/android#listening-for-events-with-a-receiver).
+
+<CodeGroup>
+
+```swift Swift
+import CoreLocation
+import RadarSDK
+import BrazeKit
+
+func didUpdateLocation(_ location: CLLocation, user: RadarUser) {
+    guard user.foreground,
+          user.source == .foregroundLocation else {
+        return
+    }
+
+    // AppDelegate.braze is the Braze instance your app created at launch.
+    if let geofences = user.geofences, !geofences.isEmpty {
+        AppDelegate.braze?.logCustomEvent(
+            name: "radar_fg_geofences_entered",
+            properties: [
+                "radar_geofence_descriptions":
+                    geofences.compactMap { $0.__description },
+                "radar_geofence_tags":
+                    geofences.compactMap { $0.tag },
+                "radar_geofence_external_ids":
+                    geofences.compactMap { $0.externalId }
+            ]
+        )
+    }
+
+    if let place = user.place {
+        AppDelegate.braze?.logCustomEvent(
+            name: "radar_fg_place_entered",
+            properties: [
+                "radar_place_name": place.name ?? "",
+                "radar_place_categories": place.categories ?? [],
+                "radar_place_chain_slug": place.chain?.slug ?? ""
+            ]
+        )
+    }
+}
+```
+
+```kotlin Kotlin
+import android.content.Context
+import android.location.Location
+import com.braze.Braze
+import com.braze.models.outgoing.BrazeProperties
+import io.radar.sdk.Radar
+import io.radar.sdk.model.RadarUser
+import org.json.JSONArray
+import org.json.JSONObject
+
+override fun onLocationUpdated(
+    context: Context,
+    location: Location,
+    user: RadarUser
+) {
+    if (!user.foreground ||
+        user.source != Radar.RadarLocationSource.FOREGROUND_LOCATION
+    ) {
+        return
+    }
+
+    user.geofences?.takeIf { it.isNotEmpty() }?.let { geofences ->
+        val properties = JSONObject().apply {
+            put(
+                "radar_geofence_descriptions",
+                JSONArray(geofences.mapNotNull { it.description })
+            )
+            put(
+                "radar_geofence_tags",
+                JSONArray(geofences.mapNotNull { it.tag })
+            )
+            put(
+                "radar_geofence_external_ids",
+                JSONArray(geofences.mapNotNull { it.externalId })
+            )
+        }
+
+        Braze.getInstance(context).logCustomEvent(
+            "radar_fg_geofences_entered",
+            BrazeProperties(properties)
+        )
+    }
+
+    user.place?.let { place ->
+        val properties = JSONObject().apply {
+            put("radar_place_name", place.name ?: "")
+            put(
+                "radar_place_categories",
+                JSONArray(place.categories?.toList() ?: emptyList<String>())
+            )
+            put("radar_place_chain_slug", place.chain?.slug ?: "")
+        }
+
+        Braze.getInstance(context).logCustomEvent(
+            "radar_fg_place_entered",
+            BrazeProperties(properties)
+        )
+    }
+}
+```
+
+</CodeGroup>
+
+The examples log custom events with the Braze SDK. See Braze's [custom events documentation](https://www.braze.com/docs/user_guide/data/activation/custom_data/custom_events).
+
+### Configure the message
+
+In Braze, create an in-app message campaign with action-based delivery, triggered by the custom event, and filter on its properties. For example, trigger on `radar_fg_geofences_entered` and filter on `radar_geofence_external_ids` to target one store.
+
+These events describe where the user is when the app checks. They aren't necessarily a new geofence entry or place visit, and they repeat each time the app opens in the same location. By default, Braze sends a campaign to a user only once. To show the message again on a later visit, turn on re-eligibility for the campaign and set how long a user waits before becoming eligible again. The Braze SDK also limits triggered in-app messages to one every 30 seconds by default.
+
+## Connected content
+
+You can call [Radar APIs](/api) from Braze Connected Content to personalize a message at send time, for example with the address of the store nearest to the user. See the Connected Content example in [Braze's Radar documentation](https://www.braze.com/docs/partners/message_personalization/location/radar/#connected-content). To try a request first, use the [API explorer](https://dashboard.radar.com/maps/api-explorer) in the Radar dashboard.
+
 ## Test the integration
 
 Move a test user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows a request to `/users/track` with a `2xx` response, and the Braze profile shows the `entered_geofence` event and the `radar_geofence_tags` attribute. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
 ## Limitations
 
-An event sent from Radar's servers can't trigger a Braze in-app message at app open. Log it through the Braze SDK from Radar's location listener.
+An event sent from Radar's servers can't trigger a Braze in-app message at app open. Log it through the Braze SDK instead. See [In-app messaging](#in-app-messaging).
