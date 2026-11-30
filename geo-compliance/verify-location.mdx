@@ -425,8 +425,8 @@ and https://docs.radar.com/api/geolocation-tokens.md first, and follow them exac
 Client: set the user ID and, if I use products, the product, then call
 Radar.trackVerified() with a reason at login, on product change, on token expiry, and
 when the SDK reports an IP change.
-On web, use the Radar Verify companion app for a regulated sportsbook or casino in the US
-or Canada, and pass skipVerifyApp: true for other products and markets.
+On web, ask me whether to use the Radar Verify companion app or the no-download path
+(skipVerifyApp: true). Don't choose for me.
 Backend: verify the HS256 token with the JWT secret key from an environment variable,
 check expiry, user.userId, product, and user.live, then read passed.
 Never act on a client-supplied passed value. Don't invent methods, fields, or defaults.
