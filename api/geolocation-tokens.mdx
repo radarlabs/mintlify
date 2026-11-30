@@ -12,7 +12,7 @@ A verified location check returns a geolocation token. Use this reference to ver
 
 ## Validate a token
 
-Your backend verifies the geolocation token and reads `passed` from it. If `passed` is `false`, your backend rejects the action. The result your app receives is for your UI. As with any app, a bad actor can tamper with the client, so a value such as `passed` that arrives outside a verified token isn't proof. Verify the signed token on your backend before a protected action.
+Your backend verifies the geolocation token and reads `passed` from it. If `passed` is `false`, your backend rejects the action. The result your app receives is for your UI. A value such as `passed` that arrives outside a verified token isn't proof. Verify the signed token on your backend before a protected action.
 
 Decoding a token isn't validating it. Decoding only reads the payload, and anyone can produce a payload that decodes. Validation means verifying the signature with your secret key and then checking the claims in [Validation steps](#validation-steps).
 

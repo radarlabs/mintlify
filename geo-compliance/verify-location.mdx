@@ -489,7 +489,7 @@ For every option, see [Manual and automatic checks](/sdk/fraud#manual-and-automa
 Your backend decides, not your app. The `passed` value your app reads is for your UI. The backend block in the complete example is the minimum: verify the `HS256` signature and expiry with your project's JWT secret key, compare `user.userId` to the session user and `product` to the product of the action, then read `passed`. In production, also require `user.live` to be `true`, so that a Test environment token isn't accepted.
 
 <Warning>
-  Radar signs each token so that your backend can confirm it wasn't changed. As with any app, a bad actor can tamper with the client and what it sends, so the safest approach is to send the token to your backend and verify it there before a restricted action. Don't rely on a `passed` value from the client, and keep the JWT secret key out of client code.
+  Always verify the token on your backend before a restricted action. Don't rely on a `passed` value from the client, and keep the JWT secret key out of client code.
 </Warning>
 
 For every validation step, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the token before you verify it.
