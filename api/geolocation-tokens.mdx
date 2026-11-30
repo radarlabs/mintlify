@@ -347,6 +347,14 @@ Field names are case-sensitive. The payload can contain fields that aren't liste
 | `user.userId` | string | When set on the client | The ID set with `Radar.setUserId()`. Compare it to your authenticated user. |
 | `user.deviceId` | string | Always | The device ID. |
 | `user.installId` | string | Always | Radar's ID for the app install. |
+| `user.sessionId` | string | When available | Radar's ID for the app session. |
+| `user.deviceType` | string | When available | The platform of the device: `iOS`, `Android`, or `Web`. |
+| `user.xPlatformType` | string | When available | The framework the SDK runs in, such as `Native`, `Capacitor`, or `ReactNative`. |
+| `user.deviceOS` | string | When available | The operating system version, for example `15`. |
+| `user.deviceMake` | string | When available | The device manufacturer, for example `samsung`. |
+| `user.deviceModel` | string | When available | The device model, for example `SM-S916U`. |
+| `user.sdkVersion` | string | When available | The Radar SDK version that ran the check, for example `3.21.2`. |
+| `user.userAgent` | string | When available | The user agent string of the app or browser. |
 | `user.live` | boolean | Always | `true` for the Live environment, `false` for the Test environment. |
 | `user.location` | GeoJSON geometry | Always | The location of the check, a `Point` in [GeoJSON](https://geojson.org/) format. `coordinates` is `[longitude, latitude]`. |
 | `user.locationAccuracy` | number | Always | Accuracy of the location in meters. |
@@ -502,8 +510,6 @@ In these reasons, the location is the latitude and longitude reported by the dev
 | --- | --- | --- |
 | `country_not_allowed` | The location is in a country that isn't allowed in your jurisdiction settings. | Try again from an allowed area. |
 | `country_not_expected` | The location is in a country that doesn't match the jurisdiction expected for the user's session, set with `Radar.setExpectedJurisdiction()`. | Log out, log in, and try again. |
-| `country_in_buffer_zone` | The location is too close to a country border. | Try again farther from the border. |
-| `country_in_exclusion_zone` | The location is in a country-specific exclusion zone, if enabled. | Try again from an allowed area. |
 | `state_not_allowed` | The location is in a state or province that isn't allowed in your jurisdiction settings. | Try again from an allowed area. |
 | `state_not_expected` | The location is in a state or province that doesn't match the jurisdiction expected for the user's session, set with `Radar.setExpectedJurisdiction()`. | Log out, log in, and try again. |
 | `state_in_buffer_zone` | The location is too close to a state or province border, based on a jurisdiction-specific threshold or the location accuracy reported by the device. | Try again farther from the border or with better connectivity. |
@@ -599,12 +605,6 @@ To block or unblock a user or device, see [Block users and devices](/api/fraud#b
 | `fraud_blocked_mac_address` | The user is blocked by MAC address. | Not applicable. |
 | `fraud_blocked_ip` | The user is blocked by IP address. | Not applicable. |
 | `fraud_blocked_risk_score_auto_block` | The user or device was automatically blocked based on a high risk score. | Not applicable. |
-
-### Expected address reasons
-
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `address_not_expected` | The user isn't at the address set with `Radar.setExpectedAddress()`. Reported as a warning reason. Read `user.expectedAddress.atAddress` and `user.expectedAddress.confidence` to decide how to handle it. | Not applicable. |
 
 ## Example payloads
 
