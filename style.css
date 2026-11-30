@@ -14,6 +14,13 @@
 
 @font-face {
   font-family: 'Graphik';
+  font-weight: 600;
+  src: url('/fonts/Graphik-600-Semibold.woff') format('woff');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Graphik';
   font-weight: 500;
   src: url('/fonts/Graphik-500-Medium.woff2') format('woff2');
   font-display: swap;
@@ -783,12 +790,13 @@ html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #080D18 !important; } /*
 html:not(.dark) [data-fade-overlay] { --fade-color-light: #EBECED !important; } /* Background/Subtle */
 html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        /* code area: Gray 1000 */
 
-/* ---- Selected sidebar item: real weight instead of Mintlify's text-shadow faux bold ----
-   Matches the dashboard sidebar (font-weight 600, no shadow, normal tracking). The repo ships
-   Graphik 400 and 500 only, so font-synthesis stops the browser from smearing a fake 600 and
-   the text renders in Graphik Medium until a 600 file is added to fonts/ and @font-face. */
+/* ---- Selected item in the sidebar and in "On this page": Graphik Semibold ----
+   Matches the dashboard sidebar (font-weight 600, normal tracking). Replaces Mintlify's
+   text-shadow faux bold on the selected sidebar item. */
 #navigation-items a[aria-current="page"],
-#navigation-items a.bg-primary\/10 {
+#navigation-items a.bg-primary\/10,
+#table-of-contents a[data-active="true"],
+#table-of-contents a[aria-current] {
   text-shadow: none !important;
   font-weight: 600 !important;
   font-synthesis: none;
