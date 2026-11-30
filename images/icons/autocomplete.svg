@@ -1,0 +1,11 @@
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon/Autocomplete">
+<mask id="stroke0_120_129" fill="white">
+<path d="M3.5 3.5H24.5V10.5005H3.5V3.5Z"/>
+<path d="M3.5 12.977L17.5 12.9769V15.1667L3.5 15.1667V12.977Z"/>
+<path d="M3.5 17.6441H24.5V19.8339H3.5V17.6441Z"/>
+<path d="M3.5 22.3103L21 22.3102V24.5L3.5 24.5V22.3103Z"/>
+</mask>
+<path id="Vector" d="M3.5 3.5H24.5V10.5005H3.5V3.5ZM3.5 12.977L17.5 12.9769V15.1667L3.5 15.1667V12.977ZM3.5 17.6441H24.5V19.8339H3.5V17.6441ZM3.5 22.3103L21 22.3102V24.5L3.5 24.5V22.3103Z" stroke-width="4.375" stroke="#0004F8" mask="url(#stroke0_120_129)"/>
+</g>
+</svg>
