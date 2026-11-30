@@ -633,6 +633,9 @@ html:not(.dark) [role="menu"] svg { color: #484D57 !important; }                
 /* theme menu: current choice was Sapphire text + Sapphire check */
 html:not(.dark) [role="menu"] [class~="text-primary"] { color: #000001 !important; }   /* Text/Primary */
 html:not(.dark) [role="menu"] svg[class~="text-primary"] { color: #000001 !important; } /* Icon/Active (check mark) */
+/* Mintlify hides the check on the unselected theme options with a transparent color (text-primary/0),
+   which the [role="menu"] svg rule above would otherwise turn grey, showing all three as checked. */
+html:not(.dark) [role="menu"] svg[class*="text-primary/0"] { color: transparent !important; }
 
 /* ---- Mobile nav theme switch, selected option ---- */
 html:not(.dark) [data-switch="pill"] .switch-option[aria-pressed="true"] { background-color: #DEE0E2 !important; } /* Background/Selected (was gray-200 at 50%) */
