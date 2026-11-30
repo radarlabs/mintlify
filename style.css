@@ -777,3 +777,8 @@ html.dark :not(pre) > code {
    unlayered rules above and the area stayed GitHub's #0D1117. Change the variable it reads
    instead (the inline style sets it without !important). */
 html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #080D18 !important; } /* code area: Gray 1000 */
+
+/* The fade behind a standalone code block's copy buttons reads these variables, which Mintlify sets
+   inline to the syntax theme's backgrounds (#ffffff / #0d1117). Match them to the code area. */
+html:not(.dark) [data-fade-overlay] { --fade-color-light: #EBECED !important; } /* Background/Subtle */
+html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        /* code area: Gray 1000 */
