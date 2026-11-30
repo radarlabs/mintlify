@@ -39,6 +39,7 @@ How pages stay short:
 ## Voice
 
 - Second person, present tense, active voice: "Radar returns a token", not "a token will be returned".
+- One exception: the opening sentence that states the outcome uses the future tense, because it describes what the reader has not built yet: "By the end of this guide, your app will run a verified location check." Start it with "By the end of this guide" or "By the end of this page".
 - Use contractions for negatives: don't, can't, isn't, doesn't.
 - Use plain verbs: use (not utilize), let (not allow you to), need (not require) where it reads naturally.
 - No filler or selling: seamlessly, powerful, robust, industry-leading, easily, simply, just, please, note that, in order to.
@@ -82,7 +83,7 @@ The product guides use these `##` sections, in this order.
 
 | Order | Heading | Contents | Size |
 | --- | --- | --- | --- |
-| 1 | (opening, no heading) | What works at the end. | 1 to 2 sentences |
+| 1 | (opening, no heading) | What works at the end, in the future tense. One idea per sentence. | 1 to 3 sentences |
 | 2 | Complete example | The whole implementation, one tab per platform. See [Complete examples](#complete-examples). | 1 sentence plus code |
 | 3 | Prerequisites | What the reader needs first. | 3 to 5 bullets |
 | 4 | Task headings | Four to six steps in the order the reader does them, each explaining one part of the complete example. | About 150 words each |

@@ -9,7 +9,7 @@ Pick one implementation guide before you write code. Radar returns three kinds o
 - **Verified location**: `Radar.trackVerified()` returns a signed geolocation token with `passed` and failure reasons. It needs the fraud plugin and foreground location permission.
 - **Device and network risk**: `Radar.revealRisk()` returns `risk.level`, `risk.reasons`, and a signed token. It needs the fraud plugin and doesn't request location.
 
-A backend can't manufacture a verified client-location result: the check runs on the user's device, Radar signs the result, and your backend validates the token. Setting up a project and its API keys in the Radar dashboard is also different from identifying an end user, which your app does with `Radar.setUserId()`. See [Set up organizations, projects, accounts, and authentication](/fundamentals/authentication-and-access).
+A verified location check has to run on the user's device. Radar signs the result and your backend validates the token, so your backend can't produce a verified result on its own.
 
 ## Find your guide
 
@@ -25,4 +25,4 @@ A backend can't manufacture a verified client-location result: the check runs on
 | Let visitors find your nearest store, branch, or ATM | Web, iOS, Android | Nearby locations with distances | [Build store locators](/maps/store-locators) |
 | Complete, geocode, and validate addresses | Web, iOS, Android, React Native, your backend | Addresses with coordinates, and a validation result | [Autocomplete, geocode, and validate addresses](/maps/addresses) |
 
-For what each SDK supports, see [SDK overview and compatibility](/sdk/sdk).
+Every guide needs a Radar project and its API keys. To create them, see [Set up organizations, projects, accounts, and authentication](/fundamentals/authentication-and-access). For what each SDK supports, see [SDK overview and compatibility](/sdk/sdk).

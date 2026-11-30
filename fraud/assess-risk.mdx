@@ -4,7 +4,7 @@ sidebarTitle: "Assess risk and verify location"
 description: "Assess device and network risk at login, registration, redemption, or payment, require a verified location check when the risk is elevated, and verify that a user is at a place or an address."
 ---
 
-By the end of this guide, your app runs a device and network risk assessment, with no location permission, at a login, a registration, a promotion redemption, a payment, or a cashout, and your backend verifies the signed result and reads the risk level. When the level is anything other than `none` or `low`, or no assessment is available, the user must pass a verified location check before your backend authorizes the action.
+By the end of this guide, your app will run a device and network risk assessment at sensitive actions: a login, a registration, a promotion redemption, a payment, or a cashout. The assessment needs no location permission. Your backend will verify the signed result and read the risk level. When the level is anything other than `none` or `low`, or no assessment is available, your backend will require a verified location check before it authorizes the action.
 
 To require a particular store, workplace, or address, see [Verify that the user is at a place or an address](#verify-that-the-user-is-at-a-place-or-an-address). If an action always requires the user to be in an allowed jurisdiction, as a wager does, see [Verify location for compliance](/geo-compliance/verify-location).
 
