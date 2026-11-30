@@ -55,8 +55,12 @@ const radarDemoIsDark = () =>
   typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
 // A plain function, not a component: Mintlify only resolves exported components as JSX tags.
-const radarDemoFrame = (label, error, children, caption) => (
-  <div className="not-prose my-6 overflow-hidden rounded-xl border border-zinc-950/10 dark:border-white/10">
+// Pass clip = false when the demo opens a dropdown that has to extend past the frame.
+const radarDemoFrame = (label, error, children, caption, clip = true) => (
+  <div
+    className={`not-prose my-6 rounded-xl border border-zinc-950/10 dark:border-white/10 ${clip ? 'overflow-hidden' : 'relative'}`}
+    style={clip ? undefined : { zIndex: 20 }}
+  >
     <div className="flex items-center justify-between border-b border-zinc-950/10 px-4 py-2 text-xs text-zinc-950/60 dark:border-white/10 dark:text-white/60">
       <span>{label}</span>
       <span>Live demo</span>
@@ -186,7 +190,9 @@ export const RadarAutocompleteDemo = ({
           </p>
         )}
       </div>
-    </>
+    </>,
+    null,
+    false,
   );
 };
 
