@@ -4,7 +4,7 @@ sidebarTitle: "Verify location for compliance"
 description: "Run verified location checks for sportsbooks, casinos, fantasy, sweepstakes, and predictions, validate the geolocation token on your backend, and act on the pass or fail result."
 ---
 
-By the end of this guide, your app will run a verified location check for the signed-in user and the selected product, and your backend will perform a restricted action, such as a wager, a contest entry, or a withdrawal, only when the geolocation token it verified has `passed` set to `true`. Sportsbooks, casinos, fantasy, sweepstakes, and predictions all follow the same path: configure allowed locations, run a check, validate the token on your backend, and act on `passed`.
+By the end of this guide, your app will run a verified location check for the signed-in user and the selected product, and your backend will perform a restricted action, such as a wager, a contest entry, or a withdrawal, only when the geolocation token it verified has `passed` set to `true`. Sportsbooks, casinos, fantasy, sweepstakes, and predictions generally follow the same implementation pattern: configure allowed locations, run a check, validate the token on your backend, and act on `passed`. How often you check and re-check can differ by product and market.
 
 ## Complete example
 
@@ -489,7 +489,7 @@ For every option, see [Manual and automatic checks](/sdk/fraud#manual-and-automa
 Your backend decides, not your app. The `passed` value your app reads is for your UI. The backend block in the complete example is the minimum: verify the `HS256` signature and expiry with your project's JWT secret key, compare `user.userId` to the session user and `product` to the product of the action, then read `passed`. In production, also require `user.live` to be `true`, so that a Test environment token isn't accepted.
 
 <Warning>
-  A user can change anything the client sends. Never perform a restricted action because of a client-supplied `passed`, and never put the JWT secret key in client code.
+  Radar signs each token so that your backend can confirm it wasn't changed. As with any app, a bad actor can tamper with the client and what it sends, so the safest approach is to send the token to your backend and verify it there before a restricted action. Don't rely on a `passed` value from the client, and keep the JWT secret key out of client code.
 </Warning>
 
 For every validation step, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the token before you verify it.
