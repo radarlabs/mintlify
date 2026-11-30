@@ -810,14 +810,13 @@ html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        
 }
 
 /* ---- Sidebar: match the dashboard's sidebar (AppSidebar) ----
-   14px text, 32px rows with square edges, and group titles in Text/Secondary. */
+   14px text, 32px rows, and group titles in Text/Secondary. Rows keep Mintlify's rounded pill. */
 #navigation-items,
 #navigation-items a,
 #navigation-items .sidebar-group-header { font-size: 0.875rem !important; line-height: 1.5rem !important; }
 #navigation-items li > a {
   padding-top: 0.25rem !important;
   padding-bottom: 0.25rem !important;
-  border-radius: 0 !important;
 }
 #navigation-items .sidebar-group > li + li { margin-top: 0 !important; }
 #navigation-items .sidebar-group-header { margin-bottom: 0.25rem !important; }
