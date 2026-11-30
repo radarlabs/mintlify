@@ -747,16 +747,24 @@ html:not(.dark) [data-component-part="code-block-root"] .line-diff.line-remove::
 }
 
 
-/* ---- Dark mode code: no navy. Code blocks sit on the page background (#131415) and keep their
-   border; inline code is a neutral chip. Mirrors the light-mode code rules above. ---- */
-.dark :not(pre) > code,
-.dark kbd,
-.dark samp {
-  background-color: rgba(255, 255, 255, 0.08) !important;
+/* ==========================================================================
+   Radar docs (Mintlify) — DARK MODE code blocks + inline code
+   Scoped to html.dark only; light mode is untouched.
+   Append to the END of the docs' custom stylesheet (after the light-mode block). Do not wrap in @layer.
+   ========================================================================== */
+
+/* ---- Code blocks (tabbed code groups and standalone blocks) ----
+   Removes the navy #051723 (docs' own `.dark code, .dark pre` rule) and GitHub's #0D1117 code background. */
+html.dark .code-group,
+html.dark div.code-block { background-color: rgb(255 255 255 / 0.05) !important; }     /* outer frame: unchanged look, set explicitly */
+html.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #080D18 !important; } /* code area: Gray 1000 */
+html.dark pre,
+html.dark pre code,
+html.dark .code-block :is(code, pre) { background-color: transparent !important; }    /* let the code area show through (no navy panel) */
+
+/* ---- Inline code chips ----
+   Was white 5% with no edge (chip/page 1.13:1, edges invisible). Text color unchanged (#F6FAFC). */
+html.dark :not(pre) > code {
+  background-color: rgb(255 255 255 / 0.10) !important;  /* composites to #2B2C2C on the #131415 page */
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.10);    /* 1px outline, composites to #404141 */
 }
-.dark pre,
-.dark pre code { background-color: transparent !important; }
-.dark .code-group,
-.dark div.code-block,
-.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #131415 !important; }
-.dark :is(.code-block, .code-group) { border-color: rgba(255, 255, 255, 0.1) !important; }

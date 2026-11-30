@@ -14,43 +14,21 @@ const radarDemoFrame = (label, children, caption) => (
   </div>
 );
 
-// The demo app renders its base map in radar-dark-v1 when the URL has ?theme=dark.
-// Returns null until the page has mounted, so the iframe loads once with the right theme,
-// and follows the docs theme switch after that.
-const useRadarDemoSrc = (iframeSrc) => {
-  const [dark, setDark] = useState(null);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const update = () => setDark(root.classList.contains('dark'));
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
-
-  if (dark === null) return undefined;
-  return dark ? `${iframeSrc}?theme=dark` : iframeSrc;
-};
-
 export const RadarMapDemo = ({
   height = 400,
   label = 'Radar.ui.map()',
   iframeSrc = 'https://maps-demo.radar.com/map',
-}) => {
-  const src = useRadarDemoSrc(iframeSrc);
-  return radarDemoFrame(
-    label,
-    <iframe
-      src={src}
-      title={label}
-      width="100%"
-      height={height}
-      style={{ display: 'block', border: 0 }}
-      allowFullScreen
-    />,
-  );
-};
+}) => radarDemoFrame(
+  label,
+  <iframe
+    src={iframeSrc}
+    title={label}
+    width="100%"
+    height={height}
+    style={{ display: 'block', border: 0 }}
+    allowFullScreen
+  />,
+);
 
 export const RadarAutocompleteDemo = ({
   label = 'Radar.ui.autocomplete()',
@@ -91,17 +69,14 @@ export const RadarStoreLocatorDemo = ({
   label = 'Radar.ui.autocomplete() + Radar.ui.map()',
   iframeSrc = 'https://maps-demo.radar.com/store-locator',
   caption = 'This demo searches Places for cafes. Your locator searches your own locations with Radar.searchGeofences().',
-}) => {
-  const src = useRadarDemoSrc(iframeSrc);
-  return radarDemoFrame(
-    label,
-    <iframe
-      src={src}
-      title={label}
-      width="100%"
-      height={height}
-      style={{ display: 'block', border: 0 }}
-    />,
-    caption,
-  );
-};
+}) => radarDemoFrame(
+  label,
+  <iframe
+    src={iframeSrc}
+    title={label}
+    width="100%"
+    height={height}
+    style={{ display: 'block', border: 0 }}
+  />,
+  caption,
+);
