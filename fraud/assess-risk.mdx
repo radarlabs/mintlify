@@ -395,7 +395,7 @@ The geolocation token is signed with the same key as the risk token. The `/locat
 2. In production, `user.live` is `true`.
 3. `passed` is `true`. Otherwise it responds with `failureReasons` and leaves the transaction in `awaiting_location`.
 
-Only then does it move the transaction to `authorized`, with a compare-and-set, and call your downstream system. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token).
+Only then does it move the transaction to `authorized`, with a compare-and-set, and call your downstream system. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the token before you verify it.
 
 ## Verify that the user is at a place or an address
 

@@ -334,7 +334,7 @@ Your backend decides, not your app. The `passed` value your app reads is for you
   A user can change anything the client sends. Never perform a restricted action because of a client-supplied `passed`, and never put the JWT secret key in client code.
 </Warning>
 
-For every validation step, see [Validate a token](/api/geolocation-tokens#validate-a-token).
+For every validation step, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the token before you verify it.
 
 ## Select the product
 

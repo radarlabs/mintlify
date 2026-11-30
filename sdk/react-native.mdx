@@ -608,15 +608,25 @@ const result = await Radar.ipGeocode();
 
 #### Search
 
-Autocomplete partial addresses and place names with the [search API](/api/search). `query` and `limit` are required. `near`, `layers`, `country`, and `mailable` are optional.
+Autocomplete partial addresses and place names with the [autocomplete API](/api/search#autocomplete), sorted by relevance. Create a session, search within it, and report the result the user chooses with `select()`. Selections are how autocomplete quality is measured and improved. If your project has address enrichment enabled, `select()` also returns the enriched address.
 
 ```javascript
-const result = await Radar.autocomplete({
-  query: 'brooklyn roasting',
-  near: { latitude: 40.783826, longitude: -73.975363 },
-  limit: 10,
+const session = await Radar.AutocompleteSession.create();
+
+const { addresses } = await session.autocomplete({
+  query: '841 bro',
+  near: {
+    latitude: 40.783826,
+    longitude: -73.975363
+  },
+  limit: 10
 });
-// result.addresses
+
+// with address enrichment enabled
+const { address } = await session.select(addresses[0]);
+
+// otherwise
+await session.select(addresses[0]);
 ```
 
 Search for geofences near a location, sorted by distance. `near`, `radius` (meters), `tags`, `metadata`, and `limit` are optional. Omit `near` to search near the device location.

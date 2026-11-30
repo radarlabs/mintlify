@@ -243,6 +243,10 @@
     {
       "source": "/api/project-settings",
       "destination": "/api"
+    },
+    {
+      "source": "/insights",
+      "destination": "/fundamentals/context-types#user-insights"
     }
   ],
   "navigation": {

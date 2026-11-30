@@ -201,6 +201,88 @@ Cover each of these in your backend tests. Sign test tokens with a test-only sec
 | Valid token with `user.live` set to `false` presented in production | Rejected |
 | No token | Rejected |
 
+## Encrypted responses
+
+<Info>
+  Encrypted responses must be enabled for your project. Contact your Radar account team.
+</Info>
+
+By default, `token` is a JWT signed with a secret key that Radar and your backend share. As an alternative, Radar can return `token` as a JSON Web Encryption (JWE) token. Radar signs the response with its own private key, then encrypts it with a public key that you upload, so only your backend can decrypt the response.
+
+Encrypted responses are available for `Radar.trackVerified()` and `Radar.revealRisk()`. With them, Radar returns only `token`, `passed`, `expiresAt`, and `expiresIn` to the client. Everything else, including `user`, `events`, and `failureReasons` for location checks and `risk`, `network`, and `device` for risk assessments, is only in the encrypted token. Send the token to your backend to read it.
+
+### Create and upload a key
+
+Create an EC P-256 key pair, and convert the public key to a JSON Web Key (JWK). The private key must never leave your backend.
+
+```bash
+openssl ecparam -genkey -name prime256v1 -noout -out private-key.pem
+openssl ec -in private-key.pem -pubout -out public-key.pem
+node -e "const fs = require('fs'); const crypto = require('crypto'); const key = crypto.createPublicKey(fs.readFileSync('public-key.pem')); console.log(JSON.stringify(key.export({ format: 'jwk' }), null, 2));" > public-key.jwk
+```
+
+The public JWK has four fields:
+
+```json
+{
+  "kty": "EC",
+  "x": "...",
+  "y": "...",
+  "crv": "P-256"
+}
+```
+
+1. Under **Response encryption keys** on the [Settings](https://dashboard.radar.com/settings#response-keys) page of the Radar dashboard, select **Add**.
+2. Choose the **Live** or **Test** environment, then upload your public JWK file or paste its contents.
+3. After your backend has the private key, open the menu on the key's row and select **Activate**. A new key is disabled until you activate it.
+
+Response encryption keys must be in JWK format, not PEM format. If you paste a PEM file, or a JWK that includes the private `d` field, the dashboard shows the error `Enter a public P-256 JWK without private key material.` Only one key is active for each environment, and Live and Test keys are separate. You need the owner role to add, activate, or delete keys.
+
+### Decrypt and verify a token
+
+On your backend, decrypt the token with your private key, then verify Radar's signature on the decrypted JWT. Radar encrypts with `ECDH-ES` and `A256GCM`, and signs with `ES256`. Radar's public signing keys are published at `https://api.radar.io/.well-known/jwks.json`.
+
+```javascript Node.js
+import { readFileSync } from 'node:fs';
+import { createPrivateKey } from 'node:crypto';
+import { compactDecrypt, createRemoteJWKSet, jwtVerify } from 'jose';
+
+const PRIVATE_KEY = createPrivateKey(readFileSync('private-key.pem'));
+const RADAR_KEYS = createRemoteJWKSet(new URL('https://api.radar.io/.well-known/jwks.json'));
+
+try {
+  const { plaintext } = await compactDecrypt(token, PRIVATE_KEY, {
+    keyManagementAlgorithms: ['ECDH-ES'],
+    contentEncryptionAlgorithms: ['A256GCM'],
+  });
+  const { payload } = await jwtVerify(new TextDecoder().decode(plaintext), RADAR_KEYS, {
+    algorithms: ['ES256'],
+    issuer: 'api-verified',
+  });
+  const { result, endpoint, live } = payload;
+  const { user } = result;
+  // token is valid, read result
+} catch (err) {
+  // token is invalid, reject the request
+}
+```
+
+The decrypted JWT has these claims:
+
+| Claim | Type | Description |
+| --- | --- | --- |
+| `result` | object | The response. For location checks, this has the same fields as the default token payload, including `user`, `events`, `passed`, and `failureReasons`. |
+| `endpoint` | string | `track` for `Radar.trackVerified()`, or `revealRisk` for `Radar.revealRisk()`. |
+| `live` | boolean | `true` if the response is from the Live environment, `false` if it is from the Test environment. |
+| `aud` | string | Your Radar project ID. |
+| `exp` | number | The time when the token expires. |
+
+After you verify the token, apply the same user, product, and freshness checks as for a default token. See [Validation steps](#validation-steps).
+
+### Rotate a key
+
+Add a new key, deploy its private key to your backend, then activate the new key. Activating a key disables the previous key for that environment. Keep the previous private key until the tokens encrypted with it expire. The `kid` header of each token is the **Key ID** of the key that encrypted it, so your backend can choose the matching private key. You can delete a key after it's disabled.
+
 ## Envelope
 
 The token is a JSON Web Token (JWT) in JWS compact serialization. It has three base64url segments separated by periods:
@@ -223,9 +305,9 @@ The decoded header is:
 | Signature algorithm | `HS256` (HMAC with SHA-256) |
 | Signing key | Your project's JWT secret key, shown under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard |
 | Key identifier (`kid`) | Not present |
-| Encryption | None. The payload is signed and readable by anyone who holds the token. |
+| Encryption | None by default. The payload is signed and readable by anyone who holds the token. To encrypt it, see [Encrypted responses](#encrypted-responses). |
 
-Reject any token whose header `alg` isn't `HS256`.
+Reject any token whose header `alg` isn't `HS256`. This section describes the default token. An encrypted response is a JWE token instead.
 
 ## Registered claims
 
