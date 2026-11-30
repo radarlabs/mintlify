@@ -299,7 +299,7 @@ The promise resolves with these fields:
 | --- | --- | --- |
 | `token` | string | The signed geolocation token. Send it to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens). |
 | `passed` | boolean | Whether the user passed all jurisdiction and fraud checks. |
-| `failureReasons` | array of string | Why the check didn't pass. See [Failure reasons](/api/geolocation-tokens#failure-reasons). |
+| `failureReasons` | array of string | Why the check didn't pass. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons). |
 | `expiresAt` | `Date` | When the token expires. |
 | `expiresIn` | number | Seconds until the token expires. |
 | `_id` | string | The Radar ID of the check. |
@@ -381,7 +381,7 @@ Radar.fraud.onIpChanged(() => {
 
 #### `Radar.fraud.setExpectedJurisdiction()`
 
-Sets the country code and state code you expect the user to be in. Later checks send both values, and a check in a different jurisdiction fails with `country_not_expected` or `state_not_expected`. See [Failure reasons](/api/geolocation-tokens#failure-reasons). Call it with no arguments to clear both values.
+Sets the country code and state code you expect the user to be in. Later checks send both values, and a check in a different jurisdiction fails with `country_not_expected` or `state_not_expected`. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons). Call it with no arguments to clear both values.
 
 ```javascript
 Radar.fraud.setExpectedJurisdiction('US', 'NJ');
@@ -812,7 +812,7 @@ For a single-use action such as a withdrawal, call `Radar.trackVerified()` direc
 
 ## Zones and beacons
 
-Radar evaluates the location against your allowed countries and states, and against the zones below. Each zone result is in the token's [country and state fields](/api/geolocation-tokens#country-and-state-fields), and a failed zone test adds a value to `failureReasons`. See [Failure reasons](/api/geolocation-tokens#failure-reasons).
+Radar evaluates the location against your allowed countries and states, and against the zones below. Each zone result is in the token's [country and state fields](/api/geolocation-tokens#country-and-state-fields), and a failed zone test adds a value to `failureReasons`. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons).
 
 <Info>
   Buffer zones and exclusion zones must be enabled for your project. Contact your Radar account team.

@@ -328,8 +328,8 @@ Field names are case-sensitive. The payload can contain fields that aren't liste
 | --- | --- | --- | --- |
 | `_id` | string | Always | Radar's ID for the location check. |
 | `passed` | boolean | Always for a verified check | Whether the user passed all jurisdiction and fraud checks for the current product. |
-| `failureReasons` | array of strings | Always for a verified check | Why the check failed. Empty when `passed` is `true`. See [Failure reasons](#failure-reasons). |
-| `warningReasons` | array of strings | Always for a verified check | Signals reported without failing the check. See [Warning reasons](#warning-reasons). |
+| `failureReasons` | array of strings | Always for a verified check | Why the check failed. Empty when `passed` is `true`. See [Failure and warning reasons](#failure-and-warning-reasons). |
+| `warningReasons` | array of strings | Always for a verified check | Signals reported without failing the check. See [Failure and warning reasons](#failure-and-warning-reasons). |
 | `expiresIn` | number | Always | Token lifetime in seconds, measured from `iat`. |
 | `expiresAt` | string | Always for a verified check | Expiry as an ISO 8601 datetime. See [Expiry](#expiry). |
 | `product` | string | When set on the client | The product set with `Radar.setProduct()`. |
@@ -463,7 +463,7 @@ Send the token to your backend with the protected request. Your backend verifies
 
 A failed check is a successful request with `passed` set to `false` and at least one entry in `failureReasons`. It means Radar reached a conclusion about the user or device.
 
-- Show a message that helps the user fix the cause, such as moving to an allowed area or disconnecting a VPN. For each reason, see [Failure reasons](/api/geolocation-tokens#failure-reasons).
+- Show a message that helps the user fix the cause, such as moving to an allowed area or disconnecting a VPN. For each reason, see [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons).
 - Let the user run a new check after they change something. Don't loop automatically on a failed check.
 - If failure reason messages are enabled for your project, the payload includes `user.failureReasonMessages`, keyed by failure reason, with a `message` to display and a `retry` flag. This is account-specific configuration.
 
@@ -488,47 +488,123 @@ A technical error means the check didn't complete. The client returns a status o
 
 Until a new check succeeds and your backend validates its token, keep the protected action blocked.
 
-## Failure reasons
+## Failure and warning reasons
 
-When `passed` is `false`, `failureReasons` lists why. Some sensitive or proprietary failure reasons aren't documented here, so handle values you don't recognize with a general message.
+A check can fail for one or more reasons. When `passed` is `false`, `failureReasons` lists why. Depending on your compliance requirements and fraud preferences, some failure reasons can be downgraded to warning reasons. `warningReasons` lists those signals without failing the check, so a token with warnings can have `passed` set to `true`.
 
-| Failure reason | Meaning | Platforms |
+Some sensitive or proprietary reasons aren't documented here, so handle values you don't recognize with a general message.
+
+### Jurisdiction reasons
+
+In these reasons, the location is the latitude and longitude reported by the device.
+
+| Reason | Meaning | What to ask the user |
 | --- | --- | --- |
-| `country_not_allowed` | The location is in a country that isn't allowed in your settings. | All |
-| `country_not_expected` | The location is in a country that doesn't match `Radar.setExpectedJurisdiction()`. | All |
-| `country_in_buffer_zone` | The location is too close to a country border. | All |
-| `country_in_exclusion_zone` | The location is in a country-specific exclusion zone, if enabled. | All |
-| `state_not_allowed` | The location is in a state or province that isn't allowed in your settings. | All |
-| `state_not_expected` | The location is in a state or province that doesn't match `Radar.setExpectedJurisdiction()`. | All |
-| `state_in_buffer_zone` | The location is too close to a state or province border, based on a jurisdiction threshold or the accuracy reported by the device. | All |
-| `state_in_exclusion_zone` | The location is in a state- or province-specific exclusion zone, if enabled. | All |
-| `fraud_blocked_user_id` | The user ID is blocked. | All |
-| `fraud_blocked_device_id` | The device ID is blocked. | All |
-| `fraud_blocked_ip` | The IP address is blocked. | All |
-| `fraud_blocked_mac_address` | The MAC address is blocked. | macOS, Windows |
-| `fraud_blocked_risk_score_auto_block` | The user or device was automatically blocked based on a high risk score. | All |
-| `fraud_compromised_jailbroken` | The iOS device is jailbroken. | iOS |
-| `fraud_compromised_app_attest` | The iOS device failed App Attest checks. | iOS |
-| `fraud_compromised_play_integrity_api` | The Android device failed Play Integrity API basic integrity checks. | Android |
-| `fraud_mocked_from_mock_provider` | The operating system reports the location as mocked or spoofed. | All |
-| `fraud_mocked_known_spoofing_app` | The device is running a known location spoofing app. | macOS, Windows |
-| `fraud_mocked_inconsistent_ip_country` | The location is in a country inconsistent with the IP geolocation country. | All |
-| `fraud_jumped_single_device` | The location moved too far too fast on one device. | All |
-| `fraud_jumped_multiple_devices` | The location is inconsistent with another device using the same user ID. | All |
-| `fraud_inaccurate_exceeded_accuracy_threshold` | The location accuracy reported by the device exceeds the allowed threshold. | All |
-| `fraud_sharing_known_screen_sharing_app` | The device is running a known screen sharing or remote desktop app. | macOS, Windows |
-| `fraud_sharing_multiple_displays` | The Android device has multiple displays. | Android |
-| `fraud_sharing_virtual_input_device` | The Android device has a virtual input device. | Android |
-| `fraud_proxy_known_proxy_ip` | The IP address is a known proxy or VPN. | All |
-| `fraud_proxy_network_configuration` | The network configuration indicates a proxy or VPN. | macOS, Windows |
+| `country_not_allowed` | The location is in a country that isn't allowed in your jurisdiction settings. | Try again from an allowed area. |
+| `country_not_expected` | The location is in a country that doesn't match the jurisdiction expected for the user's session, set with `Radar.setExpectedJurisdiction()`. | Log out, log in, and try again. |
+| `country_in_buffer_zone` | The location is too close to a country border. | Try again farther from the border. |
+| `country_in_exclusion_zone` | The location is in a country-specific exclusion zone, if enabled. | Try again from an allowed area. |
+| `state_not_allowed` | The location is in a state or province that isn't allowed in your jurisdiction settings. | Try again from an allowed area. |
+| `state_not_expected` | The location is in a state or province that doesn't match the jurisdiction expected for the user's session, set with `Radar.setExpectedJurisdiction()`. | Log out, log in, and try again. |
+| `state_in_buffer_zone` | The location is too close to a state or province border, based on a jurisdiction-specific threshold or the location accuracy reported by the device. | Try again farther from the border or with better connectivity. |
+| `state_in_exclusion_zone` | The location is in a state- or province-specific exclusion zone. | Try again from an allowed area. |
 
-## Warning reasons
+### Fraud reasons
 
-`warningReasons` lists signals that Radar reports without failing the check. A token with warnings can have `passed` set to `true`. Which signals are warnings and which are failures can depend on your project configuration.
+Fraud reasons are grouped by the fraud flag they set. See [Fraud fields](#fraud-fields).
 
-| Warning reason | Meaning |
-| --- | --- |
-| `address_not_expected` | The user isn't at the address set with `Radar.setExpectedAddress()`. Read `user.expectedAddress.atAddress` and `user.expectedAddress.confidence` to decide how to handle it. |
+#### Device or app compromise
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_compromised_jailbroken` | The iOS device is jailbroken, which makes it easier to tamper with apps and spoof location. | Try again from a different device. |
+| `fraud_compromised_rooted` | The Android device is rooted, which makes it easier to tamper with apps and spoof location. | Try again from a different device. |
+| `fraud_compromised_play_integrity_api` | The Android device failed Play Integrity API basic integrity checks. The device is possibly rooted. | Try again from a different device. |
+| `fraud_compromised_play_integrity_api_failing_app_integrity` | The Android app failed Play Integrity API app integrity checks. Google couldn't verify that the installed app matches an official version distributed through Google Play and signed with the expected certificate. The app may be modified, sideloaded, repackaged, or an unrecognized version. | Uninstall the app and reinstall the latest version from Google Play. |
+| `fraud_compromised_play_integrity_api_failing_strong_integrity` | The Android device failed Play Integrity API strong integrity checks. Google couldn't verify the device as a genuine, certified Android device with strong system integrity and, on newer Android versions, recent security updates. The device may be modified, out of date, uncertified, or an emulator. | Install any available system and security updates and try again, or try again from a different device. |
+| `fraud_compromised_app_attest` | The iOS device failed Apple's App Attest checks. The app or device may have been modified or tampered with. | Reinstall the latest official version of the app and try again, or try again from a different device. |
+| `fraud_compromised_adb` | The Android device has an active Android Debug Bridge (ADB) connection, which lets debugging tools interact with the device and can be used to spoof location. | Disable USB or wireless debugging, disconnect any debugging tools, and try again. |
+| `fraud_compromised_insecure_boot` | The Windows device doesn't have Secure Boot enabled. Secure Boot helps prevent unauthorized system modifications, including drivers that can be used to spoof location. | Enable Secure Boot in the device's system settings and try again. |
+| `fraud_compromised_emulator_simulator` | The device may be an emulator or simulator, not a physical device. | Try again from a physical device. |
+| `fraud_compromised_virtual_machine` | The device is running in a virtual machine, not directly on a physical device. | Try again from a physical device. |
+| `fraud_compromised_suspicious_device_model` | The device model matches a model configured as suspicious for your project. | Try again from a different device. |
+| `fraud_compromised_invalid_request_signature` | The request failed signature verification. The app or request may have been tampered with, or the request was sent through an unofficial client. | Try again with the latest official version of the app. |
+| `fraud_compromised_inconsistent_payload` | The user ID in the fraud data doesn't match the user ID of the location request. The request may have been modified. | Restart the app, make sure it's the latest official version, and try again. |
+| `fraud_compromised_clock_skew` | The device's clock is far enough off that Radar can't verify the encrypted request. | Enable automatic date and time settings on the device and try again. |
+
+#### Location accuracy
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_inaccurate_exceeded_accuracy_threshold` | The location accuracy is too low. | Enable precise location and Wi-Fi and try again. If that doesn't work, try again later with better connectivity. |
+| `fraud_inaccurate_ip_hotspot` | The IP address is associated with a Wi-Fi hotspot that may return inaccurate coordinates. | Disconnect from any hotspot and try again on a different Wi-Fi or cellular connection. |
+| `fraud_inaccurate_wifi_hotspot` | The device is connected to a Wi-Fi hotspot that may return inaccurate coordinates. | Disconnect from the hotspot and try again on a different Wi-Fi or cellular connection. |
+| `fraud_inaccurate_not_enough_wifi` | The device can't detect enough nearby Wi-Fi networks to determine its location reliably. | Enable Wi-Fi, move to an area with better connectivity, and try again. |
+| `fraud_inaccurate_wifi_not_connected` | The device isn't connected to a Wi-Fi network, which may reduce the accuracy of its location. | Connect to a reliable Wi-Fi network, enable precise location, and try again. |
+
+#### Location jumping
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_jumped_single_device` | The location moved too far too fast, so the user may be spoofing their location. False positives can result from iOS and Android location services returning stale or inaccurate coordinates, especially while driving. | Wait a minute or two and try again. If that doesn't work, disable any location spoofing services or apps, or try again later with better connectivity. |
+| `fraud_jumped_multiple_devices` | The location is inconsistent with the location of another device with the same user ID. | Ask whether someone else was logged in with the same user ID from a different location. If appropriate, wait as long as it would take the other device to travel to this location, then try again. |
+
+#### Location mocking or spoofing
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_mocked_from_mock_provider` | The device's location services report the location as mocked or spoofed. | Disable any location spoofing services or apps and try again. |
+| `fraud_mocked_known_spoofing_app` | The device is running a known location spoofing app. | Disable or uninstall any location spoofing apps and try again. |
+| `fraud_mocked_user_agent_list` | The user agent string, which a browser or app sends to identify itself, indicates an emulator. | Try again from a different, real device. |
+| `fraud_mocked_incognito` | The device reports location indicators associated with incognito or location spoofing tools. | Disable any location spoofing services or apps and try again. |
+| `fraud_mocked_suspicious_location_accuracy` | The location accuracy is suspicious, so the user may be spoofing their location. False positives can result. | Disable any location spoofing services or apps, enable precise location and Wi-Fi, and try again. If that doesn't work, try again later with better connectivity. |
+| `fraud_mocked_inconsistent_ip_country` | The location is in a country inconsistent with the IP geolocation country. The user may be spoofing their location or using a VPN or proxy. False positives can result from unreliable IP geolocation, especially on cellular connections. | Try again from a different connection, ideally Wi-Fi, and disconnect from any VPN or proxy. If that doesn't work, disable any location spoofing services or apps. |
+| `fraud_mocked_inconsistent_ip_state` | The location is in a state inconsistent with the IP geolocation state. The user may be spoofing their location or using a VPN. False positives can result on cellular connections. | Try again from a different connection, ideally Wi-Fi, and disconnect from any VPN or proxy. |
+| `fraud_mocked_location_services_integrity` | The device may be subject to network tampering that interferes with Apple's Wi-Fi location services. | Disconnect from any VPN or proxy and try again on a different network connection. |
+| `fraud_mocked_wifi_spoofing` | The Wi-Fi network information detected by the device has indicators consistent with location spoofing. | Disable any location spoofing tools and try again on a different network connection. |
+| `fraud_mocked_produced_by_accessory` | The location came from an external accessory, such as a connected GPS device, not from the device's built-in location services. | Disconnect any external GPS accessories and try again. |
+| `fraud_mocked_suspicious_locale` | The device or browser locale is set to a country configured as suspicious for your project. | Not applicable. |
+| `fraud_mocked_known_hotspot` | The location is inside a known fraud hotspot, an area where many recent locations from multiple users were flagged as risky. | Not applicable. |
+
+#### Proxy or VPN usage
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_proxy_known_proxy_ip` | The IP address is a known VPN, proxy, or hosting provider. False positives can result from Wi-Fi connections at large or public venues. | Disconnect from any VPN or proxy and try again from a different connection. |
+| `fraud_proxy_known_residential_proxy_ip` | The IP address matched a known residential or mobile proxy service. The user may be using one, or one was recently active on their device or network. | Disconnect from any VPN or proxy and try again from a different connection. |
+| `fraud_proxy_network_configuration` | The network configuration indicates a proxy or VPN. | Remove any proxy or VPN settings from the network configuration and try again. |
+| `fraud_proxy_known_proxy_app` | The device is running a known VPN or proxy app. | Disable any VPN or proxy apps and try again. |
+| `fraud_proxy_disallowed_connection` | A disallowed process tried to connect to the Radar Verify companion app. | Close the disallowed process and try again. |
+| `fraud_proxy_inconsistent_time_zone` | The device's time zone is inconsistent with the time zone of its IP address. This may indicate a VPN or proxy, although legitimate differences can occur. | Check that the device's time zone is correct, disconnect from any VPN or proxy, and try again. |
+
+#### Screen sharing or remote desktop
+
+With these reasons, the user could be sharing their screen, with remote control, with someone in a different jurisdiction.
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_sharing_known_screen_sharing_app` | The macOS or Windows device is running a known screen sharing or remote desktop app. | Disconnect from any screen sharing or remote desktop services or apps and any external displays, then try again. If that doesn't work, quit the app and its processes in Activity Monitor on macOS or Task Manager on Windows. |
+| `fraud_sharing_capturing_screen` | The device is actively capturing its screen. | Disconnect from any screen sharing or remote desktop services or apps and any external displays, then try again. |
+| `fraud_sharing_multiple_displays` | The Android device has multiple displays. False positives can result from external displays, Android Auto, or other accessories. | Disconnect from any screen sharing or remote desktop services or apps, external displays, and accessories, then try again. |
+| `fraud_sharing_virtual_input_device` | Virtual mouse or screen input was detected on the device. False positives can result from external displays or other accessories. | Disconnect from any screen sharing or remote desktop services or apps, external displays, and accessories, then try again. |
+
+#### Block reasons
+
+To block or unblock a user or device, see [Block users and devices](/api/fraud#block-users-and-devices).
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `fraud_blocked_user_id` | The user is blocked by user ID. | Not applicable. |
+| `fraud_blocked_device_id` | The user is blocked by device ID. | Not applicable. |
+| `fraud_blocked_mac_address` | The user is blocked by MAC address. | Not applicable. |
+| `fraud_blocked_ip` | The user is blocked by IP address. | Not applicable. |
+| `fraud_blocked_risk_score_auto_block` | The user or device was automatically blocked based on a high risk score. | Not applicable. |
+
+### Expected address reasons
+
+| Reason | Meaning | What to ask the user |
+| --- | --- | --- |
+| `address_not_expected` | The user isn't at the address set with `Radar.setExpectedAddress()`. Reported as a warning reason. Read `user.expectedAddress.atAddress` and `user.expectedAddress.confidence` to decide how to handle it. | Not applicable. |
 
 ## Example payloads
 
