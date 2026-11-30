@@ -845,3 +845,8 @@ html.dark .chat-assistant-send-button:not(:disabled) svg { color: #131415 !impor
 /* Disabled: neutral grey instead of Mintlify's 30% navy. */
 html.dark .chat-assistant-send-button:disabled { background-color: rgb(255 255 255 / 0.10) !important; opacity: 1 !important; }
 html.dark .chat-assistant-send-button:disabled svg { color: rgb(255 255 255 / 0.35) !important; }
+
+/* ---- Callouts: the code block's outline. Same corner radius in both themes, and in dark mode
+   the same hairline border (white 10%) instead of a bright one. ---- */
+.callout { border-radius: 1rem !important; }
+html.dark .callout[data-callout-type] { border-color: rgb(255 255 255 / 0.10) !important; }
