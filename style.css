@@ -790,11 +790,17 @@ html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #080D18 !important; } /*
 html:not(.dark) [data-fade-overlay] { --fade-color-light: #EBECED !important; } /* Background/Subtle */
 html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        /* code area: Gray 1000 */
 
-/* ---- Selected item in the sidebar and in "On this page": Graphik Semibold ----
+/* ---- Sidebar group titles, the "On this page" title, and the selected item in each: Graphik Semibold ----
    Matches the dashboard sidebar (font-weight 600, normal tracking). Replaces Mintlify's
    text-shadow faux bold on the selected sidebar item. */
 #navigation-items a[aria-current="page"],
+#navigation-items a[aria-current="page"] *,
 #navigation-items a.bg-primary\/10,
+#navigation-items a.bg-primary\/10 *,
+#navigation-items .sidebar-group-header,
+#navigation-items .sidebar-group-header *,
+#table-of-contents [data-layout-item="toc-title"],
+#table-of-contents [data-layout-item="toc-title"] *,
 #table-of-contents a[data-active="true"],
 #table-of-contents a[aria-current] {
   text-shadow: none !important;
