@@ -14,21 +14,51 @@ const radarDemoFrame = (label, children, caption) => (
   </div>
 );
 
+// Keep the iframe URL stable while forwarding subsequent theme changes.
+const useRadarDemoTheme = (iframeSrc, iframeRef) => {
+  const [src, setSrc] = useState(null);
+  const sendTheme = () => {
+    const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'radar-demo-theme', theme },
+      new URL(iframeSrc, window.location.href).origin,
+    );
+  };
+
+  useEffect(() => {
+    const url = new URL(iframeSrc, window.location.href);
+    url.searchParams.set('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    setSrc(url.href);
+    const observer = new MutationObserver(sendTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [iframeSrc]);
+
+  return { src, onLoad: sendTheme };
+};
+
 export const RadarMapDemo = ({
   height = 400,
   label = 'Radar.ui.map()',
   iframeSrc = 'https://maps-demo.radar.com/map',
-}) => radarDemoFrame(
-  label,
-  <iframe
-    src={iframeSrc}
-    title={label}
-    width="100%"
-    height={height}
-    style={{ display: 'block', border: 0 }}
-    allowFullScreen
-  />,
-);
+}) => {
+  const iframeRef = useRef(null);
+  const { src, onLoad } = useRadarDemoTheme(iframeSrc, iframeRef);
+  return radarDemoFrame(
+    label,
+    src ? <iframe
+      className="bg-transparent dark:[color-scheme:dark]"
+      ref={iframeRef}
+      onLoad={onLoad}
+      src={src}
+      title={label}
+      width="100%"
+      height={height}
+      style={{ display: 'block', border: 0 }}
+      allowFullScreen
+    /> : null,
+  );
+};
 
 export const RadarAutocompleteDemo = ({
   label = 'Radar.ui.autocomplete()',
@@ -36,6 +66,7 @@ export const RadarAutocompleteDemo = ({
 }) => {
   const containerRef = useRef(null);
   const [iframeHeight, setIframeHeight] = useState(400);
+  const { src, onLoad } = useRadarDemoTheme(iframeSrc, containerRef);
 
   useEffect(() => {
     const handleHeight = (event) => {
@@ -53,14 +84,16 @@ export const RadarAutocompleteDemo = ({
 
   return radarDemoFrame(
     label,
-    <iframe
+    src ? <iframe
+      className="bg-transparent dark:[color-scheme:dark]"
       ref={containerRef}
-      src={iframeSrc}
+      onLoad={onLoad}
+      src={src}
       title={label}
       width="100%"
       height={iframeHeight}
       style={{ display: 'block', border: 0 }}
-    />,
+    /> : null,
   );
 };
 
@@ -69,14 +102,21 @@ export const RadarStoreLocatorDemo = ({
   label = 'Radar.ui.autocomplete() + Radar.ui.map()',
   iframeSrc = 'https://maps-demo.radar.com/store-locator',
   caption = 'This demo searches Places for cafes. Your locator searches your own locations with Radar.searchGeofences().',
-}) => radarDemoFrame(
-  label,
-  <iframe
-    src={iframeSrc}
-    title={label}
-    width="100%"
-    height={height}
-    style={{ display: 'block', border: 0 }}
-  />,
-  caption,
-);
+}) => {
+  const iframeRef = useRef(null);
+  const { src, onLoad } = useRadarDemoTheme(iframeSrc, iframeRef);
+  return radarDemoFrame(
+    label,
+    src ? <iframe
+      className="bg-transparent dark:[color-scheme:dark]"
+      ref={iframeRef}
+      onLoad={onLoad}
+      src={src}
+      title={label}
+      width="100%"
+      height={height}
+      style={{ display: 'block', border: 0 }}
+    /> : null,
+    caption,
+  );
+};
