@@ -850,3 +850,6 @@ html.dark .chat-assistant-send-button:disabled svg { color: rgb(255 255 255 / 0.
    the same hairline border (white 10%) instead of a bright one. ---- */
 .callout { border-radius: 1rem !important; }
 html.dark .callout[data-callout-type] { border-color: rgb(255 255 255 / 0.10) !important; }
+/* Info and note callouts in dark mode share the code block fill. */
+html.dark .callout[data-callout-type="info"],
+html.dark .callout[data-callout-type="note"] { background-color: #22252B !important; }
