@@ -822,3 +822,10 @@ html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        
 #navigation-items .sidebar-group-header { margin-bottom: 0.25rem !important; }
 html:not(.dark) #navigation-items .sidebar-group-header,
 html:not(.dark) #navigation-items .sidebar-group-header * { color: #484D57 !important; } /* Text/Secondary */
+
+/* ---- Steps: number badge. Mintlify's gray-50 badge (Background/Card) disappears on the page
+   background, so use Background/Selected with Text/Primary. ---- */
+html:not(.dark) [data-component-part="step-indicator"] {
+  background-color: #DEE0E2 !important;   /* Background/Selected (Gray 200) */
+  color: #000001 !important;              /* Text/Primary */
+}
