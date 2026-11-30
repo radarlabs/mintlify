@@ -6,6 +6,7 @@ This repository is the source for [docs.radar.com](https://docs.radar.com), buil
 
 - Read [STYLE.md](STYLE.md). It defines page structure, formatting, callouts, dashboard references, code examples, and terminology. Follow it exactly.
 - Navigation and redirects live in `docs.json`. A page that isn't listed there is hidden from the sidebar but still published.
+- Mintlify loads every `.js` file in the repo on every page. `keep-tabs-in-place.js` stops the page from jumping when a reader switches a language or platform tab.
 - Shared procedures live in `snippets/` and are imported by several pages. Change the snippet, not the copies, and check every page that imports it.
 
 ## Rules
