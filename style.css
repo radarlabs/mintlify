@@ -65,7 +65,7 @@ b,
 /* Dark mode link styling */
 .dark .link,
 .dark .prose a[download] {
-  color: #BFD1FF !important;
+  color: #A6BAED !important;
 }
 .dark .link:hover,
 .dark .prose a[download]:hover {
@@ -422,7 +422,7 @@ pre span[style*="color:#0550AE" i] {
   color: #0004F8 !important;
 }
 pre span[style*="--shiki-dark:#79C0FF" i] {
-  --shiki-dark: #ABC1EB !important;
+  --shiki-dark: #A6BAED !important;
 }
 /* JSON keys, tags */
 pre span[style*="color:#116329" i] {
@@ -456,3 +456,27 @@ pre span[style*="--shiki-dark:#FFA198" i] {
 pre span[style*="color:#57606A" i] {
   color: #484D57 !important;
 }
+
+
+/* === Custom icons in dark mode ===
+   The icons in images/icons/ are drawn in sapphire (#0004F8). An <img> SVG can't pick up the
+   theme, so in dark mode each icon is redrawn as a mask filled with sapphire light (#A6BAED)
+   and the original image is pushed out of its box. */
+.dark img[src^="/images/icons/"] {
+  background-color: #A6BAED !important;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  object-position: -9999px 0;
+}
+.dark img[src="/images/icons/api.svg"] { mask-image: url("/images/icons/api.svg"); }
+.dark img[src="/images/icons/autocomplete.svg"] { mask-image: url("/images/icons/autocomplete.svg"); }
+.dark img[src="/images/icons/detect-arrival.svg"] { mask-image: url("/images/icons/detect-arrival.svg"); }
+.dark img[src="/images/icons/display-map.svg"] { mask-image: url("/images/icons/display-map.svg"); }
+.dark img[src="/images/icons/fraud.svg"] { mask-image: url("/images/icons/fraud.svg"); }
+.dark img[src="/images/icons/geo-compliance.svg"] { mask-image: url("/images/icons/geo-compliance.svg"); }
+.dark img[src="/images/icons/geofencing.svg"] { mask-image: url("/images/icons/geofencing.svg"); }
+.dark img[src="/images/icons/key.svg"] { mask-image: url("/images/icons/key.svg"); }
+.dark img[src="/images/icons/maps.svg"] { mask-image: url("/images/icons/maps.svg"); }
+.dark img[src="/images/icons/track-pickup.svg"] { mask-image: url("/images/icons/track-pickup.svg"); }
+.dark img[src="/images/icons/verify-location.svg"] { mask-image: url("/images/icons/verify-location.svg"); }
