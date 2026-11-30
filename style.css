@@ -559,7 +559,7 @@ html:not(.dark) .prose a[download]:hover {
   color: #000286 !important;              /* Text/Link-hover */
   text-decoration: none !important;       /* dashboard (css/global.scss) changes color on hover, no underline */
 }
-html:not(.dark) #navbar a:has(> .nav-logo)::after { color: #000001; }  /* "DOCS" next to the logo: Text/Primary, matching the wordmark */
+html:not(.dark) #navbar a:has(> .nav-logo)::after { color: #0004F8; }  /* "DOCS" next to the logo: Sapphire */
 
 /* ---- Code: dashboard uses Background/Subtle + Text/Primary for inline and block code (css/hljs.scss) ---- */
 html:not(.dark) :not(pre) > code {
