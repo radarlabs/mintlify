@@ -506,107 +506,99 @@ A check can fail for one or more reasons. When `passed` is `false`, `failureReas
 
 ### Jurisdiction reasons
 
-In these reasons, the location is the latitude and longitude reported by the device.
-
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `country_not_allowed` | The location is in a country that isn't allowed in your jurisdiction settings. | Try again from an allowed area. |
-| `country_not_expected` | The location is in a country that doesn't match the jurisdiction expected for the user's session, set with `Radar.setExpectedJurisdiction()`. | Log out, log in, and try again. |
-| `state_not_allowed` | The location is in a state or province that isn't allowed in your jurisdiction settings. | Try again from an allowed area. |
-| `state_not_expected` | The location is in a state or province that doesn't match the jurisdiction expected for the user's session, set with `Radar.setExpectedJurisdiction()`. | Log out, log in, and try again. |
-| `state_in_buffer_zone` | The location is too close to a state or province border, based on a jurisdiction-specific threshold or the location accuracy reported by the device. | Try again farther from the border or with better connectivity. |
-| `state_in_exclusion_zone` | The location is in a state- or province-specific exclusion zone. | Try again from an allowed area. |
+| Reason | Description |
+| --- | --- |
+| `country_not_allowed` | The user's location (based on reported device latitude and longitude coordinates) is in a country that is not allowed based on jurisdiction settings. Ask them to try again from an allowed area. |
+| `country_not_expected` | The user's location (based on reported device latitude and longitude coordinates) is in a country that is not expected based on jurisdiction settings and the user's session. Ask them to log out, log in, and try again. |
+| `state_not_allowed` | The user's location (based on reported device latitude and longitude coordinates) is in a state or province that is not allowed based on jurisdiction settings. Ask them to try again from an allowed area. |
+| `state_not_expected` | The user's location (based on reported device latitude and longitude coordinates) is in a state or province that is not expected based on jurisdiction settings and the user's session. Ask them to log out, log in, and try again. |
+| `state_in_buffer_zone` | The user's location (based on reported device latitude and longitude coordinates) is too close to the border of a state or province, either based on a jurisdiction-specific threshold or based on the location accuracy reported by the device. Ask them to try again further from the border or with better connectivity. |
+| `state_in_exclusion_zone` | The user's location (based on reported device latitude and longitude coordinates) is in a state- or province-specific exclusion zone. Ask them to try again from an allowed area. |
 
 ### Fraud reasons
 
-Fraud reasons are grouped by the fraud flag they set. See [Fraud fields](#fraud-fields).
-
 #### Device or app compromise
 
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_compromised_jailbroken` | The iOS device is jailbroken, which makes it easier to tamper with apps and spoof location. | Try again from a different device. |
-| `fraud_compromised_rooted` | The Android device is rooted, which makes it easier to tamper with apps and spoof location. | Try again from a different device. |
-| `fraud_compromised_play_integrity_api` | The Android device failed Play Integrity API basic integrity checks. The device is possibly rooted. | Try again from a different device. |
-| `fraud_compromised_play_integrity_api_failing_app_integrity` | The Android app failed Play Integrity API app integrity checks. Google couldn't verify that the installed app matches an official version distributed through Google Play and signed with the expected certificate. The app may be modified, sideloaded, repackaged, or an unrecognized version. | Uninstall the app and reinstall the latest version from Google Play. |
-| `fraud_compromised_play_integrity_api_failing_strong_integrity` | The Android device failed Play Integrity API strong integrity checks. Google couldn't verify the device as a genuine, certified Android device with strong system integrity and, on newer Android versions, recent security updates. The device may be modified, out of date, uncertified, or an emulator. | Install any available system and security updates and try again, or try again from a different device. |
-| `fraud_compromised_app_attest` | The iOS device failed Apple's App Attest checks. The app or device may have been modified or tampered with. | Reinstall the latest official version of the app and try again, or try again from a different device. |
-| `fraud_compromised_adb` | The Android device has an active Android Debug Bridge (ADB) connection, which lets debugging tools interact with the device and can be used to spoof location. | Disable USB or wireless debugging, disconnect any debugging tools, and try again. |
-| `fraud_compromised_insecure_boot` | The Windows device doesn't have Secure Boot enabled. Secure Boot helps prevent unauthorized system modifications, including drivers that can be used to spoof location. | Enable Secure Boot in the device's system settings and try again. |
-| `fraud_compromised_emulator_simulator` | The device may be an emulator or simulator, not a physical device. | Try again from a physical device. |
-| `fraud_compromised_virtual_machine` | The device is running in a virtual machine, not directly on a physical device. | Try again from a physical device. |
-| `fraud_compromised_suspicious_device_model` | The device model matches a model configured as suspicious for your project. | Try again from a different device. |
-| `fraud_compromised_invalid_request_signature` | The request failed signature verification. The app or request may have been tampered with, or the request was sent through an unofficial client. | Try again with the latest official version of the app. |
-| `fraud_compromised_inconsistent_payload` | The user ID in the fraud data doesn't match the user ID of the location request. The request may have been modified. | Restart the app, make sure it's the latest official version, and try again. |
-| `fraud_compromised_clock_skew` | The device's clock is far enough off that Radar can't verify the encrypted request. | Enable automatic date and time settings on the device and try again. |
+| Reason | Description |
+| --- | --- |
+| `fraud_compromised_jailbroken` | The user's iOS device is jailbroken, which means that they can tamper with apps on their device and spoof their location more easily. Ask them to try again from a different device. |
+| `fraud_compromised_rooted` | The user's Android device is rooted, which means that they can tamper with apps on their device and spoof their location more easily. |
+| `fraud_compromised_play_integrity_api` | The user's Android device failed to meet Play Integrity API basic integrity checks. This means that the device is possibly rooted, which allows them to tamper with apps on their device and spoof their location more easily. Ask them to try again from a different device. |
+| `fraud_compromised_play_integrity_api_failing_app_integrity` | The user's Android app failed to meet Play Integrity API app integrity checks. This means that Google could not verify that the installed app matches an official version distributed through Google Play and signed with the expected certificate. The app may be modified, sideloaded, repackaged, or an unrecognized version, which can make tampering and location spoofing easier. Ask them to uninstall the app and reinstall the latest version from Google Play. |
+| `fraud_compromised_play_integrity_api_failing_strong_integrity` | The user's Android device failed to meet Play Integrity API strong integrity checks. This means that Google could not verify the device as a genuine, certified Android device with strong system integrity and, on newer Android versions, recent security updates. The device may be modified, out of date, uncertified, or an emulator, which can make tampering and location spoofing easier. Ask them to install any available system and security updates and try again, or try again from a different device. |
+| `fraud_compromised_app_attest` | The user's iOS device failed Apple's App Attest verification checks. This means the app or device may have been modified or tampered with, making it harder to verify the integrity of the location request. Ask them to reinstall the latest official version of the app and try again, or try from a different device. |
+| `fraud_compromised_adb` | The user's Android device has an active Android Debug Bridge (ADB) connection, which allows debugging tools to interact with the device and can be used to spoof location data. Ask them to disable USB or wireless debugging, disconnect any debugging tools, and try again. |
+| `fraud_compromised_insecure_boot` | The user's Windows device does not have Secure Boot enabled. This security feature helps prevent unauthorized system modifications, including drivers that may be used to spoof location data. Ask them to enable Secure Boot in their device's system settings and try again. |
+| `fraud_compromised_emulator_simulator` | The user's device may be running in an emulator or simulator rather than on a physical device. Emulators and simulators can be used to manipulate device behavior or spoof location data. Ask them to try again from a physical device. |
+| `fraud_compromised_virtual_machine` | The user's device is running in a virtual machine rather than directly on a physical device. Virtual machines can make it easier to manipulate device information or spoof location data. Ask them to try again from a physical device. |
+| `fraud_compromised_suspicious_device_model` | The user's device model matches a model configured as suspicious for the project. This may indicate a device commonly associated with emulation, modification, or fraudulent activity. Ask them to try again from a different device. |
+| `fraud_compromised_invalid_request_signature` | The location request failed signature verification. This may indicate that the app or request has been tampered with or that the request was sent through an unofficial client. Ask them to try again using the latest official version of the app. |
+| `fraud_compromised_inconsistent_payload` | The user ID included in the fraud data does not match the user ID associated with the location request. This may indicate that the request was modified or that inconsistent information was submitted. Ask them to restart the app, ensure they are using the latest official version, and try again. |
+| `fraud_compromised_clock_skew` | The user's device has a time discrepancy that interferes with the verification of encrypted location requests. This can happen when the device's clock is incorrectly configured, preventing Radar from validating the request. Ask them to enable automatic date and time settings on their device and try again. |
 
 #### Location accuracy
 
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_inaccurate_exceeded_accuracy_threshold` | The location accuracy is too low. | Enable precise location and Wi-Fi and try again. If that doesn't work, try again later with better connectivity. |
-| `fraud_inaccurate_ip_hotspot` | The IP address is associated with a Wi-Fi hotspot that may return inaccurate coordinates. | Disconnect from any hotspot and try again on a different Wi-Fi or cellular connection. |
-| `fraud_inaccurate_wifi_hotspot` | The device is connected to a Wi-Fi hotspot that may return inaccurate coordinates. | Disconnect from the hotspot and try again on a different Wi-Fi or cellular connection. |
-| `fraud_inaccurate_not_enough_wifi` | The device can't detect enough nearby Wi-Fi networks to determine its location reliably. | Enable Wi-Fi, move to an area with better connectivity, and try again. |
-| `fraud_inaccurate_wifi_not_connected` | The device isn't connected to a Wi-Fi network, which may reduce the accuracy of its location. | Connect to a reliable Wi-Fi network, enable precise location, and try again. |
+| Reason | Description |
+| --- | --- |
+| `fraud_inaccurate_exceeded_accuracy_threshold` | The user's location accuracy is too low. Ask them to enable precise location and wi-fi and try again. If that doesn't work, ask them to try again later with better connectivity. |
+| `fraud_inaccurate_ip_hotspot` | The user's IP address is associated with a wi-fi hotspot that may return inaccurate location coordinates. Ask them to disconnect from any hotspot connections and try again using a different wi-fi or cellular connection. |
+| `fraud_inaccurate_wifi_hotspot` | The user's device is connected to a wi-fi hotspot that may be returning inaccurate location coordinates. Ask them to disconnect from the hotspot and try again using a different wi-fi or cellular connection. |
+| `fraud_inaccurate_not_enough_wifi` | The user's device cannot detect enough nearby wi-fi networks to reliably determine its location. This may result in inaccurate coordinates. Ask them to enable wi-fi, move to an area with better connectivity, and try again. |
+| `fraud_inaccurate_wifi_not_connected` | The user's device is not connected to a wi-fi network, which may reduce the accuracy of its reported location. Ask them to connect to a reliable wi-fi network, enable precise location services, and try again. |
 
 #### Location jumping
 
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_jumped_single_device` | The location moved too far too fast, so the user may be spoofing their location. False positives can result from iOS and Android location services returning stale or inaccurate coordinates, especially while driving. | Wait a minute or two and try again. If that doesn't work, disable any location spoofing services or apps, or try again later with better connectivity. |
-| `fraud_jumped_multiple_devices` | The location is inconsistent with the location of another device with the same user ID. | Ask whether someone else was logged in with the same user ID from a different location. If appropriate, wait as long as it would take the other device to travel to this location, then try again. |
+| Reason | Description |
+| --- | --- |
+| `fraud_jumped_single_device` | The user's location (based on reported device latitude and longitude coordinates) moved too far too fast. This means that the user may be spoofing their location. However, false positives can sometimes result from iOS and Android location services returning stale or inaccurate coordinates, especially while driving. Ask them to wait a minute or two and try again. If that doesn't work, ask them to disable any location spoofing services or apps they may be using or try again later with better connectivity. |
+| `fraud_jumped_multiple_devices` | The device's location (based on reported device latitude and longitude coordinates) is inconsistent with another device's location with the same user ID. Ask them if someone else was logged in with the same user ID from a different location. If appropriate, ask them to wait a few hours (however long it would take for the other device to travel to their location) and try again. |
 
 #### Location mocking or spoofing
 
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_mocked_from_mock_provider` | The device's location services report the location as mocked or spoofed. | Disable any location spoofing services or apps and try again. |
-| `fraud_mocked_known_spoofing_app` | The device is running a known location spoofing app. | Disable or uninstall any location spoofing apps and try again. |
-| `fraud_mocked_user_agent_list` | The user agent string, which a browser or app sends to identify itself, indicates an emulator. | Try again from a different, real device. |
-| `fraud_mocked_incognito` | The device reports location indicators associated with incognito or location spoofing tools. | Disable any location spoofing services or apps and try again. |
-| `fraud_mocked_suspicious_location_accuracy` | The location accuracy is suspicious, so the user may be spoofing their location. False positives can result. | Disable any location spoofing services or apps, enable precise location and Wi-Fi, and try again. If that doesn't work, try again later with better connectivity. |
-| `fraud_mocked_inconsistent_ip_country` | The location is in a country inconsistent with the IP geolocation country. The user may be spoofing their location or using a VPN or proxy. False positives can result from unreliable IP geolocation, especially on cellular connections. | Try again from a different connection, ideally Wi-Fi, and disconnect from any VPN or proxy. If that doesn't work, disable any location spoofing services or apps. |
-| `fraud_mocked_inconsistent_ip_state` | The location is in a state inconsistent with the IP geolocation state. The user may be spoofing their location or using a VPN. False positives can result on cellular connections. | Try again from a different connection, ideally Wi-Fi, and disconnect from any VPN or proxy. |
-| `fraud_mocked_location_services_integrity` | The device may be subject to network tampering that interferes with Apple's Wi-Fi location services. | Disconnect from any VPN or proxy and try again on a different network connection. |
-| `fraud_mocked_wifi_spoofing` | The Wi-Fi network information detected by the device has indicators consistent with location spoofing. | Disable any location spoofing tools and try again on a different network connection. |
-| `fraud_mocked_produced_by_accessory` | The location came from an external accessory, such as a connected GPS device, not from the device's built-in location services. | Disconnect any external GPS accessories and try again. |
-| `fraud_mocked_suspicious_locale` | The device or browser locale is set to a country configured as suspicious for your project. | Not applicable. |
-| `fraud_mocked_known_hotspot` | The location is inside a known fraud hotspot, an area where many recent locations from multiple users were flagged as risky. | Not applicable. |
+| Reason | Description |
+| --- | --- |
+| `fraud_mocked_from_mock_provider` | The user's location is mocked or spoofed according to device location services. Ask them to disable any location spoofing services or apps they may be using and try again. |
+| `fraud_mocked_known_spoofing_app` | The user's device is running a known location spoofing application. These applications can modify the device's reported location to make it appear somewhere other than its actual location. Ask them to disable or uninstall any location spoofing apps and try again. |
+| `fraud_mocked_user_agent_list` | The user's device is an emulator according to the user agent string, which is a small piece of text that a web browser or app sends to identify itself. Ask them to try again from a different (real) device. |
+| `fraud_mocked_incognito` | The user's device is reporting location-related indicators associated with incognito or location spoofing tools. This may indicate that the device's location is being manipulated. Ask them to disable any location spoofing services or apps they may be using and try again. |
+| `fraud_mocked_suspicious_location_accuracy` | The user's location accuracy is suspicious. This means that the user may be spoofing their location, but false positives can sometimes result. Ask them to disable any location spoofing services or apps they may be using, enable precise location and wi-fi, and try again. If that doesn't work, ask them to try again later with better connectivity. |
+| `fraud_mocked_inconsistent_ip_country` | The user's location (based on reported device latitude and longitude coordinates) is in a country inconsistent with their IP geolocation country (based on their IP address). This means that the user may be spoofing their location or using a VPN or proxy service, but false positives can sometimes result from unreliable IP geolocation, especially on cellular connections. Ask them to try again from a different connection, ideally a wi-fi connection, and disconnect from any VPN or proxy services they may be using. If that doesn't work, ask them to disable any location spoofing services or apps they may be using. |
+| `fraud_mocked_inconsistent_ip_state` | The user's location (based on reported device latitude and longitude coordinates) is in a state inconsistent with their IP geolocation state. This may indicate location spoofing or VPN usage, but false positives can occur on cellular connections. Ask them to try again from a different connection, ideally wi-fi, and disconnect from any VPN or proxy services. |
+| `fraud_mocked_location_services_integrity` | The user's device may be experiencing network tampering that interferes with Apple's wi-fi location services. This may indicate an attempt to manipulate location data through a network-based attack. Ask them to disconnect from any VPN or proxy services and try again using a different network connection. |
+| `fraud_mocked_wifi_spoofing` | The wi-fi network information detected by the user's device contains indicators consistent with location spoofing. This may mean that nearby network information is being manipulated to influence the device's reported location. Ask them to disable any location spoofing tools and try again using a different network connection. |
+| `fraud_mocked_produced_by_accessory` | The user's location was provided by an external accessory, such as a connected GPS device, rather than the device's built-in location services. External accessories can be used to spoof or manipulate location coordinates. Ask them to disconnect any external GPS accessories and try again. |
+| `fraud_mocked_suspicious_locale` | The user's device or browser locale is set to a country configured as suspicious for this project. |
+| `fraud_mocked_known_hotspot` | The user's location is inside a known fraud hotspot, an area where many recent locations from multiple users have been flagged as risky. |
 
 #### Proxy or VPN usage
 
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_proxy_known_proxy_ip` | The IP address is a known VPN, proxy, or hosting provider. False positives can result from Wi-Fi connections at large or public venues. | Disconnect from any VPN or proxy and try again from a different connection. |
-| `fraud_proxy_known_residential_proxy_ip` | The IP address matched a known residential or mobile proxy service. The user may be using one, or one was recently active on their device or network. | Disconnect from any VPN or proxy and try again from a different connection. |
-| `fraud_proxy_network_configuration` | The network configuration indicates a proxy or VPN. | Remove any proxy or VPN settings from the network configuration and try again. |
-| `fraud_proxy_known_proxy_app` | The device is running a known VPN or proxy app. | Disable any VPN or proxy apps and try again. |
-| `fraud_proxy_disallowed_connection` | A disallowed process tried to connect to the Radar Verify companion app. | Close the disallowed process and try again. |
-| `fraud_proxy_inconsistent_time_zone` | The device's time zone is inconsistent with the time zone of its IP address. This may indicate a VPN or proxy, although legitimate differences can occur. | Check that the device's time zone is correct, disconnect from any VPN or proxy, and try again. |
+| Reason | Description |
+| --- | --- |
+| `fraud_proxy_known_proxy_ip` | The user's IP address is a known VPN, proxy, or hosting provider. However, false positives can sometimes result from wi-fi connections at large or public venues. Ask them to disconnect from any VPN or proxy services they may be using and try again from a different connection. |
+| `fraud_proxy_known_residential_proxy_ip` | The user's IP address matched a known residential or mobile proxy service. This may mean that the user is using a residential or mobile proxy service, or it may just mean that a residential or mobile proxy service was recently active on their device or network. Ask them to disconnect from any VPN or proxy services they may be using and try again from a different connection. |
+| `fraud_proxy_network_configuration` | The user's network configuration indicates the use of a proxy or VPN. Ask them to remove any proxy or VPN settings from their network configuration and try again. |
+| `fraud_proxy_known_proxy_app` | The user's device is running a known VPN or proxy application. These applications can route network traffic through another location and make it harder to verify the user's actual location. Ask them to disable any VPN or proxy applications and try again. |
+| `fraud_proxy_disallowed_connection` | A disallowed process attempted to connect to the Radar companion app. This may indicate software that could interfere with location verification. Ask them to close the disallowed process and try again. |
+| `fraud_proxy_inconsistent_time_zone` | The time zone reported by the user's device is inconsistent with the time zone associated with its IP address. This may indicate VPN or proxy usage, although legitimate differences can sometimes occur. Ask them to verify that their device's time zone is correct, disconnect from any VPN or proxy services, and try again. |
 
 #### Screen sharing or remote desktop
 
-With these reasons, the user could be sharing their screen, with remote control, with someone in a different jurisdiction.
-
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_sharing_known_screen_sharing_app` | The macOS or Windows device is running a known screen sharing or remote desktop app. | Disconnect from any screen sharing or remote desktop services or apps and any external displays, then try again. If that doesn't work, quit the app and its processes in Activity Monitor on macOS or Task Manager on Windows. |
-| `fraud_sharing_capturing_screen` | The device is actively capturing its screen. | Disconnect from any screen sharing or remote desktop services or apps and any external displays, then try again. |
-| `fraud_sharing_multiple_displays` | The Android device has multiple displays. False positives can result from external displays, Android Auto, or other accessories. | Disconnect from any screen sharing or remote desktop services or apps, external displays, and accessories, then try again. |
-| `fraud_sharing_virtual_input_device` | Virtual mouse or screen input was detected on the device. False positives can result from external displays or other accessories. | Disconnect from any screen sharing or remote desktop services or apps, external displays, and accessories, then try again. |
+| Reason | Description |
+| --- | --- |
+| `fraud_sharing_known_screen_sharing_app` | The user's macOS or Windows device is running a known screen sharing or remote desktop app. This means that the user could possibly be sharing their screen with remote control to another user in a different jurisdiction. Ask them to disconnect from any screen sharing services or apps, remote desktop services or apps, or external displays they may be using and try again. If that doesn't work, ask them to kill the app and any associated processes using Activity Monitor on macOS or Task Manager on Windows. |
+| `fraud_sharing_capturing_screen` | The user's device is actively capturing its screen. This means that the user could possibly be sharing their screen with remote control to another user in a different jurisdiction. Ask them to disconnect from any screen sharing services or apps, remote desktop services or apps, or external displays they may be using and try again. |
+| `fraud_sharing_multiple_displays` | The user's Android device has multiple displays. This means that the user could possibly be sharing their screen with remote control to another user in a different jurisdiction. However, false positives can sometimes result from external displays, Android Auto, or other accessories. Ask them to disconnect from any screen sharing services or apps, remote desktop services or apps, external displays, or accessories they may be using and try again. |
+| `fraud_sharing_virtual_input_device` | Virtual mouse or screen input was detected on the user's device. This means that the user could possibly be sharing their screen with remote control to another user in a different jurisdiction. However, false positives can sometimes result from external displays or other accessories. Ask them to disconnect from any screen sharing services or apps, remote desktop services or apps, external displays, or accessories they may be using and try again. |
 
 #### Block reasons
 
-To block or unblock a user or device, see [Block users and devices](/api/fraud#block-users-and-devices).
-
-| Reason | Meaning | What to ask the user |
-| --- | --- | --- |
-| `fraud_blocked_user_id` | The user is blocked by user ID. | Not applicable. |
-| `fraud_blocked_device_id` | The user is blocked by device ID. | Not applicable. |
-| `fraud_blocked_mac_address` | The user is blocked by MAC address. | Not applicable. |
-| `fraud_blocked_ip` | The user is blocked by IP address. | Not applicable. |
-| `fraud_blocked_risk_score_auto_block` | The user or device was automatically blocked based on a high risk score. | Not applicable. |
+| Reason | Description |
+| --- | --- |
+| `fraud_blocked_user_id` | The user has been blocked based on user ID. |
+| `fraud_blocked_device_id` | The user has been blocked based on device ID. |
+| `fraud_blocked_mac_address` | The user has been blocked based on MAC address. |
+| `fraud_blocked_ip` | The user has been blocked based on IP address. |
+| `fraud_blocked_risk_score_auto_block` | The user or device has been automatically blocked based on a high risk score. |
 
 ## Example payloads
 
