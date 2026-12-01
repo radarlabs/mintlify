@@ -1,7 +1,7 @@
 ---
 title: "Fraud overview and quickstart"
 sidebarTitle: "Overview and quickstart"
-description: "Run a device and network risk assessment, use the result on your backend, and learn how signals, risk scores, rules, and checks fit together."
+description: "Run a device and network risk assessment, verify the signed result on your backend, and see how signals, risk levels, and rules fit together."
 ---
 
 By the end of this page, your app will call `Radar.revealRisk()`, and your backend will verify the signed result and read the risk level and the signals behind it.
@@ -12,7 +12,7 @@ By the end of this page, your app will call `Radar.revealRisk()`, and your backe
 
 ## Quickstart: assess device and network risk
 
-This is the whole client integration. `sendRiskToken` is the function you write that posts the token to your backend, or posts no token when the assessment didn't complete.
+This is the whole client integration. `sendRiskToken` posts the token to your backend, or sends `null` when the assessment didn't complete.
 
 <CodeGroup>
 
@@ -94,7 +94,7 @@ try {
 
 </CodeGroup>
 
-Your backend verifies the token with your project's JWT secret key and reads the result. `requireSession` and `riskAssessments` are your own session middleware and store.
+Your backend verifies the token with your project's JWT secret key and reads the result:
 
 <CodeGroup>
 
@@ -110,16 +110,16 @@ const secret = new TextEncoder().encode(process.env.RADAR_JWT_SECRET_KEY);
 app.post('/api/risk', requireSession, async (req, res) => {
   let assessment;
   try {
-    // Checks the signature and the expiry, and accepts HS256 only.
+    // Checks the signature and expiry, and accepts HS256 only.
     ({ payload: assessment } = await jwtVerify(req.body.riskToken ?? '', secret, {
       algorithms: ['HS256'],
     }));
   } catch (err) {
-    // Missing, changed, or expired. The risk is unknown, not low.
+    // Missing, changed, or expired. Treat risk as unknown, not low.
     return res.status(400).json({ error: 'risk_token_invalid' });
   }
 
-  // The token has no user ID. Tie it to this session, and accept each assessment once.
+  // The token has no user ID. Tie it to this session and accept each jti once.
   const firstUse = await riskAssessments.insertOnce({
     id: assessment.jti,
     userId: req.session.userId,
@@ -134,18 +134,54 @@ app.post('/api/risk', requireSession, async (req, res) => {
 });
 ```
 
+```python Python
+import os
+
+import jwt  # PyJWT
+from flask import Flask, jsonify, request, session
+
+app = Flask(__name__)
+app.secret_key = os.environ["SESSION_SECRET_KEY"]
+SECRET = os.environ["RADAR_JWT_SECRET_KEY"]
+
+
+@app.post("/api/risk")
+def assess_risk():
+    if "user_id" not in session:
+        return jsonify(error="not_signed_in"), 401
+
+    body = request.get_json(silent=True) or {}
+    try:
+        assessment = jwt.decode(body.get("riskToken", ""), SECRET, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        return jsonify(error="risk_token_invalid"), 400
+
+    first_use = risk_assessments.insert_once(
+        id=assessment["jti"],
+        user_id=session["user_id"],
+        level=assessment["risk"]["level"],
+        reasons=assessment["risk"]["reasons"],
+    )
+    if not first_use:
+        return jsonify(error="risk_token_reused"), 409
+
+    return jsonify(
+        riskLevel=assessment["risk"]["level"],
+        riskReasons=assessment["risk"]["reasons"],
+    )
+```
+
 </CodeGroup>
 
 ### Before you start
 
-- The device and network risk assessment must be enabled for your project. Contact your Radar account team.
-- Install the Radar SDK and the fraud plugin. See [Fraud plugin setup](/sdk/fraud). `Radar.revealRisk()` requires iOS SDK 3.38.0 or later, Android SDK 3.35.0 or later, `@radarlabs/plugin-fraud` 1.4.0 or later, or React Native SDK 4.36.0 or later.
-- Use a Test publishable key in your app. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
-- Store your project's JWT secret key, shown under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard, in your backend's secret manager.
+- Device and network risk assessment must be enabled for your project. Contact your Radar account team.
+- Install the SDK and fraud plugin ([Fraud plugin setup](/sdk/fraud)): iOS SDK 3.38.0+, Android SDK 3.35.0+, `@radarlabs/plugin-fraud` 1.4.0+, or React Native SDK 4.36.0+.
+- Use a Test publishable key in client code, and store your JWT secret key from **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard on your backend.
 
 ### Read the result
 
-`Radar.revealRisk()` doesn't request location permission and doesn't need a user ID. It returns the assessment as an object and as a signed `token` that carries the same fields:
+`Radar.revealRisk()` requires no location permission and no user ID. It returns the assessment object and a signed `token` containing the same fields:
 
 ```json
 {
@@ -183,64 +219,43 @@ app.post('/api/risk', requireSession, async (req, res) => {
 
 | Field | Description |
 | --- | --- |
-| `risk.level` | One of `none`, `low`, `medium`, or `high`. |
-| `risk.reasons` | The signals found, for example `fraud_proxy_known_proxy_ip`. Can be empty. |
-| `network` | The IP address and its IP geolocation, the `privacy` flags, and the network operator in `asn`. |
-| `device` | Device, operating system, SDK, and app details. |
-| `token` | The signed result. Send this to your backend. Optional in the SDK models, so handle its absence. |
-
-The assessment has no `passed` field and no user ID. Your app decides what to do with it.
+| `risk.level` | `none`, `low`, `medium`, or `high`. |
+| `risk.reasons` | Signals detected, for example `fraud_proxy_known_proxy_ip`. Can be empty. |
+| `network` | IP address, IP geolocation, `privacy` flags, and `asn` details. |
+| `device` | Device, OS, SDK, and app identifiers. |
+| `token` | Signed JWT to send to your backend. Optional in SDK models, so handle absence. |
 
 ### Validate the token on your backend
 
-The token is a JSON Web Token signed with `HS256` and your project's JWT secret key, the same key that signs geolocation tokens. Its `jti` claim equals the assessment `_id`. Verify the signature and expiry before you read any field, as the backend example does.
+Verify the `HS256` signature and `exp` with your JWT secret key before reading any field. The token carries no user ID, so accept it only on an authenticated or registration request, record `jti` (equal to `_id`) once, and treat missing, invalid, or expired tokens as unknown risk.
 
-The token says nothing about who is asking. Accept it only on a request you have already tied to a user or a registration attempt, record `jti` once, and treat a missing, invalid, or expired token as unknown risk, not as no risk.
-
-To check your work, run the app with a Test publishable key and confirm that your backend responds with a `riskLevel`. Then change one character of the token and confirm a `400`.
-
-To use the assessment at login, registration, promotion redemption, or a payment, and to require a verified location check when the risk is elevated, see [Assess risk and verify location](/fraud/assess-risk).
+To verify your setup, run the app with a Test publishable key and confirm your backend returns `riskLevel`. Then alter one character of the token and confirm a `400`.
 
 ## Detect location spoofing, VPNs and proxies, screen sharing and remote control, and compromised devices and apps
 
-A risk assessment reports device and network signals in `risk.reasons`. A verified location check, `Radar.trackVerified()`, collects the same signals plus the device's precise location. It needs location permission, carries the `userId`, and reports each family as a flag in `user.fraud` and as reasons in `failureReasons` or `warningReasons`.
+`Radar.revealRisk()` reports device and network signals in `risk.reasons`. `Radar.trackVerified()` adds precise location, carries `userId`, and reports signals in `user.fraud` and `failureReasons` or `warningReasons`.
 
-| Signal family | Flag | Example reason | Available from | Common innocent cause |
+| Signal family | Flag | Example reason | Available from | Common benign cause |
 | --- | --- | --- | --- | --- |
-| Location spoofing | `mocked`, `jumped` | `fraud_mocked_from_mock_provider` | Verified location check | Wrong IP geolocation, stale coordinates |
-| VPNs and proxies | `proxy` | `fraud_proxy_known_proxy_ip` | Both | A VPN for privacy or work |
-| Screen sharing and remote control | `sharing` | `fraud_sharing_known_screen_sharing_app` | Both | External monitors, accessibility tools |
-| Compromised devices and apps | `compromised` | `fraud_compromised_jailbroken` | Both | A development device |
+| Location spoofing | `mocked`, `jumped` | `fraud_mocked_from_mock_provider` | Verified check | Stale coordinates or IP mismatch |
+| VPNs and proxies | `proxy` | `fraud_proxy_known_proxy_ip` | Both | Privacy or corporate VPN |
+| Screen sharing | `sharing` | `fraud_sharing_known_screen_sharing_app` | Both | External displays or accessibility tools |
+| Compromised devices | `compromised` | `fraud_compromised_jailbroken` | Both | Development device |
 
-For every reason, see [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons). Some reasons aren't published, so handle values you don't recognize without failing. The flags are defined in the [Fraud object](/api/fraud#fraud-object).
+Some reasons aren't published, so handle unknown strings without failing. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons) and [Fraud object](/api/fraud#fraud-object).
 
 ## Understand risk scores and decisions
 
-Radar reports what it observed, and your backend decides what your product does.
-
-- A risk level isn't a probability of fraud. It ranks cases for attention, and a legitimate user can score high.
-- There is no universal threshold. Choose what each level means for each action, and adjust it from recorded outcomes.
-- `risk.level` on a risk assessment reflects the device and network signals in that assessment. `user.fraud.risk` on a verified location check is present when risk scores are enabled for your project. See [Fraud fields](/api/geolocation-tokens#fraud-fields).
-- A new device, several devices for one user, several users on one device, or a shared network is context, not proof. Households share devices, and offices put many people behind one IP address.
+Radar reports observations; your backend enforces product decisions. A risk level ranks cases for attention rather than giving a fraud probability, and shared devices or networks are context, not proof. `risk.level` reflects device and network signals; `user.fraud.risk` appears on verified checks when risk scores are enabled.
 
 ## Configure rules and actions
 
-Radar has two kinds of rules, both configured in the dashboard.
-
-- **Block rules**: Match one user ID, device ID, IP address, or MAC address, and fail every check for that value (**Blocked**) or pass every check for it (**Bypassed**). A blocked user fails verified location checks with `user.fraud.blocked` set to `true` and a failure reason such as `fraud_blocked_user_id`. To manage block rules from your backend, see the [Fraud API](/api/fraud#block-users-and-devices).
-- **Fraud rules**: Match criteria on each location check, such as failure reasons, users for a device, or the check `reason`. A rule can open a case, block the associated users, block the associated devices, or a combination.
-
-Bypass rules are for internal testing only. Never apply them to real users.
-
-An analyst closes a case as fraud or as not fraud, which records that label for each user on the case. To record an outcome decided in your own systems, see the [Labels API](/api/labels).
+- **Block rules**: Match a user ID, device ID, IP, or MAC address to fail checks (**Blocked**) or pass them (**Bypassed**, internal testing only). Manage via API with the [Fraud API](/api/fraud#block-users-and-devices).
+- **Fraud rules**: Match criteria on checks to open cases or block associated users and devices. Closing a case records a `fraud` or `not_fraud` label; report external outcomes with the [Labels API](/api/labels).
 
 ## Inspect a check
 
-The [Locations](https://dashboard.radar.com/geofencing/locations) page lists every location check with its user, device, time, and result. Open a check to see whether it passed, every failure reason, the fraud flags, the risk score with its reasons, and the IP address and network details.
-
-From the check, open the user or device to see the user's other devices, the device's other users, and the location history across checks. One flag on one check is an observation. The same flag across many checks, devices, or linked users is a pattern.
-
-Record what you concluded, including when nothing is wrong, by closing the case as fraud or not fraud. To test how your integration reacts to a blocked user, see [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
+Open [Locations](https://dashboard.radar.com/geofencing/locations) to view each check's result, failure reasons, fraud flags, risk score, and linked users and devices. To test a blocked user, see [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
 
 ## See also
 

@@ -11,31 +11,25 @@ Radar sends a custom event to [Iterable](https://iterable.com) for each location
 
 ## Prerequisites
 
-- A Radar project on the Enterprise plan that is [generating events](/geofencing/geofences-and-places).
-- An Iterable project where you can create API keys.
-- Users identified in Iterable by `userId`. Radar sends a `userId`, not an email address.
+- An Enterprise Radar project [generating events](/geofencing/geofences-and-places).
+- An Iterable project where users are identified by `userId` (Radar sends `userId`, not email).
 
 ## Configuration
 
 <Steps>
   <Step title="Create an Iterable API key">
-    In Iterable, open the **API Keys** page and create a Mobile API key. Create a second key in your test project if you keep test data separate.
+    In Iterable under **API Keys**, create a Mobile API key (plus one in your test project if separate).
   </Step>
   <Step title="Enter the keys in Radar">
-    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Iterable** section, enter the keys in **Live API key** and **Test API key**, and click **Save**.
+    On [Integrations](https://dashboard.radar.com/integrations), set **Enabled** to **Yes** under **Iterable**, enter **Live API key** and **Test API key**, and click **Save**.
   </Step>
 </Steps>
 
 ## Identity mapping
 
-Radar uses the first of these values that is set. If neither is, it skips the event with `Identifier missing.`
+Radar sends `metadata["iterable:user_id"]` if set, otherwise `userId`, or skips with `Identifier missing.`
 
-| Radar value | Sent to Iterable as |
-| --- | --- |
-| `metadata["iterable:user_id"]` | `userId` |
-| `userId` | `userId` |
-
-The simplest setup uses the same ID in both SDKs:
+Using the same ID in both SDKs:
 
 <CodeGroup>
 
@@ -57,7 +51,7 @@ Radar.setUserId(userId)
 
 </CodeGroup>
 
-If the IDs differ, set the Iterable user ID in Radar metadata:
+If IDs differ, set `metadata["iterable:user_id"]`:
 
 <CodeGroup>
 
@@ -76,52 +70,52 @@ Radar.setMetadata(JSONObject().put("iterable:user_id", iterableUserId))
 
 </CodeGroup>
 
-`Radar.setMetadata()` replaces the whole metadata object. Update the user ID or metadata when the user logs out or changes.
+`Radar.setMetadata()` replaces the entire object; update it on sign-out or user change.
 
 ## User mapping
 
-After each event, Radar calls Iterable's `users/update` endpoint with these data fields. A field with no value is sent as the string `"(null)"`, so filter on that string. `radar_geo_location` uses the `_geo_location` suffix so Iterable treats it as a geo-location field.
+After each event, Radar calls `users/update`. Empty values are sent as `"(null)"`. `radar_geo_location` uses Iterable's `_geo_location` suffix.
 
-| Radar user field | Iterable user data field | Type | Example value |
-| --- | --- | --- | --- |
-| `metadata["iterable:user_id"]` or `userId` | `userId` | string | `"user-123"` |
-| `location.coordinates[0]` | `radar_geo_location.lon` | number | `-76.350663` |
-| `location.coordinates[1]` | `radar_geo_location.lat` | number | `39.525665` |
-| `locationAuthorization` | `radarLocationAuthorization` | string | `"GRANTED_FOREGROUND"` |
-| `locationAccuracyAuthorization` | `radarLocationAccuracyAuthorization` | string | `"FULL"` |
-| `_id` | `radarId` | string | `"5b2c0906f5874b001aecfd8d"` |
-| `updatedAt` | `radarUpdatedAt` | number (Unix seconds) | `1782141819` |
-| `segments[*].externalId` | `radarSegmentExternalIds` | array[string] | `["coffee-visitors"]` |
-| `topChains[*].slug` | `radarTopChainSlugs` | array[string] | `["example-coffee", "example-grocery"]` |
-| `topChains[*].externalId` | `radarTopChainExternalIds` | array[string] | `["123", "456"]` |
-| `geofences[*]._id` | `radarGeofenceIds` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
-| `geofences[*].description` | `radarGeofenceDescriptions` | array[string] | `["Store #42"]` |
-| `geofences[*].tag` | `radarGeofenceTags` | array[string] | `["store"]` |
-| `geofences[*].externalId` | `radarGeofenceExternalIds` | array[string] | `["store-42"]` |
-| `place._id` | `radarPlaceId` | string | `"59302bcf8f27e8a156bd4f91"` |
-| `place.name` | `radarPlaceName` | string | `"Example Coffee"` |
-| `place.categories` | `radarPlaceCategories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
-| `place.chain.slug` | `radarPlaceChainSlug` | string | `"example-coffee"` |
-| `place.chain.name` | `radarPlaceChainName` | string | `"Example Coffee"` |
-| `place.chain.externalId` | `radarPlaceChainExternalId` | string | `"123"` |
-| `country.code` | `radarRegionCountryCode` | string | `"US"` |
-| `country.name` | `radarRegionCountryName` | string | `"United States"` |
-| `state.code` | `radarRegionStateCode` | string | `"MD"` |
-| `state.name` | `radarRegionStateName` | string | `"Maryland"` |
-| `dma.code` | `radarRegionDMACode` | string | `"26"` |
-| `dma.name` | `radarRegionDMAName` | string | `"Baltimore"` |
-| `postalCode.code` | `radarRegionPostalCode` | string | `"21014"` |
-| `trip.externalId` | `radarTripExternalId` | string | `"order-299"` |
-| `trip.destinationGeofenceTag` | `radarTripDestinationGeofenceTag` | string | `"store"` |
-| `trip.destinationGeofenceExternalId` | `radarTripDestinationGeofenceExternalId` | string | `"store-42"` |
-| `beacons[*]._id` | `radarBeaconIds` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
-| `beacons[*].description` | `radarBeaconDescriptions` | array[string] | `["Store #42 - Drive-Thru"]` |
-| `beacons[*].tag` | `radarBeaconTags` | array[string] | `["drive-thru"]` |
-| `beacons[*].externalId` | `radarBeaconExternalIds` | array[string] | `["123"]` |
+| Radar user field | Iterable data field | Type |
+| --- | --- | --- |
+| `metadata["iterable:user_id"]` or `userId` | `userId` | string |
+| `location.coordinates[0]` | `radar_geo_location.lon` | number |
+| `location.coordinates[1]` | `radar_geo_location.lat` | number |
+| `locationAuthorization` | `radarLocationAuthorization` | string |
+| `locationAccuracyAuthorization` | `radarLocationAccuracyAuthorization` | string |
+| `_id` | `radarId` | string |
+| `updatedAt` | `radarUpdatedAt` | number (Unix s) |
+| `segments[*].externalId` | `radarSegmentExternalIds` | string[] |
+| `topChains[*].slug` | `radarTopChainSlugs` | string[] |
+| `topChains[*].externalId` | `radarTopChainExternalIds` | string[] |
+| `geofences[*]._id` | `radarGeofenceIds` | string[] |
+| `geofences[*].description` | `radarGeofenceDescriptions` | string[] |
+| `geofences[*].tag` | `radarGeofenceTags` | string[] |
+| `geofences[*].externalId` | `radarGeofenceExternalIds` | string[] |
+| `place._id` | `radarPlaceId` | string |
+| `place.name` | `radarPlaceName` | string |
+| `place.categories` | `radarPlaceCategories` | string[] |
+| `place.chain.slug` | `radarPlaceChainSlug` | string |
+| `place.chain.name` | `radarPlaceChainName` | string |
+| `place.chain.externalId` | `radarPlaceChainExternalId` | string |
+| `country.code` | `radarRegionCountryCode` | string |
+| `country.name` | `radarRegionCountryName` | string |
+| `state.code` | `radarRegionStateCode` | string |
+| `state.name` | `radarRegionStateName` | string |
+| `dma.code` | `radarRegionDMACode` | string |
+| `dma.name` | `radarRegionDMAName` | string |
+| `postalCode.code` | `radarRegionPostalCode` | string |
+| `trip.externalId` | `radarTripExternalId` | string |
+| `trip.destinationGeofenceTag` | `radarTripDestinationGeofenceTag` | string |
+| `trip.destinationGeofenceExternalId` | `radarTripDestinationGeofenceExternalId` | string |
+| `beacons[*]._id` | `radarBeaconIds` | string[] |
+| `beacons[*].description` | `radarBeaconDescriptions` | string[] |
+| `beacons[*].tag` | `radarBeaconTags` | string[] |
+| `beacons[*].externalId` | `radarBeaconExternalIds` | string[] |
 
 ## Event mapping
 
-Radar has no Iterable event name for other event types, so keep them unselected in the event type allowlist.
+Keep unmapped event types unselected in the event type allowlist.
 
 | Radar event | Iterable event | Context |
 | --- | --- | --- |
@@ -147,63 +141,53 @@ Radar has no Iterable event name for other event types, so keep them unselected 
 | `user.entered_beacon` | `radarBeaconEntered` | [Beacons](/fundamentals/context-types#beacons) |
 | `user.exited_beacon` | `radarBeaconExited` | Beacons |
 
-Radar sets the Iterable event `id` to the Radar event ID and `createdAt` to the Radar event's `createdAt` in Unix seconds. Metadata keys are appended to the prefix unchanged: a geofence metadata key `parking` becomes `geofenceMetadataparking`.
+Radar sets `id` to the Radar event ID and `createdAt` to Unix seconds. Metadata keys append unchanged (for example `geofenceMetadataparking`). Rows marked All\* require region context. `foreground` and `replayed` are sent only when `true`.
 
-| Radar event field | Iterable event data field | Type | Example value | Sent on |
-| --- | --- | --- | --- | --- |
-| `actualCreatedAt` | `actualCreatedAt` | number (Unix seconds) | `1782141821` | All |
-| `foreground` | `foreground` | boolean, sent only when `true` | `true` | All |
-| `replayed` | `replayed` | boolean, sent only when `true` | `true` | All |
-| `country.code` | `countryCode` | string | `"US"` | With region context |
-| `country.name` | `countryName` | string | `"United States"` | With region context |
-| `state.code` | `stateCode` | string | `"MD"` | With region context |
-| `state.name` | `stateName` | string | `"Maryland"` | With region context |
-| `dma.code` | `dmaCode` | string | `"26"` | With region context |
-| `dma.name` | `dmaName` | string | `"Baltimore"` | With region context |
-| `postalCode.code` | `postalCode` | string | `"21014"` | With region context |
-| `geofence._id` | `geofenceId` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence events |
-| `geofence.description` | `geofenceDescription` | string | `"Store #42"` | Geofence events |
-| `geofence.tag` | `geofenceTag` | string | `"store"` | Geofence events |
-| `geofence.externalId` | `geofenceExternalId` | string | `"store-42"` | Geofence events |
-| `geofence.metadata[{key}]` | `geofenceMetadata{key}` | type of the value | `{value}` | Geofence events |
-| `duration` | `duration` | number (minutes) | `42.1` | `radarGeofenceExited`, `radarDwelledInGeofence` (time in the geofence so far), `radarPlaceExited`, `radarBeaconExited` |
-| `place._id` | `placeId` | string | `"59302bcf8f27e8a156bd4f91"` | `radarPlaceEntered`, `radarPlaceExited` |
-| `place.name` | `placeName` | string | `"Example Coffee"` | `radarPlaceEntered`, `radarPlaceExited` |
-| `place.chain.slug` | `placeChainSlug` | string | `"example-coffee"` | `radarPlaceEntered`, `radarPlaceExited` |
-| `place.chain.name` | `placeChainName` | string | `"Example Coffee"` | `radarPlaceEntered`, `radarPlaceExited` |
-| `place.chain.externalId` | `placeChainExternalId` | string | `"123"` | `radarPlaceEntered`, `radarPlaceExited` |
-| `place.chain.metadata[{key}]` | `placeChainMetadata{key}` | type of the value | `{value}` | `radarPlaceEntered`, `radarPlaceExited` |
-| `place.categories` | `placeCategories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` | `radarPlaceEntered`, `radarPlaceExited` |
-| `region.code` | `regionCode` | string | `"US"`, `"MD"`, `"26"`, or the postal code | Region events |
-| `region.name` | `regionName` | string | `"United States"`, `"Maryland"`, `"Baltimore"` | Region events |
-| `trip.externalId` | `tripExternalId` | string | `"order-299"` | Trip events |
-| `trip.metadata[{key}]` | `tripMetadata{key}` | type of the value | `{value}` | Trip events |
-| `trip.destinationGeofenceTag` | `destinationGeofenceTag` | string | `"store"` | Trip events |
-| `trip.destinationGeofenceExternalId` | `destinationGeofenceExternalId` | string | `"store-42"` | Trip events |
-| `beacon._id` | `beaconId` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon events |
-| `beacon.description` | `beaconDescription` | string | `"Store #42 - Drive-Thru"` | Beacon events |
-| `beacon.tag` | `beaconTag` | string | `"drive-thru"` | Beacon events |
-| `beacon.externalId` | `beaconExternalId` | string | `"123"` | Beacon events |
-| `beacon.metadata[{key}]` | `beaconMetadata{key}` | type of the value | `{value}` | Beacon events |
-| `confidence` | `confidence` | string | `"high"` | Geofence, region, trip, and beacon events, `radarPlaceEntered`, `radarPlaceExited` |
+| Radar event field | Iterable data field | Type | Sent on |
+| --- | --- | --- | --- |
+| `actualCreatedAt` | `actualCreatedAt` | number (Unix s) | All |
+| `foreground` | `foreground` | boolean | All |
+| `replayed` | `replayed` | boolean | All |
+| `country.code` | `countryCode` | string | All\* |
+| `country.name` | `countryName` | string | All\* |
+| `state.code` | `stateCode` | string | All\* |
+| `state.name` | `stateName` | string | All\* |
+| `dma.code` | `dmaCode` | string | All\* |
+| `dma.name` | `dmaName` | string | All\* |
+| `postalCode.code` | `postalCode` | string | All\* |
+| `geofence._id` | `geofenceId` | string | Geofence |
+| `geofence.description` | `geofenceDescription` | string | Geofence |
+| `geofence.tag` | `geofenceTag` | string | Geofence |
+| `geofence.externalId` | `geofenceExternalId` | string | Geofence |
+| `geofence.metadata[{key}]` | `geofenceMetadata{key}` | value type | Geofence |
+| `duration` | `duration` | number (min) | Exits, `radarDwelledInGeofence` |
+| `place._id` | `placeId` | string | `radarPlaceEntered`, `radarPlaceExited` |
+| `place.name` | `placeName` | string | `radarPlaceEntered`, `radarPlaceExited` |
+| `place.chain.slug` | `placeChainSlug` | string | `radarPlaceEntered`, `radarPlaceExited` |
+| `place.chain.name` | `placeChainName` | string | `radarPlaceEntered`, `radarPlaceExited` |
+| `place.chain.externalId` | `placeChainExternalId` | string | `radarPlaceEntered`, `radarPlaceExited` |
+| `place.chain.metadata[{key}]` | `placeChainMetadata{key}` | value type | `radarPlaceEntered`, `radarPlaceExited` |
+| `place.categories` | `placeCategories` | string[] | `radarPlaceEntered`, `radarPlaceExited` |
+| `region.code` | `regionCode` | string | Region |
+| `region.name` | `regionName` | string | Region |
+| `trip.externalId` | `tripExternalId` | string | Trip |
+| `trip.metadata[{key}]` | `tripMetadata{key}` | value type | Trip |
+| `trip.destinationGeofenceTag` | `destinationGeofenceTag` | string | Trip |
+| `trip.destinationGeofenceExternalId` | `destinationGeofenceExternalId` | string | Trip |
+| `beacon._id` | `beaconId` | string | Beacon |
+| `beacon.description` | `beaconDescription` | string | Beacon |
+| `beacon.tag` | `beaconTag` | string | Beacon |
+| `beacon.externalId` | `beaconExternalId` | string | Beacon |
+| `beacon.metadata[{key}]` | `beaconMetadata{key}` | value type | Beacon |
+| `confidence` | `confidence` | string | All except `radarPlaceChainNearby` |
 
-For example, to send a push when a user enters a store geofence, trigger an Iterable journey from `radarGeofenceEntered`, filter on `radarGeofenceEntered.geofenceTag`, and put `{{radarGeofenceEntered.geofenceDescription}}` in the template.
+For example, trigger a journey on `radarGeofenceEntered`, filter on `radarGeofenceEntered.geofenceTag`, and interpolate `{{radarGeofenceEntered.geofenceDescription}}`.
 
-To limit what Radar sends, see [Filters](/integrations/integrations#filters).
-
-Radar sends one `users/update` request and one `events/track` request per event, in parallel, so an event can reach Iterable before the user update does. See [Delivery behavior](/integrations/integrations#delivery-behavior).
+See [Filters](/integrations/integrations#filters) and [Delivery behavior](/integrations/integrations#delivery-behavior). Radar sends `users/update` and `events/track` in parallel per event, so an event can arrive before the user update.
 
 ## In-app messaging
 
-You can use Radar location context to trigger an Iterable in-app message when a user opens your app, for example an offer when the app opens inside a store geofence. To do this, call `Radar.trackOnce()` when the app opens and send the returned geofences or place to Iterable as a custom event from the Iterable SDK.
-
-Before you add the examples, initialize both SDKs, set up Iterable in-app messaging, and identify the user with their Iterable user ID.
-
-The examples send the events `radarForegroundGeofences` and `radarForegroundPlace`. These names keep foreground location checks separate from the events that Radar sends from its servers.
-
-Iterable can also send in-app messages that are triggered on its servers. Use this pattern when the message depends on a fresh location at app open. See the [Iterable in-app messaging FAQ](https://support.iterable.com/hc/en-us/articles/360035624191-Mobile-Frequently-Asked-Questions).
-
-Add this to your `RadarDelegate` on iOS and your `RadarReceiver` on Android. See [Listening for events with a delegate](/sdk/ios#listening-for-events-with-a-delegate) and [Listening for events with a receiver](/sdk/android#listening-for-events-with-a-receiver).
+To trigger an Iterable in-app message from fresh location context at app open, call `Radar.trackOnce()` and log `radarForegroundGeofences` or `radarForegroundPlace` through the Iterable SDK from `RadarDelegate` ([iOS](/sdk/ios#listening-for-events-with-a-delegate)) or `RadarReceiver` ([Android](/sdk/android#listening-for-events-with-a-receiver)), after initializing both SDKs and identifying the user. See the [Iterable in-app messaging FAQ](https://support.iterable.com/hc/en-us/articles/360035624191-Mobile-Frequently-Asked-Questions).
 
 <CodeGroup>
 
@@ -307,18 +291,16 @@ override fun onLocationUpdated(
 
 </CodeGroup>
 
-The examples use the Iterable SDK's custom event methods. See Iterable's [event tracking documentation](https://support.iterable.com/hc/en-us/articles/360035395671-Tracking-Events-and-Purchases-with-Iterable-s-Mobile-SDKs).
+See Iterable's [event tracking documentation](https://support.iterable.com/hc/en-us/articles/360035395671-Tracking-Events-and-Purchases-with-Iterable-s-Mobile-SDKs).
 
 ### Configure the message
 
-In Iterable, create a journey triggered by the custom event, add any location filters, and add an in-app message. For example, trigger on `radarForegroundGeofences` and filter on `radar_geofence_external_ids` to target one store.
-
-These events describe where the user is when the app checks. They aren't necessarily a new geofence entry or place visit, and they repeat each time the app opens in the same location. Delivery still depends on Iterable's delivery timing, campaign eligibility, and frequency limits. Set frequency limits, or deduplicate in your app, so that a user doesn't see the same message on every open.
+Create an Iterable journey triggered on `radarForegroundGeofences` (filtering on `radar_geofence_external_ids`) or `radarForegroundPlace` with an in-app message. Because these events repeat on every app open in that location, set frequency limits or deduplicate in your app.
 
 ## Test the integration
 
-Move a user whose `userId`, or `iterable:user_id` metadata, matches an Iterable user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows requests to `users/update` and `events/track`, each with a `2xx` response, and the Iterable user shows the `radarGeofenceEntered` event and the `radarGeofenceTags` data field. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
+Move a user whose `userId` (or `iterable:user_id` metadata) matches Iterable into a geofence in the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the event on **Events**. Confirm `2xx` requests to `users/update` and `events/track` under **Logs**, and verify `radarGeofenceEntered` and `radarGeofenceTags` in Iterable. Otherwise, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
 ## Limitations
 
-Radar sends to `https://api.iterable.com/api`. There is no setting for another Iterable API host.
+Radar sends to `https://api.iterable.com/api`; custom hosts aren't supported.

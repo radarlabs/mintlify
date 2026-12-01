@@ -1,7 +1,7 @@
 ---
 title: "Track indoor location with beacons"
 sidebarTitle: "Indoor location with beacons"
-description: "Register Bluetooth beacons with Radar, range them from the iOS and Android SDKs, and use the beacons in range to detect presence in indoor areas where GPS isn't precise enough."
+description: "Register Bluetooth beacons, range them from the iOS, Android, and React Native SDKs, and detect indoor presence where GPS isn't precise enough."
 ---
 
 By the end of this guide, your app will be able to tell which of your registered Bluetooth beacons a device is near, and Radar will generate an event when the device comes into range of a beacon and when it leaves. A detection means the device is within radio range of that beacon: it is proximity, not an indoor coordinate.
@@ -262,6 +262,28 @@ async function registerBeacon() {
 }
 ```
 
+```python Python
+import os
+import requests
+
+response = requests.put(
+    "https://api.radar.io/v1/beacons/store-register/store-42-register-1",
+    headers={"Authorization": os.environ["RADAR_SECRET_KEY"]},
+    json={
+        "description": "Store 42 - Register 1",
+        "type": "ibeacon",
+        "uuid": "b9407f30-f5f8-466e-aff9-25556b57fe6d",
+        "major": "100",
+        "minor": "1",
+        "coordinates": [-73.975384, 40.783747],
+        "enabled": True,
+    },
+    timeout=10,
+)
+response.raise_for_status()
+print(f"Registered beacon {response.json()['beacon']['_id']}")
+```
+
 </CodeGroup>
 
 With beacons registered and ranging on, the user's context includes the beacons in range:
@@ -299,13 +321,13 @@ Each beacon also needs the identifiers it broadcasts (`uuid`, `major`, and `mino
 
 Configure each beacon with its vendor's tool first, and give each physical unit a unique combination of identifiers. The detection area is set at the beacon, by its transmit power and where you mount it, so start with low power and raise it.
 
-- **Dashboard**: On the [Beacons](https://dashboard.radar.com/geofencing/beacons) page, click **New**, enter the details, and click **Create**.
+- **Radar dashboard**: On the [Beacons](https://dashboard.radar.com/geofencing/beacons) page, click **New**, enter the details, and click **Create**.
 - **CSV import**: On the Beacons page, click **Import** and select a CSV file with a header row. The columns are `description`, `tag`, `externalId`, `type`, `uuid`, `major`, `minor`, `uid`, `instance`, `coordinates`, `enabled`, and `metadata`.
 - **API**: Call [Upsert a beacon](/api/beacons#upsert-a-beacon) from your backend, as in the complete example.
 
 This CSV imports three iBeacon beacons and one Eddystone beacon:
 
-```text
+```csv
 description,tag,externalId,type,uuid,major,minor,uid,instance,coordinates,enabled,metadata
 "Store 42 - Register 1",store-register,store-42-register-1,ibeacon,"b9407f30-f5f8-466e-aff9-25556b57fe6d",100,1,,,"[-73.975384,40.783747]",true,{}
 "Store 42 - Register 2",store-register,store-42-register-2,ibeacon,"b9407f30-f5f8-466e-aff9-25556b57fe6d",100,2,,,"[-73.975384,40.783747]",true,{}
@@ -343,16 +365,25 @@ To generate beacon events while the app isn't open, turn on `beacons` in your tr
 <CodeGroup>
 
 ```swift Swift
+import RadarSDK
+
 let trackingOptions = RadarTrackingOptions.presetResponsive
 trackingOptions.beacons = true
 Radar.startTracking(trackingOptions: trackingOptions)
 ```
 
 ```kotlin Kotlin
+import io.radar.sdk.Radar
 import io.radar.sdk.RadarTrackingOptions
 
 val trackingOptions = RadarTrackingOptions.RESPONSIVE.copy(beacons = true)
 Radar.startTracking(trackingOptions)
+```
+
+```javascript React Native
+import Radar, { presetResponsive } from 'react-native-radar';
+
+Radar.startTrackingCustom({ ...presetResponsive, beacons: true });
 ```
 
 </CodeGroup>

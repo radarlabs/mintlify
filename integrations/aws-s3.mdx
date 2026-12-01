@@ -115,13 +115,13 @@ Files are Snappy-compressed Parquet with Hive-style `project=` and `dt=` partiti
 
 ## Test the integration
 
-After your account team confirms that delivery is on, generate an event in the project, wait at least 10 minutes, then list the day's folder:
+After your account team enables delivery, generate an event, wait at least 10 minutes, and list the day's folder:
 
 ```bash
 aws s3 ls "s3://com.example.bucket/radar/events/project=YOUR_PROJECT_ID/dt=2026-06-12/"
 ```
 
-The command lists one or more `.parquet.snappy` objects. In Amazon Athena, with a table over the `radar/events/` prefix and its partitions loaded, this query returns the event:
+You see `.parquet.snappy` objects. In Amazon Athena (with a table over `radar/events/` and partitions loaded), query the event:
 
 ```sql
 SELECT _id, type, userexternalid, geofenceexternalid, createdat
@@ -132,18 +132,18 @@ ORDER BY createdat DESC
 LIMIT 10;
 ```
 
-Delivery errors aren't visible in your AWS account or in the integration logs. If no files arrive, check the bucket name, the `accountA-id` and `iam-role-name` in the bucket policy, and any bucket setting that rejects cross-account writes, such as a required customer-managed KMS key. Then contact your account team.
+Delivery errors don't appear in AWS or integration logs. If no files arrive, verify the bucket name, `accountA-id`, `iam-role-name`, and cross-account write settings (such as required customer-managed KMS keys), then contact your account team.
 
 ## Limitations
 
-- The export is batched: the stream flushes a file after 10 minutes or 128 MB of data, whichever comes first. To react to an event as it happens, use [webhooks](/integrations/webhooks).
-- `dt` is the delivery day, not the day the event occurred. Use `createdat`, `actualcreatedat`, or `updatedat` for time-based analysis.
-- The export has no [filters](/integrations/integrations#filters). Filter on columns such as `type`, `live`, or `geofencetag` when you query.
-- Deduplicate on `_id` (events) and `locationid` (locations) if you need one row per record.
+- Batched delivery flushes every 10 minutes or 128 MB. For real-time events, use [webhooks](/integrations/webhooks).
+- `dt` is delivery day, not event day. Query `createdat`, `actualcreatedat`, or `updatedat` for event time.
+- No [filters](/integrations/integrations#filters); filter on `type`, `live`, or `geofencetag` when querying.
+- Deduplicate on `_id` (events) and `locationid` (locations).
 - Radar doesn't provide a warehouse connector.
 
 ## Sync geofences from a CSV in S3
 
-Geofence sync imports geofences into Radar: you put a geofence CSV in a private S3 bucket and Radar reads it on a schedule. It doesn't use the export. Configure it on the [Integrations](https://dashboard.radar.com/integrations) page, in the **Geofence sync** section: select **AWS S3** for **Protocol**, then enter the bucket **Region**, the **Bucket** name, the **Live CSV object key** and **Test CSV object key**, and the **Access key ID** and **Secret access key** of an IAM user that has `GetObject` permission for those objects.
+Geofence sync imports geofences from a CSV in your private S3 bucket on a schedule (separate from this export). On the [Integrations](https://dashboard.radar.com/integrations) page under **Geofence sync**, select **AWS S3** for **Protocol** and enter **Region**, **Bucket**, **Live CSV object key**, **Test CSV object key**, and the **Access key ID** and **Secret access key** of an IAM user with `GetObject` access.
 
-For the CSV format and the sync schedule, see [Detect geofence events and place visits](/geofencing/geofences-and-places).
+See [Detect geofence events and place visits](/geofencing/geofences-and-places) for CSV format and sync schedule.

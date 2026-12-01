@@ -104,7 +104,7 @@ Send the body as JSON. Unknown fields are rejected.
 | `items[].description` | string | No | A description of the block rule. |
 | `items[].label` | string | No | Either `fraud` or `not_fraud`. Allowed only on items that target a `userId`. Requires fraud labels to be enabled for your project. See the [Labels API](/api/labels). |
 | `items[].fraudType` | string | No | A fraud category, up to 100 characters. Accepts alphanumeric characters, dashes, underscores, spaces, periods, and commas. Requires `label`. |
-| `items[].incidentTime` | string | No | The time of the incident as an ISO 8601 datetime with a timezone, for example `2026-10-21T12:00:00Z`. Requires `label`. |
+| `items[].incidentTime` | ISO 8601 string | No | The time of the incident as an ISO 8601 datetime with a timezone, for example `2026-10-21T12:00:00Z`. Requires `label`. |
 
 ### Response
 
@@ -253,7 +253,7 @@ Send the body as JSON. Unknown fields are rejected. Unlike blocking, unblocking 
 | `items[].includeAssociations` | boolean | No | Set to `true` to also unblock the associated devices for a user, or the immediately associated users for a device, asynchronously. Defaults to `false`. Association processing must be enabled for your project. |
 | `items[].label` | string | No | Either `fraud` or `not_fraud`. Allowed only on items that target a `userId`. Requires fraud labels to be enabled for your project. |
 | `items[].fraudType` | string | No | A fraud category, up to 100 characters. Accepts alphanumeric characters, dashes, underscores, spaces, periods, and commas. Requires `label`. |
-| `items[].incidentTime` | string | No | The time of the incident as an ISO 8601 datetime with a timezone, for example `2026-10-21T12:00:00Z`. Requires `label`. |
+| `items[].incidentTime` | ISO 8601 string | No | The time of the incident as an ISO 8601 datetime with a timezone, for example `2026-10-21T12:00:00Z`. Requires `label`. |
 
 ### Response
 
@@ -355,7 +355,7 @@ A `200` response contains `meta` and `operation`:
 | `operation.actionId` | string | The action ID. |
 | `operation.meta.code` | number | `202` while association processing is pending or in progress, `200` after the full discovered scope succeeds, or `500` if processing failed. |
 | `operation.status` | string | The processing status of the action. One of `queued`, `running`, `completed`, or `failed`. |
-| `operation.acceptedAt` | string | The time the action was accepted. |
+| `operation.acceptedAt` | ISO 8601 string | The time the action was accepted. |
 | `operation.directAction` | object | The result for the explicit target, with `changedBlockCount`, `affected`, and, for a block that created a rule, `configuration`. |
 | `operation.associations` | object | Progress for associated entities. Omitted until progress is available. |
 | `operation.associations.discoveryComplete` | boolean | Whether all immediate associations have been discovered. |

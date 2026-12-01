@@ -247,6 +247,42 @@
     {
       "source": "/insights",
       "destination": "/fundamentals/context-types#user-insights"
+    },
+    {
+      "source": "/waypoint",
+      "destination": "/fundamentals/testing-and-launch"
+    },
+    {
+      "source": "/integrations/attentive",
+      "destination": "/integrations/integrations"
+    },
+    {
+      "source": "/integrations/aws-pinpoint",
+      "destination": "/integrations/integrations"
+    },
+    {
+      "source": "/integrations/brandify",
+      "destination": "/geofencing/geofences-and-places#geofence-sync"
+    },
+    {
+      "source": "/integrations/census",
+      "destination": "/geofencing/geofences-and-places#geofence-sync"
+    },
+    {
+      "source": "/integrations/leanplum",
+      "destination": "/integrations/integrations"
+    },
+    {
+      "source": "/integrations/lytics",
+      "destination": "/integrations/integrations"
+    },
+    {
+      "source": "/integrations/onesignal",
+      "destination": "/integrations/integrations"
+    },
+    {
+      "source": "/integrations/yext",
+      "destination": "/geofencing/geofences-and-places#geofence-sync"
     }
   ],
   "navigation": {

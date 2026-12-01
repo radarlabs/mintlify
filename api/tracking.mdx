@@ -173,6 +173,7 @@ Radar returns this response:
 | `400` | A required parameter is missing or a value is out of range. `meta.param` names the parameter, for example `deviceId`, `latitude`, `longitude`, `accuracy`, or `metadata`. | Fix the parameter named in `meta.param`. |
 | `401` | The API key is missing or invalid. | Send a valid API key in the `Authorization` header. |
 | `429` | More than 1 request per second was sent for the same device, or the request was throttled. | Wait at least 1 second before you send the next update for that device. |
+| `451` | The location is in a country excluded by your project's country allowlist or blocklist. | Check your Regions settings. See [Regions](/fundamentals/context-types#regions). |
 | `503` | Tracking is temporarily unavailable. | Retry with backoff. |
 
 A `400` response looks like this:

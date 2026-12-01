@@ -47,50 +47,50 @@ Radar.setMetadata(JSONObject().put("mixpanelDistinctId", distinctId))
 
 ## User mapping
 
-On each delivery, Radar updates the user's Mixpanel profile. A property has a value only when the matching Radar feature is enabled and applies to the user. A property with no value is set to the string `"(null)"`.
+Updated on each delivery when the matching feature is enabled; empty properties are set to `"(null)"`.
 
-| Radar user field | Mixpanel profile property | Type | Example value |
-| --- | --- | --- | --- |
-| `metadata.mixpanelDistinctId` or `userId` | `$distinct_id` | string | `"user-123"` |
-| `location.coordinates[1]` | `$latitude` | number | `39.525665` |
-| `location.coordinates[0]` | `$longitude` | number | `-76.350663` |
-| `_id` | `Radar ID` | string | `"5b2c0906f5874b001aecfd8d"` |
-| `location.coordinates[1]` | `Radar Location Latitude` | number | `39.525665` |
-| `location.coordinates[0]` | `Radar Location Longitude` | number | `-76.350663` |
-| `locationAuthorization` | `Radar Location Authorization` | string | `"GRANTED_FOREGROUND"` |
-| `locationAccuracyAuthorization` | `Radar Location Accuracy Authorization` | string | `"FULL"` |
-| `updatedAt` | `Radar Updated At` | timestamp | `"2026-06-22T15:23:39.000Z"` |
-| `segments[*].externalId` | `Radar Segment External IDs` | array[string] | `["loyalty-members"]` |
-| `topChains[*].slug` | `Radar Top Chain Slugs` | array[string] | `["example-coffee", "example-grocery"]` |
-| `topChains[*].externalId` | `Radar Top Chain External IDs` | array[string] | `["chain-7", "chain-9"]` |
-| `geofences[*]._id` | `Radar Geofence IDs` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
-| `geofences[*].description` | `Radar Geofence Descriptions` | array[string] | `["Store #42"]` |
-| `geofences[*].tag` | `Radar Geofence Tags` | array[string] | `["store"]` |
-| `geofences[*].externalId` | `Radar Geofence External IDs` | array[string] | `["store-42"]` |
-| `place._id` | `Radar Place ID` | string | `"59302bcf8f27e8a156bd4f91"` |
-| `place.name` | `Radar Place Name` | string | `"Example Coffee"` |
-| `place.categories` | `Radar Place Categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
-| `place.chain.slug` | `Radar Place Chain Slug` | string | `"example-coffee"` |
-| `place.chain.name` | `Radar Place Chain Name` | string | `"Example Coffee"` |
-| `place.chain.externalId` | `Radar Place Chain External ID` | string | `"chain-7"` |
-| `country.code` | `Radar Region Country Code` | string | `"US"` |
-| `country.name` | `Radar Region Country Name` | string | `"United States"` |
-| `state.code` | `Radar Region State Code` | string | `"MD"` |
-| `state.name` | `Radar Region State Name` | string | `"Maryland"` |
-| `dma.code` | `Radar Region DMA Code` | string | `"26"` |
-| `dma.name` | `Radar Region DMA Name` | string | `"Baltimore"` |
-| `postalCode.code` | `Radar Region Postal Code` | string | `"21014"` |
-| `trip.externalId` | `Radar Trip External ID` | string | `"order-299"` |
-| `trip.destinationGeofenceTag` | `Radar Trip Destination Geofence Tag` | string | `"store"` |
-| `trip.destinationGeofenceExternalId` | `Radar Trip Destination Geofence External ID` | string | `"store-42"` |
-| `beacons[*]._id` | `Radar Beacon IDs` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
-| `beacons[*].description` | `Radar Beacon Descriptions` | array[string] | `["Store #42 drive-thru"]` |
-| `beacons[*].tag` | `Radar Beacon Tags` | array[string] | `["drive-thru"]` |
-| `beacons[*].externalId` | `Radar Beacon External IDs` | array[string] | `["store-42-drive-thru"]` |
+| Radar user field | Mixpanel profile property | Type |
+| --- | --- | --- |
+| `metadata.mixpanelDistinctId` or `userId` | `$distinct_id` | string |
+| `location.coordinates[1]` | `$latitude` | number |
+| `location.coordinates[0]` | `$longitude` | number |
+| `_id` | `Radar ID` | string |
+| `location.coordinates[1]` | `Radar Location Latitude` | number |
+| `location.coordinates[0]` | `Radar Location Longitude` | number |
+| `locationAuthorization` | `Radar Location Authorization` | string |
+| `locationAccuracyAuthorization` | `Radar Location Accuracy Authorization` | string |
+| `updatedAt` | `Radar Updated At` | timestamp |
+| `segments[*].externalId` | `Radar Segment External IDs` | string[] |
+| `topChains[*].slug` | `Radar Top Chain Slugs` | string[] |
+| `topChains[*].externalId` | `Radar Top Chain External IDs` | string[] |
+| `geofences[*]._id` | `Radar Geofence IDs` | string[] |
+| `geofences[*].description` | `Radar Geofence Descriptions` | string[] |
+| `geofences[*].tag` | `Radar Geofence Tags` | string[] |
+| `geofences[*].externalId` | `Radar Geofence External IDs` | string[] |
+| `place._id` | `Radar Place ID` | string |
+| `place.name` | `Radar Place Name` | string |
+| `place.categories` | `Radar Place Categories` | string[] |
+| `place.chain.slug` | `Radar Place Chain Slug` | string |
+| `place.chain.name` | `Radar Place Chain Name` | string |
+| `place.chain.externalId` | `Radar Place Chain External ID` | string |
+| `country.code` | `Radar Region Country Code` | string |
+| `country.name` | `Radar Region Country Name` | string |
+| `state.code` | `Radar Region State Code` | string |
+| `state.name` | `Radar Region State Name` | string |
+| `dma.code` | `Radar Region DMA Code` | string |
+| `dma.name` | `Radar Region DMA Name` | string |
+| `postalCode.code` | `Radar Region Postal Code` | string |
+| `trip.externalId` | `Radar Trip External ID` | string |
+| `trip.destinationGeofenceTag` | `Radar Trip Destination Geofence Tag` | string |
+| `trip.destinationGeofenceExternalId` | `Radar Trip Destination Geofence External ID` | string |
+| `beacons[*]._id` | `Radar Beacon IDs` | string[] |
+| `beacons[*].description` | `Radar Beacon Descriptions` | string[] |
+| `beacons[*].tag` | `Radar Beacon Tags` | string[] |
+| `beacons[*].externalId` | `Radar Beacon External IDs` | string[] |
 
 ## Event mapping
 
-Radar also forwards event types that aren't in this table. To keep them out, use **Event type allowlist**.
+Unlisted event types are also forwarded unless excluded via **Event type allowlist**.
 
 | Radar event | Mixpanel event | Context |
 | --- | --- | --- |
@@ -115,51 +115,49 @@ Radar also forwards event types that aren't in this table. To keep them out, use
 | `user.entered_beacon` | `Radar Beacon Entered` | [Beacons](/fundamentals/context-types#beacons) |
 | `user.exited_beacon` | `Radar Beacon Exited` | Beacons |
 
-Radar also sets `$partner_id` to `radar` on every event. A property is omitted when the Radar field has no value. Rows marked All\* need region context on the event.
+Radar sets `$partner_id` to `radar` on every event and omits empty properties. All\* requires region context; `Replayed` is sent only when `true`; `Confidence` is `"none"`, `"low"`, `"medium"`, or `"high"`.
 
-| Radar field | Mixpanel event property | Type | Example value | Events |
-| --- | --- | --- | --- | --- |
-| `metadata.mixpanelDistinctId` or `userId` | `distinct_id` | string | | All |
-| `event.createdAt` | `time` | timestamp | | All. When the event occurred. |
-| `event.location.coordinates[1]` | `$latitude` and `Latitude` | number | | All |
-| `event.location.coordinates[0]` | `$longitude` and `Longitude` | number | | All |
-| `event.locationAccuracy` | `Accuracy` | number (meters) | | All |
-| `event.foreground` | `Foreground` | boolean | | All |
-| `event.replayed` | `Replayed` | boolean, sent only when `true` | | All |
-| `confidence` | `Confidence` | string: `"none"`, `"low"`, `"medium"`, or `"high"` | `"high"` | All |
-| `duration` | `Duration` | number (minutes) | `42.1`, or `1.42` on a beacon exit | Every `Exited` event and `Radar Dwelled in Geofence` |
-| `country.code` | `Country Code` | string | `"US"` | All\* |
-| `country.name` | `Country Name` | string | `"United States"` | All\* |
-| `state.code` | `State Code` | string | `"MD"` | All\* |
-| `state.name` | `State Name` | string | `"Maryland"` | All\* |
-| `dma.code` | `DMA Code` | string | `"26"` | All\* |
-| `dma.name` | `DMA Name` | string | `"Baltimore"` | All\* |
-| `postalCode.code` | `Postal Code` | string | `"21014"` | All\* |
-| `geofence._id` | `Geofence ID` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence |
-| `geofence.description` | `Geofence Description` | string | `"Store #42"` | Geofence |
-| `geofence.tag` | `Geofence Tag` | string | `"store"` | Geofence |
-| `geofence.externalId` | `Geofence External ID` | string | `"store-42"` | Geofence |
-| `geofence.metadata[{key}]` | `Geofence Metadata {key}` | type of the value | `{value}` | Geofence |
-| `place._id` | `Place ID` | string | `"59302bcf8f27e8a156bd4f91"` | Place |
-| `place.name` | `Place Name` | string | `"Example Coffee"` | Place |
-| `place.chain.slug` | `Place Chain Slug` | string | `"example-coffee"` | Place |
-| `place.chain.name` | `Place Chain Name` | string | `"Example Coffee"` | Place |
-| `place.categories` | `Place Categories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | Place |
-| `region.code` | `Region Code` | string | `"US"` (country), `"MD"` (state), `"26"` (DMA), `"21014"` (postal code) | Region |
-| `region.name` | `Region Name` | string | `"United States"`, `"Maryland"`, `"Baltimore"`, `"21014"` | Region |
-| `trip.externalId` | `Trip External ID` | string | `"order-299"` | Trip |
-| `trip.metadata[{key}]` | `Trip Metadata {key}` | type of the value | `{value}` | Trip |
-| `trip.destinationGeofenceTag` | `Trip Destination Geofence Tag` | string | `"store"` | Trip |
-| `trip.destinationGeofenceExternalId` | `Trip Destination Geofence External ID` | string | `"store-42"` | Trip |
-| `beacon._id` | `Beacon ID` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon |
-| `beacon.description` | `Beacon Description` | string | `"Store #42 drive-thru"` | Beacon |
-| `beacon.tag` | `Beacon Tag` | string | `"drive-thru"` | Beacon |
-| `beacon.externalId` | `Beacon External ID` | string | `"store-42-drive-thru"` | Beacon |
-| `beacon.metadata[{key}]` | `Beacon Metadata {key}` | type of the value | `{value}` | Beacon |
+| Radar field | Mixpanel property | Type | Events |
+| --- | --- | --- | --- |
+| `metadata.mixpanelDistinctId` or `userId` | `distinct_id` | string | All |
+| `event.createdAt` | `time` | timestamp | All |
+| `event.location.coordinates[1]` | `$latitude`, `Latitude` | number | All |
+| `event.location.coordinates[0]` | `$longitude`, `Longitude` | number | All |
+| `event.locationAccuracy` | `Accuracy` | number (m) | All |
+| `event.foreground` | `Foreground` | boolean | All |
+| `event.replayed` | `Replayed` | boolean | All |
+| `confidence` | `Confidence` | string | All |
+| `duration` | `Duration` | number (min) | Exits, `Radar Dwelled in Geofence` |
+| `country.code` | `Country Code` | string | All\* |
+| `country.name` | `Country Name` | string | All\* |
+| `state.code` | `State Code` | string | All\* |
+| `state.name` | `State Name` | string | All\* |
+| `dma.code` | `DMA Code` | string | All\* |
+| `dma.name` | `DMA Name` | string | All\* |
+| `postalCode.code` | `Postal Code` | string | All\* |
+| `geofence._id` | `Geofence ID` | string | Geofence |
+| `geofence.description` | `Geofence Description` | string | Geofence |
+| `geofence.tag` | `Geofence Tag` | string | Geofence |
+| `geofence.externalId` | `Geofence External ID` | string | Geofence |
+| `geofence.metadata[{key}]` | `Geofence Metadata {key}` | value type | Geofence |
+| `place._id` | `Place ID` | string | Place |
+| `place.name` | `Place Name` | string | Place |
+| `place.chain.slug` | `Place Chain Slug` | string | Place |
+| `place.chain.name` | `Place Chain Name` | string | Place |
+| `place.categories` | `Place Categories` | string (CSV) | Place |
+| `region.code` | `Region Code` | string | Region |
+| `region.name` | `Region Name` | string | Region |
+| `trip.externalId` | `Trip External ID` | string | Trip |
+| `trip.metadata[{key}]` | `Trip Metadata {key}` | value type | Trip |
+| `trip.destinationGeofenceTag` | `Trip Destination Geofence Tag` | string | Trip |
+| `trip.destinationGeofenceExternalId` | `Trip Destination Geofence External ID` | string | Trip |
+| `beacon._id` | `Beacon ID` | string | Beacon |
+| `beacon.description` | `Beacon Description` | string | Beacon |
+| `beacon.tag` | `Beacon Tag` | string | Beacon |
+| `beacon.externalId` | `Beacon External ID` | string | Beacon |
+| `beacon.metadata[{key}]` | `Beacon Metadata {key}` | value type | Beacon |
 
-To limit what Radar sends, see [Filters](/integrations/integrations#filters).
-
-For each update that generates events, Radar sends one profile update to `https://api.mixpanel.com/engage/` and one request with the events to `https://api.mixpanel.com/track/`. See [Delivery behavior](/integrations/integrations#delivery-behavior).
+See [Filters](/integrations/integrations#filters) and [Delivery behavior](/integrations/integrations#delivery-behavior). Radar sends profile updates to `https://api.mixpanel.com/engage/` and events to `https://api.mixpanel.com/track/`.
 
 ## Test the integration
 

@@ -7,45 +7,39 @@ description: "Send Radar events and user attributes to mParticle input feeds, ma
   The mParticle integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
-Radar's servers send each Radar event to an mParticle input feed as a custom event on the matching user, with [location context](/fundamentals/context-types) as user attributes. Separately, the mParticle kit installs the Radar SDK in your app. Events and user attributes reach mParticle only through the feed.
+Radar sends each event to an mParticle input feed as a custom event with [location context](/fundamentals/context-types) as user attributes. Separately, the mParticle kit installs the Radar SDK in your app; events and attributes reach mParticle only through the feed.
 
 ## Prerequisites
 
-- A Radar project that generates events.
-- An mParticle workspace where you can add input feeds.
-- An identity shared by both systems for each user.
+- A Radar project generating events and an mParticle workspace with input feed access.
+- A user identity shared by both systems.
 
 ## Configuration
 
 ### Feed
 
-1. In mParticle, add a Radar input feed for each platform that your app supports, and copy each feed's API key and secret.
-2. On the [Integrations](https://dashboard.radar.com/integrations) page, find the **mParticle** section, select **Yes** for **Enabled**, enter the credentials in **iOS API key** and **iOS API secret**, **Android API key** and **Android API secret**, or **Web API key** and **Web API secret**, and click **Save**.
+1. In mParticle, add a Radar input feed per supported platform and copy each feed's API key and secret.
+2. On [Integrations](https://dashboard.radar.com/integrations), set **Enabled** to **Yes** under **mParticle**, enter **iOS**, **Android**, or **Web API key** and **API secret**, and click **Save**.
 
-Radar routes each event to the feed for the user's device type. If that platform's key or secret is empty, or the user has no device type, Radar skips the event and logs `Integration key(s) missing.`
-
-Test and Live share each platform's credentials. Radar sends Test events with the mParticle `development` environment and Live events with `production`.
+Radar routes each event by device type. Missing platform credentials or device type skips the event with `Integration key(s) missing.` Test and Live share credentials; Radar tags Test events `development` and Live events `production`.
 
 ### Kit
 
-To install and initialize the Radar SDK through mParticle, add and enable Radar outputs for iOS and Android in mParticle, enter your Radar Test and Live publishable keys, and choose whether the kit runs automatically. Then install the kit with CocoaPods or Carthage on iOS and with Gradle on Android. See the [iOS kit](https://github.com/mparticle-integrations/mparticle-apple-integration-radar), the [Android kit](https://github.com/mparticle-integrations/mparticle-android-integration-radar), and the [mParticle documentation](https://docs.mparticle.com/integrations/radar/event/).
+To initialize the Radar SDK through mParticle, add Radar outputs for iOS and Android in mParticle with your Radar Test and Live publishable keys, then install the [iOS kit](https://github.com/mparticle-integrations/mparticle-apple-integration-radar) (CocoaPods/Carthage) or [Android kit](https://github.com/mparticle-integrations/mparticle-android-integration-radar) (Gradle). See the [mParticle documentation](https://docs.mparticle.com/integrations/radar/event/).
 
-The kit identifies the user with the mParticle customer ID. From version 8.0.2 of the iOS kit and 5.15.1 of the Android kit, it also sets Radar `metadata.mParticleId` to the MPID. If it runs automatically and the user has granted location permissions, the kit tracks location in the foreground on app open, in the background, or both.
+The kit identifies users with the mParticle customer ID and (iOS 8.0.2+, Android 5.15.1+) sets `metadata.mParticleId` to the MPID. When automatic tracking is enabled and permissions are granted, it tracks in foreground, background, or both.
 
 ## Identity mapping
 
-Radar sends these identities with each request:
-
-| Radar user field | mParticle field | Sent when |
+| Radar field | mParticle field | Sent when |
 | --- | --- | --- |
-| `deviceId` | `device_info.ios_idfv` | The device type is iOS. |
-| `deviceId` | `device_info.android_uuid` | The device type is Android. |
-| Advertising ID | `device_info.ios_advertising_id` or `device_info.android_advertising_id` | Radar has an advertising ID for the device and the user hasn't opted out. |
-| `metadata.mParticleCustomerId`, otherwise `userId` | `user_identities.customer_id` | Either value is set. |
-| `metadata.mParticleOtherId` | `user_identities.other` | The metadata key is set. |
-| `metadata.mParticleId` | `mpid` | The metadata key is set. |
+| `deviceId` | `device_info.ios_idfv` / `android_uuid` | iOS / Android device. |
+| Advertising ID | `device_info.ios_advertising_id` / `android_advertising_id` | Present and user hasn't opted out. |
+| `metadata.mParticleCustomerId` or `userId` | `user_identities.customer_id` | Either is set. |
+| `metadata.mParticleOtherId` | `user_identities.other` | Set. |
+| `metadata.mParticleId` | `mpid` | Set. |
 
-If your mParticle customer ID differs from the Radar `userId`, set `metadata.mParticleCustomerId`:
+If your mParticle customer ID differs from `userId`, set `metadata.mParticleCustomerId`:
 
 <CodeGroup>
 
@@ -100,52 +94,52 @@ MParticle.getInstance()?.Identity()?.addIdentityStateListener { user, _ ->
 
 ## User mapping
 
-An attribute has a value only when the matching Radar feature is enabled. An attribute with no value is sent as JSON `null`, not as the string `"(null)"` that Radar's other analytics integrations send.
+Populated when the matching feature is enabled; empty values are sent as JSON `null` (not `"(null)"`).
 
-| Radar user field | mParticle user attribute | Type | Example value |
-| --- | --- | --- | --- |
-| `_id` | `radar_id` | string | `"5b2c0906f5874b001aecfd8d"` |
-| `location.coordinates[1]` | `radar_location_latitude` | number | `39.525665` |
-| `location.coordinates[0]` | `radar_location_longitude` | number | `-76.350663` |
-| `locationAuthorization` | `radar_location_authorization` | string | `"GRANTED_FOREGROUND"` |
-| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string | `"FULL"` |
-| `updatedAt` | `radar_updated_at` | number (milliseconds since epoch) | `1782141819000` |
-| `metadata[{key}]` | `radar_metadata_{key}` | type of the value | `{value}` |
-| `segments[*].externalId` | `radar_segment_external_ids` | array[string] | `["loyalty-members"]` |
-| `topChains[*].slug` | `radar_top_chain_slugs` | array[string] | `["example-coffee", "example-grocery"]` |
-| `topChains[*].externalId` | `radar_top_chain_external_ids` | array[string] | `["chain-7", "chain-9"]` |
-| `geofences[*]._id` | `radar_geofence_ids` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
-| `geofences[*].description` | `radar_geofence_descriptions` | array[string] | `["Store #42"]` |
-| `geofences[*].tag` | `radar_geofence_tags` | array[string] | `["store"]` |
-| `geofences[*].externalId` | `radar_geofence_external_ids` | array[string] | `["store-42"]` |
-| `place._id` | `radar_place_id` | string | `"59302bcf8f27e8a156bd4f91"` |
-| `place.name` | `radar_place_name` | string | `"Example Coffee"` |
-| `place.categories` | `radar_place_categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
-| `place.chain.slug` | `radar_place_chain_slug` | string | `"example-coffee"` |
-| `place.chain.name` | `radar_place_chain_name` | string | `"Example Coffee"` |
-| `place.chain.externalId` | `radar_place_chain_external_id` | string | `"chain-7"` |
-| `country.code` | `radar_region_country_code` | string | `"US"` |
-| `country.name` | `radar_region_country_name` | string | `"United States"` |
-| `state.code` | `radar_region_state_code` | string | `"MD"` |
-| `state.name` | `radar_region_state_name` | string | `"Maryland"` |
-| `dma.code` | `radar_region_dma_code` | string | `"26"` |
-| `dma.name` | `radar_region_dma_name` | string | `"Baltimore"` |
-| `postalCode.code` | `radar_region_postal_code` | string | `"21014"` |
-| `trip.externalId` | `radar_trip_external_id` | string | `"order-299"` |
-| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | `"store"` |
-| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store-42"` |
-| `beacons[*]._id` | `radar_beacon_ids` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
-| `beacons[*].description` | `radar_beacon_descriptions` | array[string] | `["Store #42 drive-thru"]` |
-| `beacons[*].tag` | `radar_beacon_tags` | array[string] | `["drive-thru"]` |
-| `beacons[*].externalId` | `radar_beacon_external_ids` | array[string] | `["store-42-drive-thru"]` |
+| Radar user field | mParticle user attribute | Type |
+| --- | --- | --- |
+| `_id` | `radar_id` | string |
+| `location.coordinates[1]` | `radar_location_latitude` | number |
+| `location.coordinates[0]` | `radar_location_longitude` | number |
+| `locationAuthorization` | `radar_location_authorization` | string |
+| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string |
+| `updatedAt` | `radar_updated_at` | number (Unix ms) |
+| `metadata[{key}]` | `radar_metadata_{key}` | value type |
+| `segments[*].externalId` | `radar_segment_external_ids` | string[] |
+| `topChains[*].slug` | `radar_top_chain_slugs` | string[] |
+| `topChains[*].externalId` | `radar_top_chain_external_ids` | string[] |
+| `geofences[*]._id` | `radar_geofence_ids` | string[] |
+| `geofences[*].description` | `radar_geofence_descriptions` | string[] |
+| `geofences[*].tag` | `radar_geofence_tags` | string[] |
+| `geofences[*].externalId` | `radar_geofence_external_ids` | string[] |
+| `place._id` | `radar_place_id` | string |
+| `place.name` | `radar_place_name` | string |
+| `place.categories` | `radar_place_categories` | string[] |
+| `place.chain.slug` | `radar_place_chain_slug` | string |
+| `place.chain.name` | `radar_place_chain_name` | string |
+| `place.chain.externalId` | `radar_place_chain_external_id` | string |
+| `country.code` | `radar_region_country_code` | string |
+| `country.name` | `radar_region_country_name` | string |
+| `state.code` | `radar_region_state_code` | string |
+| `state.name` | `radar_region_state_name` | string |
+| `dma.code` | `radar_region_dma_code` | string |
+| `dma.name` | `radar_region_dma_name` | string |
+| `postalCode.code` | `radar_region_postal_code` | string |
+| `trip.externalId` | `radar_trip_external_id` | string |
+| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string |
+| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string |
+| `beacons[*]._id` | `radar_beacon_ids` | string[] |
+| `beacons[*].description` | `radar_beacon_descriptions` | string[] |
+| `beacons[*].tag` | `radar_beacon_tags` | string[] |
+| `beacons[*].externalId` | `radar_beacon_external_ids` | string[] |
 
-Radar sends every key in the user's Radar metadata as a `radar_metadata_{key}` attribute, except `mParticleCustomerId`, `mParticleOtherId`, and `mParticleId`. Remove keys you don't want in mParticle with the request key blocklist.
+All user metadata keys (except `mParticleCustomerId`, `mParticleOtherId`, and `mParticleId`) are forwarded as `radar_metadata_{key}`. Use the request key blocklist to exclude keys.
 
 ## Event mapping
 
-The mParticle event name is the Radar event type, unchanged. An event type that isn't in this table arrives with its name and no type-specific custom attributes.
+mParticle receives the Radar event name unchanged. Unlisted event types arrive without type-specific custom attributes.
 
-| Radar event and mParticle event name | Context |
+| Radar / mParticle event | Context |
 | --- | --- |
 | `user.entered_geofence` | [Geofences](/fundamentals/context-types#geofences) |
 | `user.exited_geofence` | Geofences |
@@ -168,62 +162,58 @@ The mParticle event name is the Radar event type, unchanged. An event type that 
 | `user.entered_beacon` | [Beacons](/fundamentals/context-types#beacons) |
 | `user.exited_beacon` | Beacons |
 
-The first eight rows are mParticle event fields. The rest are custom attributes, omitted when the Radar field has no value. Rows marked All\* need region context.
+The first eight rows are mParticle event fields; the rest are custom attributes (omitted when empty). All\* requires region context; `replayed` is sent only when `true`; `confidence` is `"none"`, `"low"`, `"medium"`, or `"high"`.
 
-| Radar field | mParticle field or custom attribute | Type | Example value | Events |
-| --- | --- | --- | --- | --- |
-| `event.type` | `event_name` | string | | All |
-| | `event_type` | string | `custom_event` | All |
-| | `custom_event_type` | string | `location` | Events that have a location |
-| `event._id` | `source_message_id` | string | | All |
-| `event.createdAt` | `timestamp_unixtime_ms` | number (milliseconds since epoch) | | All. When the event occurred. |
-| `event.location.coordinates[1]` | `location.latitude` | number | | All |
-| `event.location.coordinates[0]` | `location.longitude` | number | | All |
-| `event.locationAccuracy` | `location.accuracy` | number (meters) | | All |
-| `event.foreground` | `foreground` | boolean | | All |
-| `event.replayed` | `replayed` | boolean, sent only when `true` | | All |
-| `confidence` | `confidence` | string: `"none"`, `"low"`, `"medium"`, or `"high"` | `"high"` | All |
-| `duration` | `duration` | number (minutes) | `42.1`, or `1.42` on `user.exited_beacon` | `user.exited_geofence`, `user.dwelled_in_geofence`, `user.exited_place`, `user.exited_beacon` |
-| `country.code` | `country_code` | string | `"US"` | All\* |
-| `country.name` | `country_name` | string | `"United States"` | All\* |
-| `state.code` | `state_code` | string | `"MD"` | All\* |
-| `state.name` | `state_name` | string | `"Maryland"` | All\* |
-| `dma.code` | `dma_code` | string | `"26"` | All\* |
-| `dma.name` | `dma_name` | string | `"Baltimore"` | All\* |
-| `postalCode.code` | `postal_code` | string | `"21014"` | All\* |
-| `geofence._id` | `geofence_id` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence |
-| `geofence.description` | `geofence_description` | string | `"Store #42"` | Geofence |
-| `geofence.tag` | `geofence_tag` | string | `"store"` | Geofence |
-| `geofence.externalId` | `geofence_external_id` | string | `"store-42"` | Geofence |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type of the value | `{value}` | Geofence |
-| `place._id` | `place_id` | string | `"59302bcf8f27e8a156bd4f91"` | Place |
-| `place.name` | `place_name` | string | `"Example Coffee"` | Place |
-| `place.chain.slug` | `place_chain_slug` | string | `"example-coffee"` | Place |
-| `place.chain.name` | `place_chain_name` | string | `"Example Coffee"` | Place |
-| `place.chain.externalId` | `place_chain_external_id` | string | `"chain-7"` | Place |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type of the value | `{value}` | Place |
-| `place.categories` | `place_categories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | Place |
-| `region.code` | `region_code` | string | `"US"` (country), `"MD"` (state), `"26"` (DMA), `"21014"` (postal code) | Region |
-| `region.name` | `region_name` | string | `"United States"`, `"Maryland"`, `"Baltimore"`, `"21014"` | Region |
-| `trip.externalId` | `trip_external_id` | string | `"order-299"` | Trip |
-| `trip.metadata[{key}]` | `trip_metadata_{key}` | type of the value | `{value}` | Trip |
-| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | `"store"` | Trip |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | `"store-42"` | Trip |
-| `beacon._id` | `beacon_id` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon |
-| `beacon.description` | `beacon_description` | string | `"Store #42 drive-thru"` | Beacon |
-| `beacon.tag` | `beacon_tag` | string | `"drive-thru"` | Beacon |
-| `beacon.externalId` | `beacon_external_id` | string | `"store-42-drive-thru"` | Beacon |
-| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type of the value | `{value}` | Beacon |
+| Radar field | mParticle field / attribute | Type | Events |
+| --- | --- | --- | --- |
+| `event.type` | `event_name` | string | All |
+| | `event_type` (`custom_event`) | string | All |
+| | `custom_event_type` (`location`) | string | With location |
+| `event._id` | `source_message_id` | string | All |
+| `event.createdAt` | `timestamp_unixtime_ms` | number (Unix ms) | All |
+| `event.location.coordinates[1]` | `location.latitude` | number | All |
+| `event.location.coordinates[0]` | `location.longitude` | number | All |
+| `event.locationAccuracy` | `location.accuracy` | number (m) | All |
+| `event.foreground` | `foreground` | boolean | All |
+| `event.replayed` | `replayed` | boolean | All |
+| `confidence` | `confidence` | string | All |
+| `duration` | `duration` | number (min) | Exits, `user.dwelled_in_geofence` |
+| `country.code` | `country_code` | string | All\* |
+| `country.name` | `country_name` | string | All\* |
+| `state.code` | `state_code` | string | All\* |
+| `state.name` | `state_name` | string | All\* |
+| `dma.code` | `dma_code` | string | All\* |
+| `dma.name` | `dma_name` | string | All\* |
+| `postalCode.code` | `postal_code` | string | All\* |
+| `geofence._id` | `geofence_id` | string | Geofence |
+| `geofence.description` | `geofence_description` | string | Geofence |
+| `geofence.tag` | `geofence_tag` | string | Geofence |
+| `geofence.externalId` | `geofence_external_id` | string | Geofence |
+| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | value type | Geofence |
+| `place._id` | `place_id` | string | Place |
+| `place.name` | `place_name` | string | Place |
+| `place.chain.slug` | `place_chain_slug` | string | Place |
+| `place.chain.name` | `place_chain_name` | string | Place |
+| `place.chain.externalId` | `place_chain_external_id` | string | Place |
+| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | value type | Place |
+| `place.categories` | `place_categories` | string (CSV) | Place |
+| `region.code` | `region_code` | string | Region |
+| `region.name` | `region_name` | string | Region |
+| `trip.externalId` | `trip_external_id` | string | Trip |
+| `trip.metadata[{key}]` | `trip_metadata_{key}` | value type | Trip |
+| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | Trip |
+| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | Trip |
+| `beacon._id` | `beacon_id` | string | Beacon |
+| `beacon.description` | `beacon_description` | string | Beacon |
+| `beacon.tag` | `beacon_tag` | string | Beacon |
+| `beacon.externalId` | `beacon_external_id` | string | Beacon |
+| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | value type | Beacon |
 
-To limit what Radar sends, see [Filters](/integrations/integrations#filters). You can also filter per output in mParticle.
-
-For each update, Radar sends one request to `https://inbound.mparticle.com/s2s/v2/events` with the events, user attributes, and identities. See [Delivery behavior](/integrations/integrations#delivery-behavior).
-
-A messaging platform connected to mParticle as an output receives the names on this page, not the names on Radar's page for that platform. Enable one route per platform, or the platform can receive each event twice under different names.
+See [Filters](/integrations/integrations#filters) (or filter per output in mParticle) and [Delivery behavior](/integrations/integrations#delivery-behavior). Radar sends one request per update to `https://inbound.mparticle.com/s2s/v2/events`. Downstream mParticle outputs receive these names; enable either mParticle forwarding or Radar's direct integration per platform, not both.
 
 ## Test the integration
 
-Create a geofence in the Test environment, then send a location inside it. Set `deviceType` to the platform whose feed you configured:
+Create a Test geofence and send a location inside it with the configured `deviceType`:
 
 ```bash
 curl "https://api.radar.io/v1/track" \
@@ -237,9 +227,9 @@ curl "https://api.radar.io/v1/track" \
   -d "accuracy=10"
 ```
 
-The response includes a `user.entered_geofence` event. In the **mParticle** section, **View integration logs** shows the request with a success response, `environment` set to `development`, and `user_identities.customer_id` set to `user-123`. mParticle's live stream for the development environment shows a `user.entered_geofence` custom event with your geofence's `geofence_external_id`, and `radar_geofence_external_ids` among the user attributes.
+In **mParticle** > **View integration logs**, confirm a successful request (`environment: "development"`, `user_identities.customer_id: "user-123"`). In mParticle's development live stream, verify `user.entered_geofence` with `geofence_external_id` and `radar_geofence_external_ids`.
 
-If the event is on the wrong mParticle user, compare `device_info`, `user_identities`, and `mpid` in the logged request with that user. Otherwise, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
+If routed to the wrong user, compare `device_info`, `user_identities`, and `mpid` in the log. Otherwise, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
 ## Limitations
 

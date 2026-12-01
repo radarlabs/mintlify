@@ -1,14 +1,14 @@
 ---
 title: "Verify location for compliance"
 sidebarTitle: "Verify location for compliance"
-description: "Run verified location checks for sportsbooks, casinos, fantasy, sweepstakes, and predictions, validate the geolocation token on your backend, and act on the pass or fail result."
+description: "Run verified location checks for regulated gaming and predictions, validate the geolocation token on your backend, and act on the result."
 ---
 
-By the end of this guide, your app will run a verified location check for the signed-in user and the selected product, and your backend will perform a restricted action, such as a wager, a contest entry, or a withdrawal, only when the geolocation token it verified has `passed` set to `true`. Sportsbooks, casinos, fantasy, sweepstakes, and predictions generally follow the same implementation pattern: configure allowed locations, run a check, validate the token on your backend, and act on `passed`. How often you check and re-check can differ by product and market.
+By the end of this guide, your app will run a verified location check for the signed-in user and selected product, and your backend will authorize a restricted action (such as a wager, contest entry, or withdrawal) only when a verified geolocation token has `passed` set to `true`. Sportsbooks, casinos, fantasy, sweepstakes, and predictions share this pattern; only check frequency differs by product and market.
 
 ## Complete example
 
-This is the whole client side of one check on each platform.
+This is the whole client side of one verified location check on each platform.
 
 <CodeGroup>
 
@@ -160,7 +160,7 @@ async function check(reason) {
     if (token?.passed) {
       await sendTokenToBackend(token.token);
     } else {
-      showFailure();
+      showFailure(token?.failureReasons ?? []);
     }
   } catch (err) {
     showCheckError(err);
@@ -236,7 +236,7 @@ public static class LocationCheck
 
 </CodeGroup>
 
-The backend verifies the token and reads `passed`:
+Your backend verifies the token, checks identity, product, and environment, and reads `passed`:
 
 <CodeGroup>
 
@@ -259,7 +259,8 @@ app.post('/api/wagers', requireSession, async (req, res) => {
     return res.status(401).json({ error: 'invalid_geolocation_token' });
   }
 
-  if (payload.user?.userId !== req.session.userId || payload.product !== 'sportsbook') {
+  const isLive = process.env.NODE_ENV !== 'production' || payload.user?.live === true;
+  if (payload.user?.userId !== req.session.userId || payload.product !== 'sportsbook' || !isLive) {
     return res.status(401).json({ error: 'invalid_geolocation_token' });
   }
 
@@ -294,8 +295,9 @@ def place_wager():
     except jwt.InvalidTokenError:
         return jsonify(error="invalid_geolocation_token"), 401
 
-    user_id = (payload.get("user") or {}).get("userId")
-    if user_id != session["user_id"] or payload.get("product") != "sportsbook":
+    user = payload.get("user") or {}
+    is_live = os.environ.get("FLASK_ENV") != "production" or user.get("live") is True
+    if user.get("userId") != session["user_id"] or payload.get("product") != "sportsbook" or not is_live:
         return jsonify(error="invalid_geolocation_token"), 401
 
     if payload.get("passed") is not True:
@@ -309,35 +311,33 @@ def place_wager():
 
 ## Prerequisites
 
-- Fraud is enabled for your project under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard.
-- The Radar SDK and fraud plugin are installed, and device attestation is configured. See [Fraud plugin setup](/sdk/fraud).
-- A Test publishable key for your app, and your project's JWT secret key for your backend. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- Fraud is enabled under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard.
+- The Radar SDK and fraud plugin are installed with device attestation configured. See [Fraud plugin setup](/sdk/fraud).
+- A Test publishable key for your app and your project's JWT secret key for your backend. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
 - Foreground location permission on the device. See [Understand foreground and background location permissions](/fundamentals/location-permissions).
 
 ## Configure allowed locations
 
-Allowed countries and states are set in the **Fraud** section of the [Settings](https://dashboard.radar.com/settings#fraud-settings) page, once for the project and once for each product. Each list is an allowlist or a blocklist, and an empty list allows every country or state. A product setting overrides the project setting with the same name. Changes apply to checks made after you save, and tokens already issued keep their result until they expire.
+Set allowed countries and states under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page, at the project level and per product. Each list is an allowlist or blocklist; an empty list allows all countries or states. Product lists override the project list. Changes apply to new checks immediately, while previously issued tokens keep their result until expiry.
 
 ## Choose manual or automatic checks
 
-Call `Radar.setUserId()` with the ID your backend uses for the signed-in user, so that your backend can compare the token to the session. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
+Call `Radar.setUserId()` with your backend's ID for the signed-in user so your backend can match the token to the session. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
 
-There are two ways to run checks. Backend validation is the same for both.
+Backend validation is identical for manual and automatic checks:
 
 | | Manual checks | Automatic checks |
 | --- | --- | --- |
 | Who starts each check | Your app, with `Radar.trackVerified()` | The SDK, after one `Radar.startTrackingVerified()` call |
-| When checks run | When you call the method | When tracking starts, then at your interval, sooner when the last token expires before the interval, and when the device IP address changes |
-| Before a restricted action | Reuse your last token until it expires, then run a check | Call `Radar.getVerifiedLocationToken()`, which returns the last token if it is still valid and runs a check if not |
-| `reason` and `transactionId` | You pass them on each check | Not passed on the checks the SDK starts |
+| When checks run | When you call the method | At start, on your interval, sooner when the last token expires, and on IP address change |
+| Before a restricted action | Reuse the last token until `expiresAt`, then re-check | Call `Radar.getVerifiedLocationToken()`, which returns the cached valid token or runs a new check |
+| `reason` and `transactionId` | Passed on each call | Not passed on SDK-initiated checks |
 
-The rest of this guide uses manual checks, as the [complete example](#complete-example) does. Choose automatic checks when you want a valid token ready for the whole session without scheduling checks yourself.
-
-You can combine the two: run automatic checks for the session, and call `Radar.trackVerified()` with a `reason` and a `transactionId` before a single-use action, such as a withdrawal.
+Use manual checks (as in the [complete example](#complete-example)) for explicit per-action control, or automatic checks to keep a fresh token ready across a session. You can combine both: run automatic checks for the session, and call `Radar.trackVerified()` with `reason` and `transactionId` for single-use actions like withdrawals.
 
 ### Run automatic checks
 
-Start automatic checks at login, after the user grants location permission, and stop them at logout. The SDK passes the token from each check to a listener, so that your app can send it to your backend. `sendTokenToBackend` is a function you write.
+Start automatic checks at sign-in after location permission is granted, and stop them at sign-out. The SDK delivers each updated token to your listener so your app can send it to your backend.
 
 <CodeGroup>
 
@@ -345,7 +345,7 @@ Start automatic checks at login, after the user grants location permission, and 
 import RadarSDK
 
 final class VerifiedSession: NSObject, RadarVerifiedDelegate {
-  // At login.
+  // At sign-in.
   func start() {
     Radar.setVerifiedDelegate(self)
     Radar.startTrackingVerified(interval: 1200, beacons: false)
@@ -375,7 +375,7 @@ final class VerifiedSession: NSObject, RadarVerifiedDelegate {
     Radar.clearVerifiedLocationToken()
   }
 
-  // At logout.
+  // At sign-out.
   func stop() {
     Radar.stopTrackingVerified()
   }
@@ -389,7 +389,7 @@ import io.radar.sdk.RadarVerifiedReceiver
 import io.radar.sdk.model.RadarVerifiedLocationToken
 
 class VerifiedSession {
-  // At login.
+  // At sign-in.
   fun start() {
     Radar.setVerifiedReceiver(object : RadarVerifiedReceiver() {
       // Called after each check.
@@ -417,17 +417,17 @@ class VerifiedSession {
     Radar.clearVerifiedLocationToken()
   }
 
-  // At logout.
+  // At sign-out.
   fun stop() {
     Radar.stopTrackingVerified()
   }
 }
 ```
 
-```javascript Web
+```javascript JavaScript
 import Radar from 'radar-sdk-js';
 
-// At login. Called after each check.
+// At sign-in. Called after each check.
 Radar.fraud.onTokenUpdated((result) => {
   sendTokenToBackend(result.token);
 });
@@ -445,7 +445,7 @@ function changeProduct(product) {
   Radar.fraud.clearVerifiedLocationToken();
 }
 
-// At logout.
+// At sign-out.
 function stop() {
   Radar.fraud.stopTrackingVerified();
 }
@@ -454,7 +454,7 @@ function stop() {
 ```javascript React Native
 import Radar from 'react-native-radar';
 
-// At login. Called after each check.
+// At sign-in. Called after each check.
 Radar.onTokenUpdated((token) => {
   sendTokenToBackend(token.token);
 });
@@ -472,7 +472,7 @@ function changeProduct(product) {
   Radar.clearVerifiedLocationToken();
 }
 
-// At logout.
+// At sign-out.
 function stop() {
   Radar.stopTrackingVerified();
 }
@@ -480,80 +480,65 @@ function stop() {
 
 </CodeGroup>
 
-On web, automatic checks respond to IP address changes only when you pass `ipChanges: true`, and they use the companion app unless you pass `skipVerifyApp: true`. See [Choose the companion app or the no-download path](#choose-the-companion-app-or-the-no-download-path).
-
-For every option, see [Manual and automatic checks](/sdk/fraud#manual-and-automatic-checks) and the verified location section of the [iOS](/sdk/ios#verified-location) or [Android](/sdk/android#verified-location) SDK reference.
+On web, automatic checks monitor IP changes only with `ipChanges: true` and use the companion app unless you pass `skipVerifyApp: true`. For every option, see [Manual and automatic checks](/sdk/fraud#manual-and-automatic-checks) and the verified location sections of the [iOS](/sdk/ios#verified-location) and [Android](/sdk/android#verified-location) SDK references.
 
 ## Validate the response on the backend
 
-Your backend decides, not your app. The `passed` value your app reads is for your UI. The backend block in the complete example is the minimum: verify the `HS256` signature and expiry with your project's JWT secret key, compare `user.userId` to the session user and `product` to the product of the action, then read `passed`. In production, also require `user.live` to be `true`, so that a Test environment token isn't accepted.
+Your backend enforces eligibility; the client's `passed` field is for UI only. Verify the `HS256` signature and expiry with your project's JWT secret key, confirm `user.userId` matches your session, `product` matches the action, and `user.live` is `true` in production, then check `passed`.
 
 <Warning>
-  Always verify the token on your backend before a restricted action. Don't rely on a `passed` value from the client, and keep the JWT secret key out of client code.
+  Always verify the token on your backend before a restricted action. Don't trust a client-supplied `passed` value, and keep the JWT secret key out of client code.
 </Warning>
 
-For every validation step, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the token before you verify it.
+For every validation step, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the JWE before verifying the JWT.
 
 ## Select the product
 
-A product is a named configuration inside a project, such as `sportsbook`, `casino`, or `fantasy`, with its own allowed countries and states. You configure products in the **Fraud** section of the [Settings](https://dashboard.radar.com/settings#fraud-settings) page. Call `Radar.setProduct()` before the check with the product the user is using. `passed` in the token is the result for that product, so when the user switches product, set the new product and run a new check.
+A product (such as `sportsbook`, `casino`, or `fantasy`) is a named configuration under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page with its own allowed countries and states. Call `Radar.setProduct()` before each check, and run a new check whenever the user switches products. Omit `Radar.setProduct()` if your project has one set of allowed locations.
 
-If you have one offering with one set of allowed locations, you don't need products. Leave out `Radar.setProduct()`.
-
-To narrow a check to the jurisdiction of the user's session, call `Radar.setExpectedJurisdiction()` with a country code and a state code before the check (`Radar.fraud.setExpectedJurisdiction()` on web).
+To require a specific jurisdiction for the user's session, call `Radar.setExpectedJurisdiction()` (`Radar.fraud.setExpectedJurisdiction()` on web) with a country and state code before the check.
 
 ## Run checks at the right time
 
-With manual checks, your app decides when each check runs. With [automatic checks](#run-automatic-checks), the SDK handles expiry and IP changes, and you clear the token when the user changes product.
+With manual checks, run the first check at sign-in before showing restricted features, then reuse the token until one of these happens:
 
-Run the first check at login, before you show restricted features. After that, reuse the token until one of these happens:
+- **Token expiry**: Compare the current time to `expiresAt` before each restricted action instead of hardcoding an interval; tokens issued near borders expire sooner. See [Expiry](/api/geolocation-tokens#expiry).
+- **Product change**: Call `Radar.setProduct()` and run a new check.
+- **IP address change**: Handle `didChangeIP()` (`RadarVerifiedDelegate` on iOS), `onIpChanged()` (`RadarVerifiedReceiver` on Android), or `Radar.fraud.onIpChanged()` on web by discarding the last token and running a new check.
 
-- **The token expires.** Each token carries its own expiry in `expiresAt`, and tokens issued close to a border expire sooner. Compare the current time to `expiresAt` before each restricted action. Don't hardcode an interval. See [Expiry](/api/geolocation-tokens#expiry).
-- **The user changes product.** Call `Radar.setProduct()` with the new product, then run a check.
-- **The SDK reports an IP change.** Implement `didChangeIP()` on your `RadarVerifiedDelegate` on iOS, override `onIpChanged()` on your `RadarVerifiedReceiver` on Android, or register a callback with `Radar.fraud.onIpChanged()` on web. In the callback, discard the last token and run a check.
-
-Run one check at a time.
-
-For a single-use action, such as a withdrawal, generate a `transactionId` on your backend, pass it to the check, and compare it to `transactionId` in the verified token.
-
-Pass a `reason` on every check, such as `login`, `wager`, or `withdrawal`. Radar returns it in the token as `reason`, so use a small fixed set of values.
+Run one check at a time. Pass a `reason` from a small fixed set (`login`, `wager`, `withdrawal`) on every check, and for single-use actions pass a backend-generated `transactionId` and verify it in the token.
 
 ## Choose the companion app or the no-download path
 
-On web, a check runs one of two ways. Choose the path for your product and market with your legal and compliance team:
-
-- **Radar Verify companion app**: The user installs it once, and each check runs through the app.
-- **No-download path**: The check runs in the browser and the user installs nothing.
+On web, choose between the two verification paths with your legal and compliance team:
 
 | | Companion app | No-download |
 | --- | --- | --- |
-| How it runs | The page talks to the Radar Verify app running on the user's computer. | The check runs in the browser. |
-| What the user installs | [Radar Verify for Mac](https://app.radar-verify.com/mac/latest) or [Radar Verify for Windows](https://app.radar-verify.com/windows/latest) | Nothing |
-| Signals | Adds remote desktop detection for the `sharing` flag, more advanced `mocked` and `proxy` detection, and more stable device IDs. | Browser signals only. |
-| How to select it | Default. `skipVerifyApp` is `false`. | Pass `skipVerifyApp: true`. |
-| When the app is missing | The call fails with `ERROR_VERIFY_APP` (`RadarVerifyAppError`). | Not applicable |
+| How it runs | Your page talks to Radar Verify on the user's computer. | The check runs in the browser. |
+| User install | [Radar Verify for Mac](https://app.radar-verify.com/mac/latest) or [Radar Verify for Windows](https://app.radar-verify.com/windows/latest) | Nothing |
+| Signals | Adds remote desktop (`sharing`) detection, stronger `mocked` and `proxy` detection, and more stable device IDs. | Browser signals only. |
+| How to select | Default (`skipVerifyApp: false`). | Pass `skipVerifyApp: true`. |
+| Missing app | Fails with `ERROR_VERIFY_APP` (`RadarVerifyAppError`). | Not applicable |
 
-Pass `skipVerifyApp` to `Radar.fraud.trackVerified()`, `Radar.fraud.startTrackingVerified()`, and `Radar.fraud.getVerifiedLocationToken()`. Use the same value in all three.
-
-With the companion app, tell the user to open or install Radar Verify when a check fails with `ERROR_VERIFY_APP`, then run the check again.
+Pass the same `skipVerifyApp` value to `Radar.fraud.trackVerified()`, `Radar.fraud.startTrackingVerified()`, and `Radar.fraud.getVerifiedLocationToken()`. On `ERROR_VERIFY_APP`, prompt the user to open or install Radar Verify, then re-run the check.
 
 ## Verify from a native desktop app
 
-If your product is a native macOS or Windows app instead of a web page, the app runs the check itself with the Mac or Windows SDK, with no companion app. See the macOS and Windows tabs of the [complete example](#complete-example). The Mac and Windows SDKs are available on request. See [Desktop apps](/sdk/fraud#desktop-apps).
+Native macOS and Windows apps verify location directly with the Mac or Windows SDK, with no companion app (see the macOS and Windows tabs in [Complete example](#complete-example)). Both SDKs are available on request. See [Desktop apps](/sdk/fraud#desktop-apps).
 
 ## Handle results and errors
 
-A failed check is a token with `passed` set to `false`. An error is a status other than success, with no token.
+A failed check returns a token with `passed` set to `false`. A technical error returns a non-success status and no token.
 
-| Result or error | What it means | What to do |
+| Status or Code | Meaning | What to do |
 | --- | --- | --- |
-| `passed` is `true` | The jurisdiction and fraud checks passed. | Send the token to your backend. |
-| `passed` is `false` with a jurisdiction reason, such as `state_not_allowed` | The product isn't allowed at this location. | Say the product isn't available here. |
-| `passed` is `false` with a fraud reason, such as `fraud_proxy_known_proxy_ip` | A device or network signal failed. | Say what to change, such as disconnecting from a VPN. |
+| `passed` is `true` | Jurisdiction and fraud checks passed. | Send the token to your backend. |
+| `passed` is `false` (jurisdiction reason, such as `state_not_allowed`) | The product isn't allowed at this location. | Tell the user the product isn't available here. |
+| `passed` is `false` (fraud reason, such as `fraud_proxy_known_proxy_ip`) | A device or network signal failed. | Tell the user what to fix, such as disconnecting a VPN. |
 | `ERROR_PERMISSIONS` | Location permission isn't granted. | Explain how to grant location access. |
 | `ERROR_LOCATION` | The device couldn't determine a location. | Ask the user to turn on location services and Wi-Fi. |
-| `ERROR_NETWORK`, `ERROR_SERVER` | The check didn't complete. | Run a new check after a short delay. |
-| `ERROR_VERIFY_APP` | Web only. Radar Verify isn't running or isn't installed. | Prompt the user to open or install the app. |
+| `ERROR_NETWORK`, `ERROR_SERVER` | The check didn't complete. | Retry after a short delay. |
+| `ERROR_VERIFY_APP` | Web only. Radar Verify isn't running or installed. | Prompt the user to open or install Radar Verify. |
 
 For every reason and status, see [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons) and [Handle a technical error](/api/geolocation-tokens#handle-a-technical-error).
 
@@ -561,18 +546,18 @@ For every reason and status, see [Failure and warning reasons](/api/geolocation-
 
 Use the Test environment and a named test user.
 
-- **Passing case**: Sign in as the test user from an allowed state. Confirm that the token has `passed` set to `true` and that your backend performs the action.
-- **Failing case**: On the **Block rules** page, create a rule that blocks the test user ID, then run a new check. Confirm that the token has `passed` set to `false` with `fraud_blocked_user_id`, and that your backend rejects the action. Remove the rule when you finish.
+- **Passing case**: Sign in as the test user from an allowed state. Confirm the token has `passed` set to `true` and your backend authorizes the action.
+- **Failing case**: On **Block rules**, create a rule blocking the test user ID and run a check. Confirm `passed` is `false` with `fraud_blocked_user_id` and your backend returns `403`. Delete the rule afterward.
 
 Bypass rules are for internal testing only. See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
 
 ## Production checklist
 
-- [ ] Each product's country and state lists match your written list, and no list that is meant to restrict is empty.
-- [ ] `Radar.setUserId()` and `Radar.setProduct()` are set before every check, and a product change triggers a new check.
-- [ ] A token is reused only until its returned expiry, and one check runs at a time.
-- [ ] Every restricted endpoint verifies the token's signature, expiry, user, product, and `user.live`, then reads `passed`. None reads a client-supplied `passed`.
-- [ ] No JWT secret key in any client, and no bypass rule or test block rule in the Live environment.
+- [ ] Every product's country and state lists match your compliance list, with no unintended empty list.
+- [ ] `Radar.setUserId()` and `Radar.setProduct()` run before every check, and product switches trigger a new check.
+- [ ] Tokens are reused only until `expiresAt`, and one check runs at a time.
+- [ ] Every restricted endpoint verifies signature, expiry, `user.userId`, `product`, `user.live`, and `passed`.
+- [ ] No JWT secret key exists in client code, and no test block or bypass rule remains in Live.
 
 ## Build with an agent
 

@@ -484,17 +484,21 @@ Search results are ordered by straight-line distance, which ignores roads. Route
 When a location is selected, the example calls `Radar.distance()` and replaces the straight-line label with `routes.car.distance.text` and `routes.car.duration.text`. If the request fails or no drivable route exists, the straight-line label stays. To show travel time for every result at once, make one `Radar.matrix()` request after the search:
 
 ```javascript
-const { matrix } = await Radar.matrix({
-  origins: [origin],
-  destinations: locations.map(({ latitude, longitude }) => ({ latitude, longitude })),
-  mode: 'car',
-  units: 'imperial',
-});
+try {
+  const { matrix } = await Radar.matrix({
+    origins: [origin],
+    destinations: locations.map(({ latitude, longitude }) => ({ latitude, longitude })),
+    mode: 'car',
+    units: 'imperial',
+  });
 
-// matrix[0][i] is the route from the origin to locations[i].
-matrix[0].forEach((route, index) => {
-  locations[index].drive = route.duration ? route.duration.text : null;
-});
+  // matrix[0][i] is the route from the origin to locations[i].
+  matrix[0].forEach((route, index) => {
+    locations[index].drive = route.duration ? route.duration.text : null;
+  });
+} catch (err) {
+  console.error('Matrix request failed', err.status);
+}
 ```
 
 See [Distance](/api/routing#distance) and [Matrix](/api/routing#matrix).
@@ -505,13 +509,13 @@ A branch, ATM, or dealer finder is the same flow with different tags and metadat
 
 ## Native apps
 
-The same flow works in a native app. The Radar iOS, Android, and React Native SDKs provide `Radar.searchGeofences`, `Radar.autocomplete`, `Radar.geocode`, and `Radar.getDistance`, and the native tabs in [Complete example](#complete-example) geocode a typed address and search near it. To render the map, see [Compatibility](/maps/maps#compatibility). For setup, see [iOS SDK](/sdk/ios), [Android SDK](/sdk/android), and [React Native SDK](/sdk/react-native).
+The same flow works in a native app. The Radar iOS, Android, and React Native SDKs provide `Radar.searchGeofences()`, `Radar.autocomplete()`, `Radar.geocode()`, and `Radar.getDistance()`, and the native tabs in [Complete example](#complete-example) geocode a typed address and search near it. To render the map, see [Compatibility](/maps/maps#compatibility). For setup, see [iOS SDK](/sdk/ios), [Android SDK](/sdk/android), and [React Native SDK](/sdk/react-native).
 
 ## Handle results and errors
 
 Every `Radar.*` method in the example returns a promise that rejects with a `RadarError`. Read its `status`.
 
-| Result or error | What it means | What to do |
+| Status or Code | Meaning | What to do |
 | --- | --- | --- |
 | An empty `geofences` array | No locations within `radius`. This is a successful response, not an error. | Show an empty state that names the searched place, and keep the search box usable. |
 | `ERROR_PERMISSIONS` or `ERROR_LOCATION` from `Radar.getLocation()` | The visitor denied location permission, or the browser couldn't determine a position. | Tell the visitor to search by address. Don't block the page. |
@@ -520,14 +524,14 @@ Every `Radar.*` method in the example returns a promise that rejects with a `Rad
 | `ERROR_NETWORK` or another `RadarError` | The request failed. | Show a retry message. A new search retries. |
 | `routes.car` missing, or the route request rejects | No route was found, or the request failed. | Keep the straight-line distance. |
 | The map's `error` event fires before `load` | The map failed to load. | Keep the list working. See [Handle load failure](/maps/maps#handle-load-failure). |
-| A location is missing from results | It is disabled, has a different tag, is in the other environment, or is farther than `radius`. | Check the geofence in the dashboard for the environment that matches your key. |
+| A location is missing from results | It is disabled, has a different tag, is in the other environment, or is farther than `radius`. | Check the geofence on the [Geofences](https://dashboard.radar.com/geofencing/geofences) page of the Radar dashboard for the environment that matches your key. |
 
 ## Test the integration
 
 - **Passing case**: Block location for the page in your browser's site settings, type an address, and choose a suggestion. The same locations appear in the list and on the map, nearest first, and selecting one shows a driving distance and time.
 - **Failing case**: Search for a city where you have no locations. The empty state names the place you searched, and the next search works.
 
-For more, see [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
+See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
 ## Production checklist
 
@@ -544,15 +548,12 @@ Copy this prompt into a coding agent that has access to your repository.
 
 ```text
 Build a store locator in this repository with Radar.
-
 Read https://docs.radar.com/maps/store-locators.md, https://docs.radar.com/sdk/web.md,
 and https://docs.radar.com/api/search.md, and follow them for this platform.
-
 Constraints:
 - Use a publishable key read from configuration. Never put a secret key in client code.
 - Address search must work with location permission denied.
 - Render the list and the map from one array. Label straight-line and route distance.
-
 Add tests for: an address search with location permission denied returns results; the
 list and the map show the same locations in the same order; a search with no nearby
 locations shows the empty state.

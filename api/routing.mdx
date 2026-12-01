@@ -81,7 +81,7 @@ Calculates the travel distance and duration between an origin and a destination.
 | `units` | string | No | The distance units, `metric` or `imperial`. Defaults to `imperial`. |
 | `avoid` | string | No | Features for calculated routes to avoid. A comma-separated string with one or more of `tolls`, `highways`, `ferries`, and `borderCrossings`. By default, no features are avoided. |
 | `geometry` | string | No | The format of the route `geometry` in the response: `linestring`, `polyline5`, or `polyline6`. By default, no geometry is returned. |
-| `departureTime` | string | No | The departure date and time as an ISO 8601 string, for example `2025-01-01T14:30:00Z`. Used for historical traffic times. Defaults to the current date and time. |
+| `departureTime` | ISO 8601 string | No | The departure date and time as an ISO 8601 string, for example `2025-01-01T14:30:00Z`. Used for historical traffic times. Defaults to the current date and time. |
 
 ### Response
 
@@ -287,7 +287,7 @@ Send a JSON body with `Content-Type: application/json`.
 | --- | --- | --- | --- |
 | `path` | array of objects | Yes | The points along the route to snap, in order. At least 2 points and, by default, at most 100. |
 | `path[].coordinates` | string | Yes | The coordinates of the point, in the format `latitude,longitude`. |
-| `path[].createdAt` | string | No | The time the point was recorded, as an ISO 8601 string. |
+| `path[].createdAt` | ISO 8601 string | No | The time the point was recorded, as an ISO 8601 string. |
 | `path[].accuracy` | number | No | The accuracy of the point, in meters. |
 | `mode` | string | No | The travel mode: `car`, `truck`, `foot`, `bike`, or `motorbike`. Defaults to `car`. |
 | `roadAttributes` | string | No | Attributes of matched roads to include in the response. A comma-separated string with one or more of `speedLimit`, `names`, and `roadClass`. |
@@ -457,7 +457,7 @@ To let Radar choose the order of the stops, use [Optimize route](#optimize-route
 | `units` | string | No | The distance units, `metric` or `imperial`. Defaults to `imperial`. |
 | `avoid` | string | No | Features for calculated routes to avoid. A comma-separated string with one or more of `tolls`, `highways`, `ferries`, and `borderCrossings`. By default, no features are avoided. |
 | `geometry` | string | No | The format of the `geometry` in the response: `linestring`, `polyline5`, or `polyline6`. Send this parameter explicitly when you plan to draw the route. |
-| `departureTime` | string | No | The departure date and time as an ISO 8601 string, for example `2025-01-01T14:30:00Z`. Used for historical traffic times. Defaults to the current date and time. |
+| `departureTime` | ISO 8601 string | No | The departure date and time as an ISO 8601 string, for example `2025-01-01T14:30:00Z`. Used for historical traffic times. Defaults to the current date and time. |
 | `heading` | number | No | The initial heading of travel in degrees, from 0 to 360, where north is 0, east is 90, south is 180, and west is 270. By default, no initial heading is used. |
 | `alternatives` | boolean | No | Whether to try to return alternative routes. Available only when you send exactly two locations. Defaults to `false`. |
 | `lang` | string | No | The language for turn-by-turn instructions. One of `de`, `en`, `es`, `fr`, `ja`, `ko`, `pt`, `ru`. Defaults to `en`. |

@@ -1,25 +1,34 @@
 ---
 title: "Assess risk and verify location"
 sidebarTitle: "Assess risk and verify location"
-description: "Assess device and network risk at login, registration, redemption, or payment, require a verified location check when the risk is elevated, and verify that a user is at a place or an address."
+description: "Assess device and network risk at sensitive actions, escalate elevated risk to a verified location check, and verify presence at a place or address."
 ---
 
-By the end of this guide, your app will run a device and network risk assessment at sensitive actions: a login, a registration, a promotion redemption, a payment, or a cashout. The assessment needs no location permission. Your backend will verify the signed result and read the risk level. When the level is anything other than `none` or `low`, or no assessment is available, your backend will require a verified location check before it authorizes the action.
+By the end of this guide, your app will run a permissionless device and network risk assessment at sensitive actions (login, registration, promotion redemption, payment, or cashout), and your backend will verify the signed result and require a verified location check whenever risk isn't `none` or `low`.
 
-To require a particular store, workplace, or address, see [Verify that the user is at a place or an address](#verify-that-the-user-is-at-a-place-or-an-address). If an action always requires the user to be in an allowed jurisdiction, as a wager does, see [Verify location for compliance](/geo-compliance/verify-location).
+To verify a specific store, workplace, or address, see [Verify that the user is at a place or an address](#verify-that-the-user-is-at-a-place-or-an-address). If an action always requires an allowed jurisdiction, see [Verify location for compliance](/geo-compliance/verify-location).
 
 ## Complete example
 
-This is the whole client flow for one withdrawal. `api` is your own backend client, which calls back on the main thread, and the `show` functions are your UI.
+This is the full client flow for a withdrawal. `api` is your backend client (calling back on the main thread) and the `show*` functions update your UI.
 
 <CodeGroup>
 
 ```swift Swift
 import CoreLocation
 import RadarSDK
+import UIKit
 
-// At app launch
-Radar.initialize(publishableKey: "prj_test_pk_...")
+@main
+class AppDelegate: UIResponder, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+  ) -> Bool {
+    Radar.initialize(publishableKey: "prj_test_pk_...")
+    return true
+  }
+}
 
 final class WithdrawalFlow: NSObject, CLLocationManagerDelegate {
   private var locationManager: CLLocationManager?
@@ -42,7 +51,6 @@ final class WithdrawalFlow: NSObject, CLLocationManagerDelegate {
 
   // Elevated or unknown risk: your backend asks for a verified location check.
   private func requestLocation() {
-    // A new manager reports the current status to locationManagerDidChangeAuthorization.
     locationManager = CLLocationManager()
     locationManager?.delegate = self
   }
@@ -64,7 +72,6 @@ final class WithdrawalFlow: NSObject, CLLocationManagerDelegate {
       transactionId: transactionId
     ) { status, token in
       guard status == .success, let jwt = token?.token else {
-        // The check didn't complete. No token was issued.
         showTryAgain(status)
         return
       }
@@ -78,18 +85,23 @@ final class WithdrawalFlow: NSObject, CLLocationManagerDelegate {
 
 ```kotlin Kotlin
 import android.Manifest
+import android.app.Application
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import io.radar.sdk.Radar
 import io.radar.sdk.RadarInitializeOptions
 import io.radar.sdk.RadarTrackingOptions
 
-// In Application.onCreate()
-Radar.initialize(
-  context = this,
-  publishableKey = "prj_test_pk_...",
-  options = RadarInitializeOptions(fraud = true)
-)
+class MyApplication : Application() {
+  override fun onCreate() {
+    super.onCreate()
+    Radar.initialize(
+      context = this,
+      publishableKey = "prj_test_pk_...",
+      options = RadarInitializeOptions(fraud = true)
+    )
+  }
+}
 
 class WithdrawalActivity : AppCompatActivity() {
   private var transactionId = ""
@@ -133,7 +145,6 @@ class WithdrawalActivity : AppCompatActivity() {
       transactionId = transactionId
     ) { status, token ->
       if (status != Radar.RadarStatus.SUCCESS || token == null) {
-        // The check didn't complete. No token was issued.
         showTryAgain(status)
         return@trackVerified
       }
@@ -149,7 +160,6 @@ class WithdrawalActivity : AppCompatActivity() {
 import Radar from 'radar-sdk-js';
 import { createFraudPlugin } from '@radarlabs/plugin-fraud';
 
-// When the page loads
 Radar.registerPlugin(createFraudPlugin());
 Radar.initialize('prj_test_pk_...');
 
@@ -167,8 +177,7 @@ export async function withdraw(userId, amount) {
   let result = await api.sendRiskToken(transactionId, riskToken);
   if (result.authorized) return showDone();
 
-  // Elevated or unknown risk: your backend asks for a verified location check.
-  // The browser shows its location prompt when the check runs.
+  // Elevated or unknown risk: the browser prompts for location on this call.
   let geolocationToken;
   try {
     const check = await Radar.fraud.trackVerified({
@@ -178,7 +187,6 @@ export async function withdraw(userId, amount) {
     });
     geolocationToken = check.token;
   } catch (err) {
-    // The check didn't complete. No token was issued.
     return err.status === 'ERROR_PERMISSIONS' ? showLocationNeeded() : showTryAgain(err.status);
   }
 
@@ -190,7 +198,7 @@ export async function withdraw(userId, amount) {
 ```javascript React Native
 import Radar from 'react-native-radar';
 
-// At app launch. The second argument turns on fraud detection.
+// The second argument turns on fraud detection.
 Radar.initialize('prj_test_pk_...', true);
 
 export async function withdraw(userId, amount) {
@@ -207,7 +215,7 @@ export async function withdraw(userId, amount) {
   let result = await api.sendRiskToken(transactionId, riskToken);
   if (result.authorized) return showDone();
 
-  // Elevated or unknown risk: your backend asks for a verified location check.
+  // Elevated or unknown risk: ask for foreground location permission.
   const permission = await Radar.requestPermissions(false);
   if (permission !== 'GRANTED_FOREGROUND' && permission !== 'GRANTED_BACKGROUND') {
     return showLocationNeeded();
@@ -218,7 +226,6 @@ export async function withdraw(userId, amount) {
     const check = await Radar.trackVerified({ reason: 'withdrawal', transactionId });
     geolocationToken = check.token?.token;
   } catch (err) {
-    // The check didn't complete. No token was issued.
     return showTryAgain(err);
   }
   if (!geolocationToken) return showTryAgain(null);
@@ -230,7 +237,7 @@ export async function withdraw(userId, amount) {
 
 </CodeGroup>
 
-Your backend creates the transaction, verifies both tokens with your project's JWT secret key, and authorizes the withdrawal. `requireSession`, `transactions`, and `releaseWithdrawal` are your own session middleware, store, and downstream call.
+Your backend creates the transaction, verifies both tokens with your JWT secret key, and authorizes the withdrawal at most once:
 
 <CodeGroup>
 
@@ -244,7 +251,6 @@ app.use(express.json());
 
 const secret = new TextEncoder().encode(process.env.RADAR_JWT_SECRET_KEY);
 
-// Checks the signature and the expiry, and accepts HS256 only.
 async function verifyRadarToken(token) {
   const { payload } = await jwtVerify(token ?? '', secret, { algorithms: ['HS256'] });
   return payload;
@@ -268,12 +274,11 @@ app.post('/api/withdrawals/:id/risk', requireSession, async (req, res) => {
   let risk = null;
   try {
     const assessment = await verifyRadarToken(req.body.riskToken);
-    // The token has no user ID. Record its jti against this transaction, once.
     if (await transactions.recordRiskAssessment(transaction.id, assessment.jti)) {
       risk = assessment.risk;
     }
   } catch (err) {
-    // Missing, changed, or expired. The risk stays unknown.
+    // Missing, changed, or expired. Risk stays unknown.
   }
 
   if (risk?.level === 'none' || risk?.level === 'low') {
@@ -283,7 +288,6 @@ app.post('/api/withdrawals/:id/risk', requireSession, async (req, res) => {
     return res.json({ authorized: true });
   }
 
-  // Medium, high, or unknown risk: ask for a verified location check.
   await transactions.transition(transaction.id, 'awaiting_risk', 'awaiting_location');
   res.json({ authorized: false, locationRequired: true });
 });
@@ -299,7 +303,6 @@ app.post('/api/withdrawals/:id/location', requireSession, async (req, res) => {
     return res.status(400).json({ authorized: false, error: 'token_invalid' });
   }
 
-  // The check must be for this user, this transaction, and this environment.
   const live = process.env.NODE_ENV !== 'production' || check.user?.live === true;
   if (check.user?.userId !== req.session.userId || check.transactionId !== transaction.id || !live) {
     return res.status(400).json({ authorized: false, error: 'token_mismatch' });
@@ -320,89 +323,150 @@ app.post('/api/withdrawals/:id/location', requireSession, async (req, res) => {
 });
 ```
 
+```python Python
+import os
+import time
+import uuid
+
+import jwt  # PyJWT
+from flask import Flask, jsonify, request, session
+
+app = Flask(__name__)
+app.secret_key = os.environ["SESSION_SECRET_KEY"]
+SECRET = os.environ["RADAR_JWT_SECRET_KEY"]
+
+
+def verify_radar_token(token):
+    return jwt.decode(token or "", SECRET, algorithms=["HS256"])
+
+
+@app.post("/api/withdrawals")
+def create_withdrawal():
+    if "user_id" not in session:
+        return jsonify(error="not_signed_in"), 401
+    body = request.get_json(silent=True) or {}
+    txn = transactions.create(
+        id=f"txn-{uuid.uuid4()}",
+        user_id=session["user_id"],
+        amount=body.get("amount"),
+        status="awaiting_risk",
+        expires_at=time.time() + 600,
+    )
+    return jsonify(transactionId=txn.id), 201
+
+
+@app.post("/api/withdrawals/<txn_id>/risk")
+def submit_risk(txn_id):
+    if "user_id" not in session:
+        return jsonify(error="not_signed_in"), 401
+    txn = transactions.get_open(txn_id, session["user_id"], "awaiting_risk")
+    if not txn:
+        return jsonify(authorized=False), 409
+
+    body = request.get_json(silent=True) or {}
+    risk = None
+    try:
+        assessment = verify_radar_token(body.get("riskToken"))
+        if transactions.record_risk_assessment(txn.id, assessment["jti"]):
+            risk = assessment.get("risk")
+    except jwt.InvalidTokenError:
+        pass
+
+    if risk and risk.get("level") in ("none", "low"):
+        if transactions.transition(txn.id, "awaiting_risk", "authorized"):
+            release_withdrawal(txn.id)
+        return jsonify(authorized=True)
+
+    transactions.transition(txn.id, "awaiting_risk", "awaiting_location")
+    return jsonify(authorized=False, locationRequired=True)
+
+
+@app.post("/api/withdrawals/<txn_id>/location")
+def submit_location(txn_id):
+    if "user_id" not in session:
+        return jsonify(error="not_signed_in"), 401
+    txn = transactions.get_open(txn_id, session["user_id"], "awaiting_location")
+    if not txn:
+        return jsonify(authorized=False), 409
+
+    body = request.get_json(silent=True) or {}
+    try:
+        check = verify_radar_token(body.get("geolocationToken"))
+    except jwt.InvalidTokenError:
+        return jsonify(authorized=False, error="token_invalid"), 400
+
+    user = check.get("user") or {}
+    live = os.environ.get("FLASK_ENV") != "production" or user.get("live") is True
+    if user.get("userId") != session["user_id"] or check.get("transactionId") != txn.id or not live:
+        return jsonify(authorized=False, error="token_mismatch"), 400
+
+    if check.get("passed") is not True:
+        return jsonify(authorized=False, passed=False, failureReasons=check.get("failureReasons", [])), 403
+
+    if transactions.transition(txn.id, "awaiting_location", "authorized"):
+        release_withdrawal(txn.id)
+    return jsonify(authorized=True)
+```
+
 </CodeGroup>
 
 ## Prerequisites
 
-- The device and network risk assessment must be enabled for your project. Contact your Radar account team.
-- The Radar SDK and fraud plugin for your platform. See [Fraud plugin setup](/sdk/fraud). `Radar.revealRisk()` requires iOS SDK 3.38.0 or later, Android SDK 3.35.0 or later, `@radarlabs/plugin-fraud` 1.4.0 or later, or React Native SDK 4.36.0 or later.
-- A Test publishable key in your app, and the project's JWT secret key on your backend only. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
-- A stable, opaque ID for each account in your own system. Don't use an email address or a phone number.
+- Device and network risk assessment must be enabled for your project. Contact your Radar account team.
+- The Radar SDK and fraud plugin ([Fraud plugin setup](/sdk/fraud)): iOS SDK 3.38.0+, Android SDK 3.35.0+, `@radarlabs/plugin-fraud` 1.4.0+, or React Native SDK 4.36.0+.
+- A Test publishable key in client code and your JWT secret key on your backend. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- A stable, opaque account ID (never an email address or phone number).
 
 ## Create the transaction on your backend
 
-For an action that your backend authorizes, such as a payment or a cashout, create the transaction before any Radar call, on an authenticated request, as the `POST /api/withdrawals` route does. Generate the transaction ID on your backend so your app can't choose it, and give the transaction a time limit that fits the action, 10 minutes in the example.
+For backend-authorized actions like payments or cashouts, create the transaction on an authenticated request before calling Radar (`POST /api/withdrawals`). Generate the `transactionId` server-side with a short expiry, and make state transitions compare-and-set so concurrent requests can't authorize twice.
 
-The transaction waits for a risk result (`awaiting_risk`), then either becomes `authorized` or waits for a location check (`awaiting_location`). The `transition` operation of your store must be a compare-and-set, so two concurrent requests can't both authorize.
-
-A login, a registration, or a redemption has no transaction. Send the risk token with that request instead, as the [quickstart](/fraud/overview#quickstart-assess-device-and-network-risk) does.
+For logins, registrations, or redemptions without a transaction, send the risk token with that request as in the [quickstart](/fraud/overview#quickstart-assess-device-and-network-risk).
 
 ## Assess risk on the client
 
-Call `Radar.revealRisk()` at the moment you want to assess, and send the signed `token` to your backend. The call doesn't request location permission and doesn't need a user ID, so it works before an account exists.
+Call `Radar.revealRisk()` when the action starts and send `token` (or `null` on failure) to your backend. The call needs no location permission and no user ID, so it works before an account exists.
 
-The token is optional in every SDK model. When the call fails or returns no token, still call your backend without one, so your backend records the risk as unknown.
-
-Call `Radar.setUserId()` with your account ID after you authenticate the user, or as soon as your backend creates the account, and always before a verified location check. The `userId` is nullable. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
+Call `Radar.setUserId()` once the user is authenticated or created, and always before `Radar.trackVerified()`. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
 
 ## Verify the token and read the result on your backend
 
-The risk token is a JSON Web Token signed with `HS256` and your project's JWT secret key. Verify the signature and the expiry before you read any field, and accept `HS256` only, as `verifyRadarToken` does.
+Verify the `HS256` signature and `exp` with your JWT secret key before reading any field.
 
 <Warning>
-  Never act on a risk level or a `passed` value that your app sends outside a verified token. Never put a secret key in an app or web page.
+  Never act on a risk level or `passed` value sent outside a verified token. Never put a secret key in an app or web page.
 </Warning>
 
-The token carries no user ID. It is tied to the user and the transaction only because your backend received it on that user's authenticated request and recorded its `jti` claim, which equals the assessment `_id`, once. At registration, accept the token with the registration request, and store the assessment ID and `device.deviceId` with the account you create.
-
-Then read `risk.level`, which is one of `none`, `low`, `medium`, or `high`, and `risk.reasons`, which lists the signals found. For every field, see [Read the result](/fraud/overview#read-the-result).
-
-The `/risk` route has the only branch in this guide: `none` or `low` authorizes the action, and anything else requires the verified location check. Unknown risk, from a missing, invalid, expired, or reused token, takes the location path, because unknown risk isn't low risk.
-
-A risk level isn't a probability of fraud, and which levels need the location check is your choice for each action. See [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
+Because the risk token has no user ID, accept it only on an authenticated or registration request and record its `jti` once. Read `risk.level` (`none`, `low`, `medium`, `high`) and `risk.reasons` (see [Read the result](/fraud/overview#read-the-result)). In the example, `none` and `low` authorize directly; `medium`, `high`, or unknown risk (missing, invalid, expired, or reused token) escalates to a verified location check. See [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
 
 ## Read the fields for your scenario
 
-Each scenario runs the same assessment at a different moment.
-
 | Scenario | When to call | What to read |
 | --- | --- | --- |
-| Login (account takeover) | After you verify credentials. | `risk.level`, `risk.reasons`, `network.privacy`, and whether `device.deviceId` is one you stored for this user. |
-| Sensitive account action | Before a change of email, password, phone number, or payout details. | `risk.level`, `risk.reasons`, and the `device.deviceId` values you stored for this user. |
-| Registration (new account fraud and multi-accounting) | When the user submits the registration form, before you create the account. | `risk.level`, `risk.reasons`, `network.privacy`, and `device.deviceId` against your earlier registrations. |
-| Promotion redemption (promo abuse) | Before your backend grants the promotion. | `risk.level`, `risk.reasons`, and `device.deviceId` against earlier redemptions of the same promotion. |
-| Payment or cashout | After your backend creates the transaction and before it authorizes the action. | `risk.level`. |
+| Login (account takeover) | After verifying credentials. | `risk.level`, `risk.reasons`, `network.privacy`, and whether `device.deviceId` matches stored devices. |
+| Sensitive account change | Before changing email, password, phone, or payout details. | `risk.level`, `risk.reasons`, and stored `device.deviceId` values. |
+| Registration (multi-accounting) | On form submit, before creating the account. | `risk.level`, `risk.reasons`, `network.privacy`, and `device.deviceId` against prior registrations. |
+| Promotion redemption | Before granting the promotion. | `risk.level`, `risk.reasons`, and `device.deviceId` against prior redemptions. |
+| Payment or cashout | After creating the transaction, before authorizing. | `risk.level`. |
 
-On `medium` or `high`, an app typically asks for another authentication factor at login, asks for phone or document verification at registration, or holds a redemption for review.
-
-A new device, several users on one device, or a shared network is context, not proof, so don't block on one of these alone.
-
-Compare `device.deviceId` values only with other values from risk assessments. Signals that depend on the user ID or on location, such as `user.fraud.usersForThisDevice` and `user.fraud.mocked`, come only from a verified location check. When an outcome is confirmed, record it as a label with the [Labels API](/api/labels).
+Compare `device.deviceId` only against other risk assessments. Signals tied to a user ID or location (`user.fraud.usersForThisDevice`, `user.fraud.mocked`) come only from `Radar.trackVerified()`. Report confirmed outcomes with the [Labels API](/api/labels).
 
 ## Request the verified location check
 
-Ask for location permission only at this step. Tell the user why you need their location for this action, then request foreground location permission, as each tab of the complete example does. See [Understand foreground and background location permissions](/fundamentals/location-permissions). Granting permission isn't verification.
+Request foreground location permission only when escalating. Explain why location is needed first (see [location permissions](/fundamentals/location-permissions)).
 
-Call `Radar.trackVerified()` with the transaction ID from your backend as `transactionId`, and a `reason` from a small, fixed set, such as `withdrawal`. Radar returns both in the token and shows the reason in the Radar dashboard. Keep the same `transactionId` for every retry of the same transaction. On the web, pass `skipVerifyApp: true`, which runs the check in the browser without the Radar Verify companion app.
-
-The check returns a signed geolocation token whether it passed or failed. Send it to your backend either way. When the check returns an error status, there is no token, and nothing was verified.
+Call `Radar.trackVerified()` with your backend's `transactionId` and a fixed `reason` (such as `withdrawal`), reusing the same `transactionId` on retries. On web, pass `skipVerifyApp: true` to verify in the browser without Radar Verify. Send the returned token to your backend whether `passed` is `true` or `false`; on an error status, no token is issued.
 
 ## Validate the token and authorize once
 
-The geolocation token is signed with the same key as the risk token. The `/location` route verifies its signature, algorithm, and expiry, and then checks, in order:
-
-1. `user.userId` is the session user, and `transactionId` is this transaction.
-2. In production, `user.live` is `true`.
-3. `passed` is `true`. Otherwise it responds with `failureReasons` and leaves the transaction in `awaiting_location`.
-
-Only then does it move the transaction to `authorized`, with a compare-and-set, and call your downstream system. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token). If your project uses [encrypted responses](/api/geolocation-tokens#encrypted-responses), decrypt the token before you verify it.
+In `/location`, verify the JWT signature, `HS256` algorithm, and `exp`, then confirm `user.userId` matches the session, `transactionId` matches the transaction, `user.live` is `true` in production, and `passed` is `true`. Only then transition to `authorized` with compare-and-set and trigger the downstream action. See [Validate a token](/api/geolocation-tokens#validate-a-token) and [Encrypted responses](/api/geolocation-tokens#encrypted-responses).
 
 ## Verify that the user is at a place or an address
 
-`passed` covers the fraud checks and your allowed countries and states. It doesn't say the user is at a particular store, workplace, or address. For an action tied to a location, such as a clock-in, an in-store redemption, or a delivery handoff, your backend reads `passed` first, then checks the place or the address in the verified payload. The required location comes from your own records, never from the request body.
+`passed` covers fraud and jurisdiction checks, not presence at a specific location. For clock-ins, in-store redemptions, or handoffs, check `passed` first, then check `user.geofences` or `user.expectedAddress` against your backend's own records:
 
-- **A place**: Create one geofence for each store, workplace, or service location, each with an `externalId` that matches the ID in your own system, such as `store-42`. See [Detect geofence events and place visits](/geofencing/geofences-and-places). A geofence doesn't change `passed`. Radar reports the geofences the user is in as `user.geofences`. Location accuracy indoors varies, so a boundary drawn tightly around a building can exclude users who are inside it.
-- **An address**: Call `Radar.setExpectedAddress()` with the address from your backend's records before the check. Radar geocodes the address and returns the comparison in `user.expectedAddress`: `atAddress` is `true` when the location is within the distance threshold of the address, 60 meters by default, and `confidence` is `high`, `medium`, `low`, or `unknown`. When the user isn't at the address, the token carries the warning `address_not_expected`, and `passed` can still be `true`. See [Expected address fields](/api/geolocation-tokens#expected-address-fields).
+- **A place**: Create one [geofence](/geofencing/geofences-and-places) per location using your system's ID as `externalId`. Geofences don't affect `passed`; check `user.geofences`. Account for indoor GPS accuracy when sizing boundaries.
+- **An address**: Call `Radar.setExpectedAddress()` before the check. Radar returns `user.expectedAddress` with `atAddress` (within 60 meters by default) and `confidence` (`high`, `medium`, `low`, `unknown`). Mismatches add `address_not_expected` to `warningReasons` while `passed` can stay `true`. See [Expected address fields](/api/geolocation-tokens#expected-address-fields).
 
 <Info>
   Address verification must be enabled for your project. Contact your Radar account team.
@@ -424,9 +488,9 @@ Radar.fraud.setExpectedAddress('123 Example St, New York, NY 10001');
 
 </CodeGroup>
 
-The SDK sends the address with each later check until you clear it. Pass `nil` in Swift or `null` in Kotlin, or call `Radar.fraud.setExpectedAddress()` with no argument on web, when the workflow ends.
+Clear the address when the workflow ends by passing `nil` (Swift), `null` (Kotlin), or no argument (JavaScript).
 
-After your backend reads `passed`, these functions check each condition against the verified payload:
+After verifying `passed` is `true`, check the location on your backend:
 
 ```javascript Node.js
 function isInsideGeofence(payload, externalId) {
@@ -436,48 +500,46 @@ function isInsideGeofence(payload, externalId) {
 
 function isAtExpectedAddress(payload, addressOnFile) {
   const result = payload.user.expectedAddress;
-  // The check must have compared against the address in your records.
   if (!result || result.expectedAddress !== addressOnFile) return false;
-  // Choose which confidence levels your workflow accepts.
   const confident = result.confidence === 'high' || result.confidence === 'medium';
   return result.atAddress === true && confident;
 }
 ```
 
-A user who is outside the store still gets a token with `passed` set to `true` when nothing is wrong with the device or the region, so a backend that reads only `passed` would accept the action. Reject the action, and tell the user where they need to be.
+Reject the action if the user isn't at the expected place or address, even when `passed` is `true`.
 
 ## Handle results and errors
 
-No row authorizes the action on the client.
+No client result authorizes an action.
 
-| Result or error | What it means | What to do |
+| Status or Code | Meaning | What to do |
 | --- | --- | --- |
-| `risk.level` is `none` or `low` | Radar found no signals, or weak ones. | Continue. |
-| `risk.level` is `medium` or `high` | Radar found more, or stronger, signals. `risk.reasons` says which. | Require the verified location check, or the follow-up you chose for this scenario. |
-| No valid risk token | The assessment failed, or the token is invalid, expired, or already used. | Require the verified location check. |
-| Permission denied | The user declined the prompt, or the check returned `ERROR_PERMISSIONS`. | Explain why location is needed and how to turn it on in settings. |
-| Location unavailable or technical error | The check returned `ERROR_LOCATION`, `ERROR_NETWORK`, `ERROR_SERVER`, or another error status, and no token. It isn't a failed check. | Ask the user to turn on location services and Wi-Fi, check the connection, and try again. |
-| Token expired, or for another user or transaction | `exp` has passed, or `user.userId` or `transactionId` doesn't match. | Respond with `400`. Your app sets the correct user ID and runs a new check. |
-| Failed check | A verified token with `passed` set to `false`. | Respond with `403` and `failureReasons`. Let the user fix the cause, such as disconnecting a VPN, before a new check. |
-| A reason you don't recognize | Some reasons aren't published. | Record it without failing. |
+| `risk.level` is `none` or `low` | No or weak risk signals. | Continue. |
+| `risk.level` is `medium` or `high` | Elevated signals in `risk.reasons`. | Require a verified location check or your scenario's follow-up. |
+| No valid risk token | Assessment failed or token invalid, expired, or reused. | Require a verified location check. |
+| `ERROR_PERMISSIONS` | Location permission denied. | Explain why location is needed and how to enable it in Settings. |
+| `ERROR_LOCATION`, `ERROR_NETWORK`, `ERROR_SERVER` | Check didn't complete (no token). | Ask the user to enable location and Wi-Fi, check connectivity, and retry. |
+| Expired or mismatched token | Past `exp`, or wrong `user.userId` or `transactionId`. | Return `400`; app fixes user ID and re-checks. |
+| `passed` is `false` | Verified token failed fraud or jurisdiction checks. | Return `403` with `failureReasons`; let the user fix the cause and retry. |
+| Unknown reason string | Some reasons aren't published. | Record it without failing. |
 
 ## Test the integration
 
-Run these in the Test environment with a Test publishable key.
+Run both cases in the Test environment with a Test publishable key:
 
-- **Passing case**: Run the flow on a device with location permission granted. Confirm that your backend responds with `authorized` set to `true`. Send the same passing token again, and confirm a `409`.
-- **Failing case**: Call the risk route with no token, and confirm that `locationRequired` is `true`. Then block your test user with a block rule and run the check. Confirm a `403` with `passed` set to `false` and `fraud_blocked_user_id` in `failureReasons`.
+- **Passing case**: Run the withdrawal on a device with location permission. Confirm `authorized` is `true`, then resend the same token and confirm `409`.
+- **Failing case**: Call `/risk` without a token and confirm `locationRequired` is `true`. Create a block rule for your test user, run the check, and confirm `403` with `passed: false` and `fraud_blocked_user_id`.
 
-To create and remove the block rule, see [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
+See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
 
 ## Production checklist
 
-- [ ] Your backend creates the transaction ID.
-- [ ] Both tokens are verified on your backend with the JWT secret key and an explicit `HS256` allowlist.
-- [ ] A missing, invalid, or expired risk token leads to the verified location check, not to direct authorization.
-- [ ] The risk token's `jti` is recorded once, and the geolocation token is bound to the authenticated user and to the transaction ID.
-- [ ] The transaction is authorized at most once, with an atomic state change, and never from a client-side value.
-- [ ] Production builds use a Live publishable key, and your backend rejects tokens with `user.live` set to `false`.
+- [ ] Your backend generates every `transactionId`.
+- [ ] Both tokens are verified on your backend with your JWT secret key and an `HS256` allowlist.
+- [ ] Missing, invalid, or expired risk tokens escalate to location verification rather than authorizing.
+- [ ] Each risk token `jti` is accepted once, and each geolocation token matches user and `transactionId`.
+- [ ] Authorization uses an atomic state change and never trusts client values.
+- [ ] Production builds use Live publishable keys and reject `user.live: false` tokens.
 
 ## Build with an agent
 

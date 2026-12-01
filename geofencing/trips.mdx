@@ -1,7 +1,7 @@
 ---
 title: "Track pickups, deliveries, and workers"
 sidebarTitle: "Pickups, deliveries, and workers"
-description: "Use Radar trips to track a journey to a destination with live ETAs and arrival events, with patterns for order pickups, deliveries with one or many stops, and on-shift workers."
+description: "Start, update, and end Radar trips with live ETAs and arrival events for order pickups, deliveries, and on-shift workers."
 ---
 
 By the end of this guide, your app will start a trip when a journey begins, your backend will receive a live ETA and approaching and arrival events, and tracking will return to its earlier state when the journey ends. The guide follows an order pickup, then shows what changes for [deliveries](#track-deliveries) and [workers](#track-workers).
@@ -228,7 +228,7 @@ function handleTripEvents(events = []) {
   }
 }
 
-// The Web SDK doesn't track on its own, so send a location on a timer while
+// The web SDK doesn't track on its own, so send a location on a timer while
 // the page is open. The browser asks for location permission on the first call.
 async function sendLocationUpdate() {
   try {
@@ -250,6 +250,7 @@ export async function startPickupTrip(orderId, storeId) {
     });
     handleTripEvents(events);
     await sendLocationUpdate();
+    clearInterval(updateTimer);
     updateTimer = setInterval(sendLocationUpdate, 30000);
   } catch (err) {
     // No trip was created. Keep the order on its time-based path.
@@ -263,8 +264,10 @@ export async function completePickupTrip() {
   try {
     handleTripEvents((await Radar.completeTrip()).events);
   } catch (err) {
-    // The trip is still active on the server. Retry.
-    console.warn('completeTrip failed', err.status);
+    if (err.status !== 'ERROR_NOT_FOUND') {
+      // The trip is still active on the server. Retry.
+      console.warn('completeTrip failed', err.status);
+    }
   }
 }
 
@@ -274,7 +277,9 @@ export async function cancelPickupTrip() {
   try {
     handleTripEvents((await Radar.cancelTrip()).events);
   } catch (err) {
-    console.warn('cancelTrip failed', err.status);
+    if (err.status !== 'ERROR_NOT_FOUND') {
+      console.warn('cancelTrip failed', err.status);
+    }
   }
 }
 ```
@@ -330,8 +335,10 @@ export async function completePickupTrip() {
   try {
     await Radar.completeTrip();
   } catch (err) {
-    // Unless the code is ERROR_NOT_FOUND, the trip is still active on the server. Retry.
-    console.warn('completeTrip failed', err.code);
+    if (err.code !== 'ERROR_NOT_FOUND') {
+      // The trip is still active on the server. Retry.
+      console.warn('completeTrip failed', err.code);
+    }
   }
 }
 
@@ -340,7 +347,9 @@ export async function cancelPickupTrip() {
   try {
     await Radar.cancelTrip();
   } catch (err) {
-    console.warn('cancelTrip failed', err.code);
+    if (err.code !== 'ERROR_NOT_FOUND') {
+      console.warn('cancelTrip failed', err.code);
+    }
   }
 }
 ```
@@ -416,9 +425,9 @@ Future<void> cancelPickupTrip() async {
 
 </CodeGroup>
 
-The web SDK has no background tracking, so the JavaScript tab sends a location on a timer while the page is open. The React Native tab uses React Native SDK 4.39.0, which passes `trackingOptions` to `startTrip()`.
+The web SDK has no background tracking, so the JavaScript tab polls on a timer while the page stays open.
 
-While a trip is active, the user's context includes it, with `eta.duration` in minutes and `eta.distance` in meters:
+While a trip is active, the user's context includes `trip`, with `eta.duration` in minutes and `eta.distance` in meters:
 
 ```json
 {
@@ -457,51 +466,32 @@ While a trip is active, the user's context includes it, with `eta.duration` in m
 
 ## Track pickups
 
-A customer orders ahead and travels to one of your locations, and the order needs to be ready when they arrive. Use the order ID as the trip `externalId`, the store ID as the destination geofence `externalId`, and trip `metadata` for handoff details such as a parking space.
-
-In the **Trips** section of the [Settings](https://dashboard.radar.com/settings) page, turn on the trip event types you consume. Set **Approaching threshold (minutes)**, the ETA at which a trip becomes `approaching`, to the notice the store needs. Set **Expiration**, the number of hours after which a trip that nobody ended is ended automatically. Test and Live have separate settings.
+Use the order ID as `externalId`, the store ID as `destinationGeofenceExternalId`, and `metadata` for handoff details such as a parking space. Under **Trips** on the [Settings](https://dashboard.radar.com/settings) page of the Radar dashboard, enable the trip event types you need, set **Approaching threshold (minutes)** to the store's lead time, and set **Expiration** to auto-close abandoned trips. Test and Live settings are separate.
 
 ### Start the pickup trip
 
-Call `Radar.startTrip()` when the journey begins. For an order the customer wants as soon as possible, that is when the order is confirmed. For a scheduled order, wait until the customer taps "I'm on my way". Otherwise a customer at home five minutes from the store is already below the approaching threshold, and the order is prepared far too early.
-
-| Option | Description |
-| --- | --- |
-| `externalId` | Required. Your stable ID for the journey, such as an order ID. |
-| `destinationGeofenceTag` and `destinationGeofenceExternalId` | The destination geofence. If it doesn't exist in the environment of your publishable key, the call fails with a not-found status and no trip is created. |
-| `mode` | Travel mode used for the ETA: `car` (default), `foot`, `bike`, `truck`, or `motorbike`. |
-| `metadata` | Custom key-value pairs, returned on the trip in every trip event. |
-| `scheduledArrivalAt` | The time the user is expected to arrive, such as the pickup time of a scheduled order. |
-| `approachingThreshold` | Overrides the project's approaching threshold, in minutes, for this trip. |
-
-Starting a trip is a network request, so disable the button that starts it until the callback returns. If the call fails, keep the order on its time-based path.
-
-If your orders run through Olo, see [Olo pickup and order firing](/integrations/olo). Your backend can also create a trip with [Create a new trip](/api/trips#create-a-new-trip), but the device still has to be sending locations for the trip to progress.
+Call `Radar.startTrip()` when travel starts: on order confirmation for ASAP orders, or when the customer taps "I'm on my way" for scheduled orders (so a nearby customer doesn't trigger early preparation). Pass `externalId`, `destinationGeofenceTag`, `destinationGeofenceExternalId`, and optionally `mode` (default `car`), `metadata`, `scheduledArrivalAt`, and `approachingThreshold`. If the destination geofence doesn't exist in the key's environment, `startTrip()` fails with `ERROR_NOT_FOUND`. Disable the button while the request is in flight, and fall back to time-based preparation if it fails. For every option, see [Create a new trip](/api/trips#create-a-new-trip); for Olo orders, see [Olo pickup and order firing](/integrations/olo).
 
 ### Choose tracking options for trips
 
-Pass the continuous preset to `startTrip()`. It sends an update about every 30 seconds, and while the iOS location indicator or the Android foreground service is active, foreground permission is enough for the trip to keep updating in the background. If the SDK was already tracking, it remembers the earlier options and restores them when the trip ends.
-
-To change on-trip options without an app release, see [On-trip tracking options](/sdk/remote-configuration#on-trip-tracking-options). For preset values, see [Tracking options](/sdk/tracking).
+Pass the continuous preset to `startTrip()` (updates roughly every 30 seconds). With the iOS blue bar or Android foreground service active, foreground permission keeps the trip updating in the background, and the SDK restores prior tracking options when the trip ends. See [On-trip tracking options](/sdk/remote-configuration#on-trip-tracking-options) and [Tracking options](/sdk/tracking).
 
 ### Trip events
 
 | Event | When it fires |
 | --- | --- |
-| `user.started_trip` | The trip starts. |
-| `user.updated_trip` | A location update changes the trip, for example its ETA. |
-| `user.approaching_trip_destination` | The ETA drops to the approaching threshold. |
-| `user.arrived_at_trip_destination` | The user enters the destination geofence. |
-| `user.stopped_trip` | The trip is completed, canceled, or expired. Check `trip.status` to see which. |
-| `user.arrived_at_wrong_trip_destination` | Optional. The user enters a geofence with the destination's `tag` and a different `externalId`. |
+| `user.started_trip` | Trip starts. |
+| `user.updated_trip` | Location update changes the trip or ETA. |
+| `user.approaching_trip_destination` | ETA drops to the approaching threshold. |
+| `user.arrived_at_trip_destination` | User enters the destination geofence. |
+| `user.stopped_trip` | Trip becomes `completed`, `canceled`, or `expired` (check `trip.status`). |
+| `user.arrived_at_wrong_trip_destination` | Optional. User enters another geofence with the destination `tag`. |
 
-A trip's `status` is `started`, `approaching`, or `arrived` while it is active, and `completed`, `canceled`, or `expired` when it ends. A trip created through the Trips API can also be `pending`.
-
-Receive trip events in the app with the delegate or receiver in the complete example, and on your backend by webhook. There, look up the order by `trip.externalId` and deduplicate on `event._id`.
+Active trips have status `started`, `approaching`, or `arrived` (see [Trip statuses](/api/trips#trip-statuses)). Receive events in-app via delegate or receiver and on your backend via webhook, matching `trip.externalId` and deduplicating on `event._id`.
 
 ### Prepare the order from ETA and arrival, with a time-based fallback
 
-Location improves timing when it is available. It must never be the only thing that gets an order made, because a force-quit app, a phone that is off, or a denied permission produces no updates. Decide the latest time at which preparation must start, schedule a fallback for it, and start preparing at whichever comes first. This is the backend logic in pseudocode:
+Always pair location triggers with a scheduled time fallback so denied permissions, offline phones, or force-quit apps never stall an order. This backend logic in pseudocode starts preparation on whichever arrives first:
 
 ```text
 on order confirmed:
@@ -561,30 +551,33 @@ Radar.updateTrip(tripOptions, RadarTrip.RadarTripStatus.ARRIVED) { status, trip,
 ```
 
 ```javascript React Native
-const tripOptions = await Radar.getTripOptions();
+import Radar from 'react-native-radar';
 
-await Radar.updateTrip({
-  options: {
-    ...tripOptions,
-    metadata: { ...tripOptions.metadata, parkingSpace: '4' },
-  },
-  status: 'arrived',
-});
+try {
+  const tripOptions = await Radar.getTripOptions();
+  if (!tripOptions) return;
+
+  await Radar.updateTrip({
+    options: {
+      ...tripOptions,
+      metadata: { ...tripOptions.metadata, parkingSpace: '4' },
+    },
+    status: 'arrived',
+  });
+} catch (err) {
+  console.warn('updateTrip failed', err.code);
+}
 ```
 
 </CodeGroup>
 
 ### Stopping trips
 
-End every trip explicitly. Call `completeTrip()` at handoff, not at arrival, and `cancelTrip()` when the order is canceled. When either call returns, the SDK restores the tracking options that were running before the trip, or stops tracking if it wasn't tracking before.
-
-On iOS and Android, don't call `Radar.stopTracking()` after a trip unless you want all tracking off, including background tracking that was running before the trip.
-
-If the call fails with anything other than a not-found status, for example with no network, the trip is still active on the server. Retry, or end the trip from your backend with [Update a trip](/api/trips#update-a-trip). A trip that nobody ends becomes `expired`.
+Call `completeTrip()` at handoff (not arrival) and `cancelTrip()` on cancellation. The SDK automatically restores prior tracking options or stops tracking, so don't call `Radar.stopTracking()` afterward on iOS or Android unless all tracking must stop. If the call fails with any status other than `ERROR_NOT_FOUND`, retry or end the trip via [Update a trip](/api/trips#update-a-trip); unclosed trips eventually expire.
 
 ### Recover on app open and resume
 
-Trip state lives on Radar's servers and tracking state lives on the device. They drift apart when the user force-quits the app, the device restarts, or the trip ends on the server while the app is closed. Each time the app opens or returns to the foreground, call `trackOnce()` and read `user.trip`:
+Device tracking state and server trip state can drift after a force-quit, reboot, or backend update. On app open and resume, call `trackOnce()` and reconcile against `user.trip`:
 
 <CodeGroup>
 
@@ -666,12 +659,12 @@ A force-quit app doesn't track until the user opens it again, which is why the t
 
 ## Track deliveries
 
-Here the tracked device belongs to the traveler: a driver going to one or more customer addresses. The lifecycle is the same as a pickup, with these differences:
+For deliveries, the tracked device belongs to the driver:
 
-- **Identity**: Call `Radar.setUserId()` with the driver's ID at sign-in, and use the delivery or route ID as the trip `externalId`.
-- **Destination**: A customer address usually isn't a geofence you already have. Create one from your backend when the job is created, with [Upsert a geofence](/api/geofences#upsert-a-geofence), and set `deleteAfter` so that it deletes itself afterwards.
-- **End**: Complete the trip when the driver confirms the drop-off, and cancel it if the job is reassigned.
-- **Customer-facing ETA**: Store the latest `trip.eta` from `user.updated_trip` webhooks for each `trip.externalId`, and serve it from your backend. The Trips API needs a secret key, so never call it from a customer's browser or app.
+- **Identity**: Call `Radar.setUserId()` with the driver's ID, and use the delivery or route ID as `externalId`.
+- **Destination**: Create temporary customer geofences from your backend via [Upsert a geofence](/api/geofences#upsert-a-geofence) with `deleteAfter`.
+- **End**: Complete the trip at drop-off or cancel on reassignment.
+- **Customer-facing ETA**: Store `trip.eta` from `user.updated_trip` webhooks and serve it from your backend. Reading trips via `GET /v1/trips/:id` requires a secret key, so never call it from a customer's browser or app.
 
 ### Multi-leg trips
 
@@ -679,96 +672,16 @@ Here the tracked device belongs to the traveler: a driver going to one or more c
   Multi-leg trips must be enabled for your project. Contact your Radar account team.
 </Info>
 
-A multi-leg trip is one trip with an ordered list of stops. Each leg has its own destination (a geofence, an address, or coordinates), status, ETA, and metadata, and the trip has a `currentLegId`. For address and coordinate destinations, set `arrivalRadius`, in meters. Set `stopDuration`, in minutes, so that the ETAs of later legs account for time spent at each stop. This example starts a three-stop route with the native SDKs:
-
-<CodeGroup>
-
-```swift Swift
-import CoreLocation
-import RadarSDK
-
-let stop1 = RadarTripLeg(
-    destinationGeofenceTag: "delivery",
-    destinationGeofenceExternalId: "delivery-7001"
-)
-stop1.stopDuration = 5
-stop1.metadata = ["orderId": "order-2001"]
-
-let stop2 = RadarTripLeg(address: "20 Jay St, Brooklyn, NY 11201")
-stop2.arrivalRadius = 75
-stop2.stopDuration = 5
-stop2.metadata = ["orderId": "order-2002"]
-
-let stop3 = RadarTripLeg(
-    coordinates: CLLocationCoordinate2D(latitude: 40.735225, longitude: -73.990550)
-)
-stop3.arrivalRadius = 75
-stop3.metadata = ["orderId": "order-2003"]
-
-let tripOptions = RadarTripOptions(
-    externalId: "route-555",
-    destinationGeofenceTag: nil,
-    destinationGeofenceExternalId: nil
-)
-tripOptions.mode = .car
-tripOptions.legs = [stop1, stop2, stop3]
-
-Radar.startTrip(
-    options: tripOptions,
-    trackingOptions: RadarTrackingOptions.presetContinuous
-) { status, trip, events in
-    if status == .success {
-        print("Route started with \(trip?.legs?.count ?? 0) legs")
-    }
-}
-```
-
-```kotlin Kotlin
-import android.util.Log
-import io.radar.sdk.Radar
-import io.radar.sdk.RadarTrackingOptions
-import io.radar.sdk.RadarTripOptions
-import io.radar.sdk.model.RadarTripLeg
-import org.json.JSONObject
-
-val stop1 = RadarTripLeg.forGeofence("delivery", "delivery-7001")
-stop1.stopDuration = 5
-stop1.metadata = JSONObject().put("orderId", "order-2001")
-
-val stop2 = RadarTripLeg.forAddress("20 Jay St, Brooklyn, NY 11201")
-stop2.arrivalRadius = 75
-stop2.stopDuration = 5
-stop2.metadata = JSONObject().put("orderId", "order-2002")
-
-val stop3 = RadarTripLeg.forCoordinates(40.735225, -73.990550)
-stop3.arrivalRadius = 75
-stop3.metadata = JSONObject().put("orderId", "order-2003")
-
-val tripOptions = RadarTripOptions(
-    externalId = "route-555",
-    mode = Radar.RadarRouteMode.CAR,
-    legs = arrayOf(stop1, stop2, stop3)
-)
-
-Radar.startTrip(tripOptions, RadarTrackingOptions.CONTINUOUS) { status, trip, events ->
-    if (status == Radar.RadarStatus.SUCCESS) {
-        Log.d("Trips", "Route started with ${trip?.legs?.size ?: 0} legs")
-    }
-}
-```
-
-</CodeGroup>
-
-When the driver finishes a stop, call `Radar.updateCurrentTripLeg()` with the status `completed`. Radar starts the next leg, and completing the final leg completes the trip. Radar follows the leg order you give it. To change the order during the route, call `Radar.reorderTripLegs()`. See [Trip legs](/api/trips#trip-legs).
+A multi-leg trip tracks an ordered list of stops (geofences, addresses, or coordinates), each with its own status, ETA, `arrivalRadius`, and `stopDuration`. Pass `legs` in `RadarTripOptions`, advance stops with `Radar.updateCurrentTripLeg()`, and reorder stops with `Radar.reorderTripLegs()`. See [Trip legs](/api/trips#trip-legs) and the [iOS](/sdk/ios#trips) and [Android](/sdk/android#trips) SDK references.
 
 ## Track workers
 
-Here you track people for a work period instead of for one journey: field service, home health, or shift work at changing sites. A trip still covers the journey to a job site. Around it, your app switches tracking on at clock-in and off at clock-out.
+For shift work, toggle tracking around the shift and run trips for individual journeys to job sites:
 
-- **Clock in**: Start tracking with the responsive preset, which needs background location permission.
-- **Journey to a site**: Start a trip to the site geofence, as in a pickup. When you complete it, the SDK restores on-clock tracking, so don't call `stopTracking()`.
-- **Arrival and departure**: On your backend, use `user.entered_geofence` and `user.exited_geofence` for the site geofence. The exit event's `duration` is the time on site in minutes.
-- **Clock out**: End any active trip first, then stop tracking, because ending a trip restores the tracking that was running before it.
+- **Clock in**: Start responsive tracking (requires background permission).
+- **Site journey**: Start a trip to the site geofence; completing it restores responsive tracking.
+- **On-site time**: Use `user.entered_geofence` and `user.exited_geofence` (`duration` in minutes).
+- **Clock out**: End any active trip before calling `stopTracking()`, because ending a trip restores prior tracking.
 
 This example shows clock-in and clock-out:
 
@@ -841,61 +754,56 @@ export async function clockOut() {
 
 </CodeGroup>
 
-The SDK doesn't run your code at a wall-clock time. Your code runs when the app is opened and when a location update is delivered. With tracking off and the app not running, tracking can't start at the exact moment a shift begins. It resumes when the worker opens the app or clocks in.
-
-To switch at shift boundaries without a tap, keep a low-frequency mode such as the efficient preset running off the clock, and compare the intended mode with the active one on each location update. That collects location outside working hours, which you must disclose. If payroll depends on exact times, take them from the worker's clock-in action or from geofence events, not from the moment tracking changed.
+Because the SDK doesn't run code at a wall-clock time while stopped, tracking starts when the worker opens the app or clocks in. If you switch modes automatically from a low-frequency off-clock preset, disclose off-hours tracking and base payroll on explicit clock-in actions or geofence events rather than tracking switches.
 
 ## Update a Live Activity from trip state
 
-On iOS, a Live Activity can show trip progress on the Lock Screen. Radar doesn't create or update Live Activities. Your app does, with ActivityKit. Update the activity from `didUpdateLocation(_:user:)`, which carries the current trip on every update, and end it when `user.trip` is absent or a `user.stopped_trip` event arrives. Set a `staleDate`, because updates stop when the app is suspended or force-quit.
+On iOS, manage Live Activities with ActivityKit from `didUpdateLocation(_:user:)`, reading `user.trip` on each update and ending the activity when `user.trip` is absent or `user.stopped_trip` arrives. Always set a `staleDate` in case the app is suspended or force-quit.
 
 ## Handle results and errors
 
-| Result | Meaning | What to do |
+| Status or Code | Meaning | What to do |
 | --- | --- | --- |
-| `startTrip()` returns a not-found status (`.errorNotFound`, `ERROR_NOT_FOUND`) | The destination geofence is missing. | Check the tag, the external ID, and the environment of your key. |
-| `startTrip()` returns a network status | No trip exists. Trip calls aren't queued. | Retry when connectivity returns. Don't show a trip UI until the call succeeds. |
-| `completeTrip()` or `cancelTrip()` returns a network status | Tracking has returned to its earlier state, and the trip is still active on the server. | Retry the call, or end the trip from your backend. |
-| Track calls fail with a permissions status | Location permission was denied or revoked. | Cancel the trip, tell the user, and use the fallback. |
-| The trip stays active with an old `updatedAt` | Updates stopped, for example after a force-quit. | Show the age of the ETA, and use the fallback. |
-| `user.trip` is absent on app open | The trip ended on the server. | Clear your trip UI. The SDK has restored or stopped tracking. |
-| `user.stopped_trip` with `trip.status` of `expired` | Nobody ended the trip. | Close the journey in your system. |
-| The trip stays `approaching` at the destination | The destination geofence doesn't cover where users stop. | Fix the geofence, and let staff or the user mark arrival with `updateTrip()`. |
+| `startTrip()` returns `ERROR_NOT_FOUND` | Destination geofence is missing. | Check tag, external ID, and environment. |
+| `startTrip()` returns `ERROR_NETWORK` | No trip was created (calls aren't queued). | Retry when online; keep order on fallback path. |
+| `completeTrip()` or `cancelTrip()` returns `ERROR_NETWORK` | Local tracking restored, but server trip stays active. | Retry or close via [Update a trip](/api/trips#update-a-trip). |
+| `ERROR_PERMISSIONS` | Location permission denied or revoked. | Cancel the trip, inform the user, and use fallback. |
+| Active trip with stale `updatedAt` | Updates stopped (for example after force-quit). | Display ETA age and rely on fallback. |
+| `user.trip` absent on open | Trip ended on the server. | Clear trip UI; SDK restored or stopped tracking. |
+| `user.stopped_trip` with `status: "expired"` | Trip expired unclosed. | Close the journey in your backend. |
+| Trip stays `approaching` at destination | Geofence doesn't cover the stopping area. | Adjust geofence and support manual `updateTrip()`. |
 
 ## Test the integration
 
-- **Passing case**: In the Test environment, start a trip, then call `Radar.mockTracking()` on iOS or Android toward the destination geofence. The [Events](https://dashboard.radar.com/geofencing/events) page shows `user.started_trip`, `user.updated_trip` with a falling ETA, `user.approaching_trip_destination`, and `user.arrived_at_trip_destination`. Complete the trip, and tracking returns to its earlier state.
-- **Failing case**: Start a trip, then force-quit the app. No further updates arrive, preparation starts at the fallback time, and reopening the app restores the trip UI and tracking.
+- **Passing case**: In Test, start a trip and run `Radar.mockTracking()` toward the destination. Confirm [Events](https://dashboard.radar.com/geofencing/events) logs `user.started_trip`, `user.updated_trip`, `user.approaching_trip_destination`, and `user.arrived_at_trip_destination`, and completing restores prior tracking.
+- **Failing case**: Start a trip, force-quit the app, confirm the fallback fires on schedule, and verify reopening restores the trip UI and tracking.
 
-Before launch, run one real journey on a physical device with the screen locked. See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
+Run one real journey on a physical device with a locked screen before launch. See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
 ## Production checklist
 
-- [ ] Destination geofences, the approaching threshold, and expiration are set in Live.
-- [ ] Every way out of a journey ends the trip: handoff, cancellation, reassignment, sign-out.
-- [ ] Continuous tracking runs only during a trip.
-- [ ] The app reconciles trip and tracking state on open and on resume.
-- [ ] A time-based fallback covers journeys that never report a location.
-- [ ] iOS background modes and the Android foreground service declaration are in place.
+- [ ] Destination geofences, approaching threshold, and expiration are configured in Live.
+- [ ] Every exit path ends the trip: handoff, cancellation, reassignment, and sign-out.
+- [ ] Continuous tracking runs only while a trip is active.
+- [ ] App open and resume reconcile against `user.trip`.
+- [ ] A time-based fallback covers journeys without location updates.
+- [ ] iOS background modes and Android `RadarForegroundService` manifest entries are in place.
 
 ## Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
 ```text
-Implement Radar trip tracking for [order pickup | delivery | worker shifts] in
-this repository.
+Implement Radar trip tracking for [order pickup | delivery | worker shifts] here.
 Read https://docs.radar.com/geofencing/trips.md, https://docs.radar.com/api/trips.md,
-and the SDK reference for this app's platform (https://docs.radar.com/sdk/ios.md
-or https://docs.radar.com/sdk/android.md).
-Constraints: use the continuous preset only for the length of a trip. Complete
-or cancel the trip at every exit from the journey, and do not call
-stopTracking() after a trip on iOS or Android unless all tracking should stop.
-On app open and resume, reconcile with Radar.trackOnce() and user.trip. Do not
-invent methods, fields, trip statuses, or event names.
-Add tests for: a trip that starts, approaches, arrives, and completes; a trip
-canceled before arrival; startTrip failing; and relaunch during an active trip.
-Report changed files, test results, and the dashboard setup I still need to do.
+and the platform SDK reference (https://docs.radar.com/sdk/ios.md or android.md).
+Constraints: use continuous tracking only during a trip. Complete or cancel trips
+on every exit path, and never call stopTracking() after a trip on iOS or Android
+unless all tracking must stop. Reconcile with Radar.trackOnce() and user.trip on
+app open and resume. Do not invent methods, fields, statuses, or event names.
+Add tests for: start/approach/arrive/complete, cancel before arrival, startTrip
+failure, and relaunch during an active trip.
+Report changed files, test results, and remaining dashboard setup.
 ```
 
 ## See also

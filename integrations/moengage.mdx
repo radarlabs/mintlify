@@ -11,37 +11,30 @@ Radar sends an event to [MoEngage](https://www.moengage.com/) for each location 
 
 ## Prerequisites
 
-- A Radar project on the Enterprise plan that is [generating events](/geofencing/geofences-and-places).
-- A MoEngage workspace, with access to its **APIs** settings page.
-- The MoEngage customer ID of each logged-in user, available in your app.
+- An Enterprise Radar project [generating events](/geofencing/geofences-and-places).
+- A MoEngage workspace (with **APIs** settings access) and each signed-in user's MoEngage customer ID.
 
 ## Configuration
 
 <Steps>
   <Step title="Copy your MoEngage credentials">
-    In MoEngage, open the **APIs** page and copy your Workspace ID and Data API key. If you use a separate MoEngage test environment, copy its Data API key as well.
+    In MoEngage under **APIs**, copy your Workspace ID and Data API key (plus your test environment key if separate).
   </Step>
   <Step title="Enter the settings in Radar">
-    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **MoEngage** section, enter these values, and click **Save**.
+    On [Integrations](https://dashboard.radar.com/integrations), set **Enabled** to **Yes** under **MoEngage**, enter these values, and click **Save**:
 
     | Field | Value |
     | --- | --- |
-    | **API endpoint** | The Data API host for your MoEngage data center. The default is `https://api-01.moengage.com/v1`. |
-    | **Test Data API key** | Required. Used for Test events. |
-    | **Live Data API key** | Required. Used for Live events. |
-    | **Workspace ID** | Required. Your MoEngage Workspace ID. For Test events, Radar appends `_DEBUG` to it in the request, so Test and Live events go to different MoEngage workspaces. |
-    | **Update existing only** | When **Yes**, Radar asks MoEngage to update only users that already exist. |
+    | **API endpoint** | MoEngage Data API host (default `https://api-01.moengage.com/v1`). |
+    | **Test / Live Data API key** | Required keys for Test and Live events. |
+    | **Workspace ID** | Required. Radar appends `_DEBUG` for Test events to route to your test workspace. |
+    | **Update existing only** | When **Yes**, updates only existing MoEngage users. |
   </Step>
 </Steps>
 
 ## Identity mapping
 
-Radar doesn't use the Radar `userId`. Set the metadata to the unique ID you pass to the MoEngage SDK when the user logs in.
-
-| Radar value | Sent to MoEngage as | Required |
-| --- | --- | --- |
-| `metadata["moengage:customer_id"]` | `customer_id` on the event and customer requests | Yes. Without it, Radar skips the event and logs `Identifier missing.` |
-| `deviceId` | `device_id` on the event request | Sent automatically |
+Radar ignores Radar `userId`; set `metadata["moengage:customer_id"]` to the ID passed to the MoEngage SDK. Missing it skips events with `Identifier missing.` Radar also sends `deviceId` as `device_id` on event requests.
 
 <CodeGroup>
 
@@ -60,48 +53,48 @@ Radar.setMetadata(JSONObject().put("moengage:customer_id", "user-123"))
 
 </CodeGroup>
 
-`Radar.setMetadata()` replaces the whole metadata object. Update it when the user logs out or changes.
+`Radar.setMetadata()` replaces the entire object; update it on sign-out or user change.
 
 ## User mapping
 
-After each event, Radar sends a customer request with these attributes. An attribute with no value is sent as the string `"(null)"`, so segment on that string. Beacon attributes are sent only while the user is in range of a beacon.
+Sent after each event. Empty values are sent as `"(null)"`. Beacon attributes are sent only while in beacon range.
 
-| Radar user field | MoEngage user attribute | Type | Example value |
-| --- | --- | --- | --- |
-| `metadata["moengage:customer_id"]` | `ID` | string | `"user-123"` |
-| `_id` | `radar_id` | string | `"5b2c0906f5874b001aecfd8d"` |
-| `locationAuthorization` | `radar_location_authorization` | string | `"GRANTED_FOREGROUND"` |
-| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string | `"FULL"` |
-| `updatedAt` | `radar_updated_at` | timestamp | `"2026-06-22T15:23:39.000Z"` |
-| `segments[*].externalId` | `radar_segment_external_ids` | array[string] | `["coffee-visitors"]` |
-| `geofences[*]._id` | `radar_geofence_ids` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
-| `geofences[*].description` | `radar_geofence_descriptions` | array[string] | `["Store #42"]` |
-| `geofences[*].tag` | `radar_geofence_tags` | array[string] | `["store"]` |
-| `geofences[*].externalId` | `radar_geofence_external_ids` | array[string] | `["store-42"]` |
-| `place._id` | `radar_place_id` | string | `"59302bcf8f27e8a156bd4f91"` |
-| `place.name` | `radar_place_name` | string | `"Example Coffee"` |
-| `place.categories` | `radar_place_categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
-| `place.chain.slug` | `radar_place_chain_id` | string | `"example-coffee"` |
-| `place.chain.name` | `radar_place_chain_name` | string | `"Example Coffee"` |
-| `place.chain.externalId` | `radar_place_chain_external_id` | string | `"123"` |
-| `country.code` | `radar_region_country_code` | string | `"US"` |
-| `country.name` | `radar_region_country_name` | string | `"United States"` |
-| `state.code` | `radar_region_state_code` | string | `"MD"` |
-| `state.name` | `radar_region_state_name` | string | `"Maryland"` |
-| `dma.code` | `radar_region_dma_code` | string | `"26"` |
-| `dma.name` | `radar_region_dma_name` | string | `"Baltimore"` |
-| `postalCode.code` | `radar_region_postal_code` | string | `"21014"` |
-| `trip.externalId` | `radar_trip_external_id` | string | `"order-299"` |
-| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | `"store"` |
-| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store-42"` |
-| `beacons[*]._id` | `radar_beacon_ids` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
-| `beacons[*].description` | `radar_beacon_descriptions` | array[string] | `["Store #42 - Drive-Thru"]` |
-| `beacons[*].tag` | `radar_beacon_tags` | array[string] | `["drive-thru"]` |
-| `beacons[*].externalId` | `radar_beacon_external_ids` | array[string] | `["123"]` |
+| Radar user field | MoEngage user attribute | Type |
+| --- | --- | --- |
+| `metadata["moengage:customer_id"]` | `ID` | string |
+| `_id` | `radar_id` | string |
+| `locationAuthorization` | `radar_location_authorization` | string |
+| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string |
+| `updatedAt` | `radar_updated_at` | timestamp |
+| `segments[*].externalId` | `radar_segment_external_ids` | string[] |
+| `geofences[*]._id` | `radar_geofence_ids` | string[] |
+| `geofences[*].description` | `radar_geofence_descriptions` | string[] |
+| `geofences[*].tag` | `radar_geofence_tags` | string[] |
+| `geofences[*].externalId` | `radar_geofence_external_ids` | string[] |
+| `place._id` | `radar_place_id` | string |
+| `place.name` | `radar_place_name` | string |
+| `place.categories` | `radar_place_categories` | string[] |
+| `place.chain.slug` | `radar_place_chain_id` | string |
+| `place.chain.name` | `radar_place_chain_name` | string |
+| `place.chain.externalId` | `radar_place_chain_external_id` | string |
+| `country.code` | `radar_region_country_code` | string |
+| `country.name` | `radar_region_country_name` | string |
+| `state.code` | `radar_region_state_code` | string |
+| `state.name` | `radar_region_state_name` | string |
+| `dma.code` | `radar_region_dma_code` | string |
+| `dma.name` | `radar_region_dma_name` | string |
+| `postalCode.code` | `radar_region_postal_code` | string |
+| `trip.externalId` | `radar_trip_external_id` | string |
+| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string |
+| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string |
+| `beacons[*]._id` | `radar_beacon_ids` | string[] |
+| `beacons[*].description` | `radar_beacon_descriptions` | string[] |
+| `beacons[*].tag` | `radar_beacon_tags` | string[] |
+| `beacons[*].externalId` | `radar_beacon_external_ids` | string[] |
 
 ## Event mapping
 
-Each event also carries a `platform` of `iOS`, `ANDROID`, or `web`, taken from the device type. Use the event type allowlist to keep other event types out of MoEngage.
+Each event includes `platform` (`iOS`, `ANDROID`, or `web`). Use the event type allowlist to exclude unmapped types.
 
 | Radar event | MoEngage event | Context |
 | --- | --- | --- |
@@ -126,56 +119,50 @@ Each event also carries a `platform` of `iOS`, `ANDROID`, or `web`, taken from t
 | `user.entered_beacon` | `[Radar] Beacon Entered` | [Beacons](/fundamentals/context-types#beacons) |
 | `user.exited_beacon` | `[Radar] Beacon Exited` | Beacons |
 
-| Radar event field | MoEngage event attribute | Type | Example value | Sent on |
-| --- | --- | --- | --- | --- |
-| `foreground` | `radar_foreground` | boolean | `true` | All |
-| `replayed` | `radar_replayed` | boolean, sent only when `true` | `true` | All |
-| `country.code` | `radar_country_code` | string | `"US"` | With region context |
-| `country.name` | `radar_country_name` | string | `"United States"` | With region context |
-| `state.code` | `radar_state_code` | string | `"MD"` | With region context |
-| `state.name` | `radar_state_name` | string | `"Maryland"` | With region context |
-| `dma.code` | `radar_dma_code` | string | `"26"` | With region context |
-| `dma.name` | `radar_dma_name` | string | `"Baltimore"` | With region context |
-| `postalCode.code` | `radar_postal_code` | string | `"21014"` | With region context |
-| `geofence._id` | `radar_geofence_id` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence events |
-| `geofence.description` | `radar_geofence_description` | string | `"Store #42"` | Geofence events |
-| `geofence.tag` | `radar_geofence_tag` | string | `"store"` | Geofence events |
-| `geofence.externalId` | `radar_geofence_external_id` | string | `"store-42"` | Geofence events |
-| `geofence.metadata[{key}]` | `radar_geofence_metadata_{key}` | type of the value | `{value}` | Geofence events |
-| `duration` | `radar_duration` | number (minutes) | `42.1` | `[Radar] Geofence Exited`, `[Radar] Dwelled in Geofence` (time in the geofence so far), `[Radar] Place Exited`, `[Radar] Beacon Exited` |
-| `place._id` | `radar_place_id` | string | `"59302bcf8f27e8a156bd4f91"` | Place events |
-| `place.name` | `radar_place_name` | string | `"Example Coffee"` | Place events |
-| `place.chain.slug` | `radar_place_chain_slug` | string | `"example-coffee"` | Place events |
-| `place.chain.name` | `radar_place_chain_name` | string | `"Example Coffee"` | Place events |
-| `place.chain.externalId` | `radar_place_chain_external_id` | string | `"123"` | Place events |
-| `place.chain.metadata[{key}]` | `radar_place_chain_metadata_{key}` | type of the value | `{value}` | Place events |
-| `place.categories` | `radar_place_categories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | Place events |
-| `region.code` | `radar_region_code` | string | `"US"`, `"MD"`, `"26"`, or the postal code | Region events |
-| `region.name` | `radar_region_name` | string | `"United States"`, `"Maryland"`, `"Baltimore"` | Region events |
-| `trip.externalId` | `radar_trip_external_id` | string | `"order-299"` | Trip events |
-| `trip.metadata[{key}]` | `radar_trip_metadata_{key}` | type of the value | `{value}` | Trip events |
-| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | `"store"` | Trip events |
-| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store-42"` | Trip events |
-| `beacon._id` | `radar_beacon_id` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon events |
-| `beacon.description` | `radar_beacon_description` | string | `"Store #42 - Drive-Thru"` | Beacon events |
-| `beacon.tag` | `radar_beacon_tag` | string | `"drive-thru"` | Beacon events |
-| `beacon.externalId` | `radar_beacon_external_id` | string | `"123"` | Beacon events |
-| `beacon.metadata[{key}]` | `radar_beacon_metadata_{key}` | type of the value | `{value}` | Beacon events |
-| `confidence` | `radar_confidence` | string | `"high"` | Geofence, place, region, trip, and beacon events |
+Rows marked All\* require region context. `radar_replayed` is sent only when `true`.
 
-To limit what Radar sends, see [Filters](/integrations/integrations#filters).
+| Radar event field | MoEngage attribute | Type | Sent on |
+| --- | --- | --- | --- |
+| `foreground` | `radar_foreground` | boolean | All |
+| `replayed` | `radar_replayed` | boolean | All |
+| `country.code` | `radar_country_code` | string | All\* |
+| `country.name` | `radar_country_name` | string | All\* |
+| `state.code` | `radar_state_code` | string | All\* |
+| `state.name` | `radar_state_name` | string | All\* |
+| `dma.code` | `radar_dma_code` | string | All\* |
+| `dma.name` | `radar_dma_name` | string | All\* |
+| `postalCode.code` | `radar_postal_code` | string | All\* |
+| `geofence._id` | `radar_geofence_id` | string | Geofence |
+| `geofence.description` | `radar_geofence_description` | string | Geofence |
+| `geofence.tag` | `radar_geofence_tag` | string | Geofence |
+| `geofence.externalId` | `radar_geofence_external_id` | string | Geofence |
+| `geofence.metadata[{key}]` | `radar_geofence_metadata_{key}` | value type | Geofence |
+| `duration` | `radar_duration` | number (min) | Exits, `[Radar] Dwelled in Geofence` |
+| `place._id` | `radar_place_id` | string | Place |
+| `place.name` | `radar_place_name` | string | Place |
+| `place.chain.slug` | `radar_place_chain_slug` | string | Place |
+| `place.chain.name` | `radar_place_chain_name` | string | Place |
+| `place.chain.externalId` | `radar_place_chain_external_id` | string | Place |
+| `place.chain.metadata[{key}]` | `radar_place_chain_metadata_{key}` | value type | Place |
+| `place.categories` | `radar_place_categories` | string (CSV) | Place |
+| `region.code` | `radar_region_code` | string | Region |
+| `region.name` | `radar_region_name` | string | Region |
+| `trip.externalId` | `radar_trip_external_id` | string | Trip |
+| `trip.metadata[{key}]` | `radar_trip_metadata_{key}` | value type | Trip |
+| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | Trip |
+| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | Trip |
+| `beacon._id` | `radar_beacon_id` | string | Beacon |
+| `beacon.description` | `radar_beacon_description` | string | Beacon |
+| `beacon.tag` | `radar_beacon_tag` | string | Beacon |
+| `beacon.externalId` | `radar_beacon_external_id` | string | Beacon |
+| `beacon.metadata[{key}]` | `radar_beacon_metadata_{key}` | value type | Beacon |
+| `confidence` | `radar_confidence` | string | All |
 
-Each batch of Radar events produces an event request that carries every event in the batch, then a customer request that carries the user attributes. See [Delivery behavior](/integrations/integrations#delivery-behavior).
+See [Filters](/integrations/integrations#filters) and [Delivery behavior](/integrations/integrations#delivery-behavior). Each batch sends one event request followed by one customer attribute request.
 
 ## In-app messaging
 
-You can use Radar location context to trigger a MoEngage in-app message when a user opens your app, for example an offer when the app opens inside a store geofence. To do this, call `Radar.trackOnce()` when the app opens and send the returned geofences or place to MoEngage as a custom event from the MoEngage SDK.
-
-Before you add the examples, initialize both SDKs, set up MoEngage in-app messaging and its display lifecycle, and identify the user. Use the same MoEngage identity that you set with `moengage:customer_id`. See [Identity mapping](#identity-mapping).
-
-The examples send the events `radarForegroundGeofences` and `radarForegroundPlace`. These names keep foreground location checks separate from the events that Radar sends from its servers.
-
-Add this to your `RadarDelegate` on iOS and your `RadarReceiver` on Android. See [Listening for events with a delegate](/sdk/ios#listening-for-events-with-a-delegate) and [Listening for events with a receiver](/sdk/android#listening-for-events-with-a-receiver).
+To trigger a MoEngage in-app message from fresh location context at app open, call `Radar.trackOnce()` and log `radarForegroundGeofences` or `radarForegroundPlace` through the MoEngage SDK from `RadarDelegate` ([iOS](/sdk/ios#listening-for-events-with-a-delegate)) or `RadarReceiver` ([Android](/sdk/android#listening-for-events-with-a-receiver)), after initializing both SDKs and identifying the user with the same `moengage:customer_id`:
 
 <CodeGroup>
 
@@ -300,17 +287,15 @@ override fun onLocationUpdated(
 
 </CodeGroup>
 
-The examples use the MoEngage SDK's event tracking methods. See MoEngage's [iOS analytics reference](https://moengage.github.io/ios-api-reference/Classes/MoEngageSDKAnalytics.html) and [Android analytics reference](https://moengage.github.io/android-api-reference/core/com.moengage.core.analytics/-mo-e-analytics-helper/index.html).
+See MoEngage's [iOS analytics reference](https://moengage.github.io/ios-api-reference/Classes/MoEngageSDKAnalytics.html) and [Android analytics reference](https://moengage.github.io/android-api-reference/core/com.moengage.core.analytics/-mo-e-analytics-helper/index.html).
 
 ### Configure the message
 
-In MoEngage, create an event-triggered in-app campaign that uses the custom event and its location attributes. For example, trigger on `radarForegroundGeofences` and filter on `radar_geofence_external_ids` to target one store.
-
-These events describe where the user is when the app checks. They aren't necessarily a new geofence entry or place visit, and they repeat each time the app opens in the same location. Set campaign frequency limits, or deduplicate in your app, so that a user doesn't see the same message on every open.
+Create an event-triggered MoEngage in-app campaign on `radarForegroundGeofences` (filtering on `radar_geofence_external_ids`) or `radarForegroundPlace`. Because these events repeat on every app open in that location, set frequency limits or deduplicate in your app.
 
 ## Test the integration
 
-Set `moengage:customer_id` to the ID of a user that exists in MoEngage, move that user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows two MoEngage requests, each with a `2xx` response, and the MoEngage profile, in the environment that matches the Radar environment, shows the `[Radar] Geofence Entered` event and the `radar_geofence_tags` attribute. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
+Set `moengage:customer_id` to an existing MoEngage user, move that user into a geofence in the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the event on **Events**. Confirm two `2xx` MoEngage requests under **Logs**, and verify `[Radar] Geofence Entered` and `radar_geofence_tags` in the matching MoEngage workspace. Otherwise, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
 ## Limitations
 
