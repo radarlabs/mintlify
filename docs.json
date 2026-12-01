@@ -39,10 +39,7 @@
     "light": "/images/logo/radar-light.svg",
     "dark": "/images/logo/radar-dark.svg"
   },
-  "favicon": {
-    "light": "/images/radar-dark.png",
-    "dark": "/images/radar-light.png"
-  },
+  "favicon": "/images/favicon.svg",
   "redirects": [
     {
       "source": "/home",

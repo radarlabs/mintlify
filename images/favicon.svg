@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1600">
+  <!-- Radar favicon (design, Nov 2026): white arrow on black; in dark mode, black on light gray. -->
+  <style>
+    .tile { fill: #000001; }
+    .arrow { fill: #f8f8f8; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f8f8f8; }
+      .arrow { fill: #000001; }
+    }
+  </style>
+  <rect class="tile" width="1600" height="1600" />
+  <path class="arrow" fill-rule="evenodd" d="M800.046 425L498 1174.21L800.046 1048.48L1102.09 1175L800.046 425Z" />
+</svg>
