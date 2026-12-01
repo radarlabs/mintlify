@@ -138,6 +138,16 @@ Criteria include:
 
 Combine criteria to narrow a rule. For example, match a high risk level only when the device also has several users.
 
+### Test a rule before you save it
+
+Backtest a rule against past location checks to see what it would have done. When you create or edit a fraud rule, go to **Analysis** and click **Test Rule**. Radar charts the rule's effect by day over a lookback period of 7, 30, or 90 days:
+
+- **New cases**: The cases the rule would have created.
+- **Blocked users** and **Blocked devices**: The users and devices the rule would have blocked.
+- **Pass rate**: How the rule would have changed the share of location checks that pass.
+
+Use the results to tune the criteria. A rule that would have opened more cases than your team can review, or lowered the pass rate more than you expect, is probably too broad.
+
 ## Work a case
 
 A case collects what an analyst needs: the rule that opened it, and the associated users, devices, and location checks.
