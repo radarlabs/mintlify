@@ -297,7 +297,7 @@ Each implementation guide has a `## Complete example` section directly after the
 
 Describe results in Radar's own terms: `passed`, `failureReasons`, warnings, expiry, a risk level, an error status. Don't invent a decision vocabulary on top ("allow", "deny", "step up" enums, policy modules, wrapper result types). A backend example verifies the token, reads Radar's fields, and rejects the action when `passed` is `false`.
 
-Don't frontload edge-case lifecycle code such as logout resets. Say that `userId` is nullable, and link to the page that covers user switching.
+Don't frontload edge-case lifecycle code such as logout resets. Don't show clearing `userId` at logout, and link to the page that covers user switching.
 
 ## Live demos
 

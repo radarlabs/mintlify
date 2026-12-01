@@ -727,7 +727,7 @@ The SDK automatically collects `installId` (a GUID generated on fresh install) a
 
 | Method | Description |
 | --- | --- |
-| `Radar.setUserId(userId: String?)` | Sets a stable unique ID for the user, called **External ID** in the dashboard. Pass `null` to clear. |
+| `Radar.setUserId(userId: String?)` | Sets a stable, unique ID for the user, shown as **External ID** in the dashboard. Pass `null` to clear an existing ID. Subsequent tracking creates a separate anonymous user, which may increase your monthly tracked user count. |
 | `Radar.getUserId(): String?` | Returns the current `userId`. |
 | `Radar.setMetadata(metadata: JSONObject?)` | Sets custom key-value pairs for the user. Up to 16 keys, with values of type string, boolean, or number. Pass `null` to clear. |
 | `Radar.getMetadata(): JSONObject?` | Returns the current metadata. |
@@ -765,12 +765,11 @@ Radar.setDescription("Test user");
   Don't send personal information, such as names, email addresses, or publicly available IDs, for `userId`.
 </Warning>
 
-You only need to call these methods when a value changes. The values persist across app sessions. Decide what happens at logout and when a different user signs in on the same device. For example, to stop associating location updates with the previous user:
+You only need to call these methods when a value changes. The values persist across app sessions. At logout, stop tracking and clear the user's metadata and description, but keep `userId` set until the next user logs in. Clearing `userId` creates another user record.
 
 ```kotlin
 fun onLogout() {
     Radar.stopTracking()
-    Radar.setUserId(null)
     Radar.setMetadata(null)
     Radar.setDescription(null)
 }

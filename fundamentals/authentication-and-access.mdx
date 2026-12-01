@@ -141,15 +141,13 @@ The SDK keeps the `userId` across app sessions. It appears as **External ID** in
 
 ### Handle login, logout, and user switching
 
-Call `Radar.setUserId()` with the new ID whenever a user logs in. A different user who logs in on the same device gets their own user record.
+Call `Radar.setUserId()` with a stable, non-null ID whenever a user logs in. Don't pass a placeholder value, which can create duplicate Radar users. If a different user logs in on the same device, call `Radar.setUserId()` again with their stable ID.
 
-`userId` is nullable. At logout, you can clear it by passing `nil` in Swift or `null` in Kotlin, or by calling `Radar.setUserId()` with no argument in JavaScript.
+Don't clear the user ID at logout. Clearing it creates another user record, which can count as an additional monthly tracked user.
 
 ### How Radar counts users
 
-- **User record**: One exists for each unique combination of `installId`, `deviceId`, and `userId`.
-- **Tracked user**: A unique user that sends one or more location events to Radar in a given period.
-- **Active user**: A unique user with an app session in a given period. A new app session starts when the app is opened and at least 5 minutes have passed since the last session started.
+Radar creates a user record for each unique combination of `installId`, `deviceId`, and `userId`. A unique user record that sends one or more location events to Radar in a calendar month counts as a monthly tracked user.
 
 ## Control what data Radar keeps
 
