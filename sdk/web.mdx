@@ -155,11 +155,10 @@ To set an optional description for the user, displayed in the dashboard, call:
 Radar.setDescription('Test user');
 ```
 
-All three methods take an optional argument. Pass `undefined`, or call the method with no argument, to clear the stored value. Call these when the user logs out or changes, for example:
+All three methods take an optional argument. Pass `undefined`, or call the method with no argument, to clear the stored value. At logout, clear the user's metadata and description, but keep `userId` set until the next user logs in. Clearing `userId` creates another user record.
 
 ```javascript
 function onLogout() {
-  Radar.setUserId();
   Radar.setMetadata();
   Radar.setDescription();
 }
