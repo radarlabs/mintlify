@@ -27,7 +27,8 @@ RF-1 is Radar's machine learning-based fraud risk model. It analyzes location, d
 
 | Score | Level |
 | --- | --- |
-| 0 to 39 | Low |
+| 0 | None |
+| 1 to 39 | Low |
 | 40 to 69 | Medium |
 | 70 to 100 | High |
 
@@ -106,7 +107,7 @@ On the **Block rules** page, click **Create**, then enter the rule:
 | Bypassed failure reasons | Optional, for a bypass rule. Bypasses only the failure reasons you select. |
 
 <Warning>
-  Bypass rules are for testing. If you are a regulated operator, notify Radar before you bypass a user, a device, or an IP address in a Live project.
+  Bypass rules exist for testing purposes only. Regulated operators must notify Radar and applicable regulators before bypassing a user, a device, or an IP address in a Live project.
 </Warning>
 
 To create and remove block rules from your backend, see [Block users and devices](/api/fraud#block-users-and-devices).
@@ -154,7 +155,7 @@ Cases can also be delivered to your own systems with webhooks, in addition to or
 
 Two tools show activity that spans many users or devices.
 
-- **Hotspots**: A hotspot is a geographic area where several users have fraud-related failure or warning reasons. Hotspots help you find device farms and groups that spoof their location to the same area. Open the **Hotspots** page to see current hotspots on a map and in a table, then select one to review its location checks, reasons, users, and devices. An area stops appearing when its activity falls outside the lookback period. A check inside a known hotspot can carry the warning reason `fraud_mocked_known_hotspot`. The warning doesn't fail the check or block the user.
+- **Hotspots**: A hotspot is a geographic area where several users have fraud-related failure or warning reasons. Hotspots help you find device farms and groups that spoof their location to the same area. Open the **Hotspots** page to see current hotspots on a map and in a table, then select one to review its location checks, reasons, users, and devices. To act on a hotspot, open the three-dot menu at the top right. From the menu, label the hotspot as confirmed fraud, suspected fraud, or not fraud, dismiss it, or open its users or devices in Network Explorer. An area stops appearing when its activity falls outside the lookback period. A check inside a known hotspot can carry the warning reason `fraud_mocked_known_hotspot`. The warning doesn't fail the check or block the user.
 - **Network Explorer**: Network Explorer draws the connections between users and devices, to find linked accounts. Search up to 500 user or device IDs at once, adjust the date range and the connection depth, and block, export, or copy users and devices from the graph.
 
 ## Analyze and report
