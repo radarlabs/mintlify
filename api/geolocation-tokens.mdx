@@ -384,7 +384,7 @@ Field names are case-sensitive. The payload can contain fields that aren't liste
 | `user.fraud.inaccurate` | boolean | The location accuracy is too low to pass verification. |
 | `user.fraud.proxy` | boolean | The IP address is a known proxy or VPN. |
 | `user.fraud.sharing` | boolean | Screen sharing or remote control was detected. |
-| `user.fraud.risk` | number | Risk score for the user and device. Present when risk scores are enabled for your project. See [Fraud overview](/fraud/overview#understand-risk-scores-and-decisions). |
+| `user.fraud.risk` | number | Risk score for the user and device. Present when risk scores are enabled for your project. See [Understand risk scores](/fraud/investigate-and-manage#understand-risk-scores). |
 | `user.fraud.usersForThisDevice` | number | Count of user IDs seen on this device. |
 | `user.fraud.devicesForThisUser` | number | Count of devices seen for this user ID. |
 | `user.fraud.lastMockedAt`, `lastJumpedAt`, `lastCompromisedAt`, `lastInaccurateAt`, `lastProxyAt`, `lastSharingAt` | string | The last time the user failed each fraud check, as an ISO 8601 datetime. Absent when the user hasn't failed that check. |

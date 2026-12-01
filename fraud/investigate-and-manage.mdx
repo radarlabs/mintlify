@@ -1,0 +1,173 @@
+---
+title: "Investigate fraud and manage rules"
+sidebarTitle: "Investigate and manage rules"
+description: "Read risk scores, look up checks, users, and devices, and use block rules, fraud rules, and cases in the Radar dashboard."
+---
+
+By the end of this guide, you will be able to read a risk score, find the checks, users, and devices behind it, and decide what happens next. You will also know how to block or bypass a user, automate a response with a fraud rule, and work the cases those rules open.
+
+Everything here happens in the Radar dashboard, on the data that verified location checks produce. To run those checks, see [Verify location for compliance](/geo-compliance/verify-location) or [Assess risk and verify location](/fraud/assess-risk).
+
+<Info>
+  Fraud detection and verified location checks are available on the [Enterprise plan](https://radar.com/pricing). Some features in this guide must be enabled for your project. Contact your Radar account team.
+</Info>
+
+## Prerequisites
+
+- A project that runs verified location checks, so that the dashboard has checks, users, and devices to show.
+- A dashboard account with the role each task needs. Any role can look up data. Creating a block rule needs the Write role. Creating a bypass rule or a test override, and disabling or deleting any rule, needs the Admin or Owner role. See [Roles and what each can do](/fundamentals/authentication-and-access#roles-and-what-each-can-do).
+
+## Understand risk scores
+
+A risk score helps you identify, investigate, and optionally block high-risk users and devices. It combines fraud signals with historical activity to surface behavior such as location spoofing, device sharing, proxy usage, and coordinated fraud. Radar supports two approaches, and both report a level of low, medium, or high.
+
+### RF-1
+
+RF-1 is Radar's machine learning-based fraud risk model. It analyzes location, device, and network signals to find patterns that aren't apparent from one location check, and it gives each check a score from 0 to 100. A higher score means higher risk.
+
+| Score | Level |
+| --- | --- |
+| 0 to 39 | Low |
+| 40 to 69 | Medium |
+| 70 to 100 | High |
+
+The score ranks risk. It isn't the percentage probability that a user or device is fraudulent. RF-1 weighs several kinds of evidence:
+
+- **Fraud signals**: Warning reasons, and combinations of suspicious location, device, and network activity.
+- **Relationships**: Links between users, devices, IP addresses, and physical locations, including activity tied to [hotspots](#find-coordinated-activity) or shared devices.
+- **Known high-risk patterns**: Combinations of signals associated with location spoofing, device compromise, proxy usage, or coordinated fraud.
+- **Fraud labels**: Confirmed fraudulent or legitimate activity that you report to Radar, which helps improve the model over time. See the [Labels API](/api/labels).
+
+### Configurable risk scores
+
+Configurable risk scores use strikes. A user or device collects strikes for fraud signals seen during a lookback period, and the number of strikes sets the level.
+
+| Strikes | Default level |
+| --- | --- |
+| 0 | No risk |
+| 1 | Low |
+| 2 | Medium |
+| 3 or more | High |
+
+The signals that count, the number of strikes for each signal, and the lookback period can be customized for your project. Contact your Radar account team.
+
+For a user or device with a low, medium, or high score, the dashboard shows the risk score reasons: the fraud signals seen in the lookback period and the strikes for each.
+
+### Use the score
+
+Because both approaches report low, medium, and high, a fraud rule that uses a risk level works with either. You can also have Radar block a user or device automatically at a high risk score. A check blocked this way fails with `fraud_blocked_risk_score_auto_block`.
+
+A risk level isn't proof of fraud. Decide what each level means for each action in your product. See [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
+
+## Look up a check, a user, or a device
+
+Three pages hold the data. Each has a **Filters** button, and the Users and Devices pages have a quick lookup by ID.
+
+| Page | Lists | Filter by, for example |
+| --- | --- | --- |
+| [Locations](https://dashboard.radar.com/geofencing/locations) | Every location check | Failure reason, risk score, fraud flags, state and country results, product, check reason, IP address, device type, SDK version, geofence |
+| [Users](https://dashboard.radar.com/geofencing/users) | Every user | User ID, associated device IDs, risk score, number of devices, blocked, bypassed, first and last seen |
+| Devices | Every device that has run a check | Device ID, associated user IDs, risk score, number of users, blocked, bypassed, device type, OS version, SDK version, location authorization |
+
+On the Locations page, you can show a map with the list, and filter to the checks inside a polygon that you draw.
+
+Open a check to see a map of the location with its accuracy radius and the jurisdiction boundaries, and whether the check passed. A failed check lists its failure reasons. The page also has these sections:
+
+- **Location**: The address, coordinates, and accuracy radius.
+- **Regions**: The country and state results, the distance to the border, and whether the check was in a buffer zone or an exclusion zone.
+- **Fraud**: The fraud checks, the risk score, and the associated users or devices.
+- **IP address**: The IP address and whether it is a known VPN or proxy.
+- **Token**: The geolocation token, the pass or fail result, and when the token expires.
+
+From the check, open the user or the device.
+
+A user page and a device page each have three views:
+
+- **Map**: The last location of each of the user's devices, or of each user of the device.
+- **Network**: The users and devices linked to this one, drawn as a graph.
+- **History**: The location history across devices. Use the date and time filter and the time slider to change the period.
+
+When a block or bypass rule applies to the user or device, the page shows when the rule was set, its description, and its reason.
+
+## Block or bypass a user, a device, or an IP address
+
+A block rule fails every later check for one user ID, device ID, or IP address. A bypass rule passes every later check for it, regardless of jurisdiction and fraud checks.
+
+On the **Block rules** page, click **Create**, then enter the rule:
+
+| Field | What to enter |
+| --- | --- |
+| Rule type | User ID, device ID, or IP address. |
+| Rule value | The ID or address to match. |
+| Description | Why you are blocking or bypassing. |
+| Status | **Blocked** or **Bypass**. |
+| Country and state lists | Optional. Restricts the rule to specific jurisdictions. |
+| Delete after | Optional, for a block rule. Deletes the rule after a date. |
+| Bypassed failure reasons | Optional, for a bypass rule. Bypasses only the failure reasons you select. |
+
+<Warning>
+  Bypass rules are for testing. If you are a regulated operator, notify Radar before you bypass a user, a device, or an IP address in a Live project.
+</Warning>
+
+To create and remove block rules from your backend, see [Block users and devices](/api/fraud#block-users-and-devices).
+
+### Set overrides for testing
+
+An override changes what a check returns for one user or device, so that you can test how your product handles a result. On the user or device page, open the menu next to **History**, click **Set overrides**, and set a failure reasons override, an address or coordinates override, or both. Edit or delete the override when you finish. See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
+
+## Automate a response with fraud rules
+
+A fraud rule watches every location check for criteria you choose and acts when a check matches. A rule can:
+
+- **Create a case**: Opens a case with the associated users, devices, and location checks in one place.
+- **Block the associated users, devices, or both**: Stops repeat attempts immediately.
+
+Criteria include:
+
+- Fraud failure reasons
+- Risk level
+- Users for this device, and devices for this user
+- A change of state or country
+- The location check reason
+- Consecutive repeat coordinates
+- Geofence tags
+- When the user was first seen
+- Device model
+- Country and state
+
+Combine criteria to narrow a rule. For example, match a high risk level only when the device also has several users.
+
+## Work a case
+
+A case collects what an analyst needs: the rule that opened it, and the associated users, devices, and location checks.
+
+1. Assign the case to yourself or a teammate.
+2. Investigate, add comments, and request review if you need a second opinion.
+3. Act on the users or devices if needed, for example with a block rule.
+4. Close the case as fraud or as not fraud.
+
+If a user or device triggers the rule again, the case reopens with the comments from the earlier review.
+
+Cases can also be delivered to your own systems with webhooks, in addition to or instead of the dashboard. Contact your Radar account team to set this up.
+
+## Find coordinated activity
+
+Two tools show activity that spans many users or devices.
+
+- **Hotspots**: A hotspot is a geographic area where several users have fraud-related failure or warning reasons. Hotspots help you find device farms and groups that spoof their location to the same area. Open the **Hotspots** page to see current hotspots on a map and in a table, then select one to review its location checks, reasons, users, and devices. An area stops appearing when its activity falls outside the lookback period. A check inside a known hotspot can carry the warning reason `fraud_mocked_known_hotspot`. The warning doesn't fail the check or block the user.
+- **Network Explorer**: Network Explorer draws the connections between users and devices, to find linked accounts. Search up to 500 user or device IDs at once, adjust the date range and the connection depth, and block, export, or copy users and devices from the graph.
+
+## Analyze and report
+
+- **Analysis**: On the Locations page, click **Analysis** to chart location checks, unique users, or unique devices. Apply filters, choose a chart type (line, area, bar, pie, number, or table), and choose a grouping and a time period. Export the result to CSV, or save it as a report.
+- **Reports**: On the **Reports** page, open a saved report, click **Edit** to change its filters or columns, and save it or save a copy. To receive a report by email, open its menu, click **Subscribe to report**, and enter the email addresses and the frequency.
+- **Radar Agent**: Ask a question about location activity, fraud signals, users, or devices in plain language, for example "Why did user user-123 fail their most recent location check?" Include IDs, date ranges, or filters to narrow the question, ask follow-up questions to refine it, and view results as tables, charts, maps, or network views.
+- **MCP server**: Ask the same kinds of questions from an AI assistant such as Claude or ChatGPT. See [MCP server](/integrations/mcp).
+
+## See also
+
+- [Fraud overview and quickstart](/fraud/overview)
+- [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons)
+- [Fraud API](/api/fraud) and [Labels API](/api/labels)
+- [Zones and beacons](/sdk/fraud#zones-and-beacons)
+- [Test, troubleshoot, and go live](/fundamentals/testing-and-launch)
