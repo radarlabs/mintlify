@@ -9,6 +9,13 @@ By the end of this guide, you will have a location finder in a web page. A visit
 
 <RadarStoreLocatorDemo iframeSrc="https://maps-demo.radar.com/store-locator" />
 
+## Prerequisites
+
+- A publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code.
+- Your locations, each with a name, coordinates or an address, and an ID from your own system.
+- **Web**: The examples use `radar-sdk-js` 5.3.0, `@radarlabs/plugin-maps` 1.2.0, and `@radarlabs/plugin-autocomplete` 1.2.0.
+- No location permission. The "Use my location" button asks for it only when the visitor selects it.
+
 ## Complete example
 
 The JavaScript tab is the whole locator in one HTML page, and the other tabs run the same address search and nearby search in a native app.
@@ -430,32 +437,29 @@ export async function findStores(query) {
 
 </CodeGroup>
 
-## Prerequisites
+## Build the locator
 
-- A publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code.
-- Your locations, each with a name, coordinates or an address, and an ID from your own system.
-- **Web**: The examples use `radar-sdk-js` 5.3.0, `@radarlabs/plugin-maps` 1.2.0, and `@radarlabs/plugin-autocomplete` 1.2.0.
-- No location permission. The "Use my location" button asks for it only when the visitor selects it.
+Import your locations, collect a search origin, search nearby geofences, sync the list and map, and display route distances.
 
-## Load your locations
+### Load your locations
 
 The locator searches geofences in your Radar project. Import your locations as geofences with the same `tag` (the example uses `store`), your own ID as the `externalId`, the display name as the `description`, and the fields you want to show as `metadata`. See [CSV import](/geofencing/geofences-and-places#csv-import).
 
 Geofence metadata is returned to anyone who can run a search with your publishable key. Put only public information in it.
 
-## Accept an address
+### Accept an address
 
 `Radar.ui.autocomplete()` renders a search input that suggests addresses, cities, and postal codes. When the visitor chooses a suggestion, `onSelection` receives an address with `latitude`, `longitude`, and `formattedAddress`, and the example uses those coordinates as the search origin.
 
 This is the primary path, and it needs no location permission. For the component's options, see [Autocomplete, geocode, and validate addresses](/maps/addresses#add-the-autocomplete-component).
 
-## Accept the user's location
+### Accept the user's location
 
 The "Use my location" button calls `Radar.getLocation()`, which triggers the browser's permission prompt. Call it from a button, not on page load, so the visitor understands why they are being asked. If the visitor denies permission, the example tells them to search by address and the rest of the page keeps working.
 
 The last block of the example calls `Radar.ipGeocode()` to run a first search with no prompt. An IP-derived location is an estimate that can be wrong by a large distance, so label it as an estimate and let an address search replace it.
 
-## Search nearby locations
+### Search nearby locations
 
 `Radar.searchGeofences()` returns the geofences nearest to `near`, sorted by straight-line distance.
 
@@ -469,7 +473,7 @@ The last block of the example calls `Radar.ipGeocode()` to run a first search wi
 
 Each geofence has `description`, `tag`, `externalId`, `metadata`, and `geometryCenter`, a GeoJSON point in `[longitude, latitude]` order. For every parameter and field, see [Search geofences](/api/search#search-geofences).
 
-## Show the list and the map
+### Show the list and the map
 
 The example converts the response into one `locations` array and renders both the list and the markers from it in a single loop. That keeps the two views in sync: the same locations, in the same order, with each list button holding a reference to its marker. Before each search it clears the list and calls `map.clearMarkers()`, and afterward it calls `map.fitToMarkers()`.
 
@@ -477,41 +481,53 @@ Selecting a list entry and selecting a marker both call `selectLocation()`, so t
 
 List content is written with `textContent` and popups use the `text` option, so names and metadata are never interpreted as markup.
 
-## Show route distance and travel time
+### Show route distance and travel time
 
 Search results are ordered by straight-line distance, which ignores roads. Route distance and travel time follow roads and cost one extra request, so label each number for what it is.
 
 When a location is selected, the example calls `Radar.distance()` and replaces the straight-line label with `routes.car.distance.text` and `routes.car.duration.text`. If the request fails or no drivable route exists, the straight-line label stays. To show travel time for every result at once, make one `Radar.matrix()` request after the search:
 
 ```javascript
-const { matrix } = await Radar.matrix({
-  origins: [origin],
-  destinations: locations.map(({ latitude, longitude }) => ({ latitude, longitude })),
-  mode: 'car',
-  units: 'imperial',
-});
+try {
+  const { matrix } = await Radar.matrix({
+    origins: [origin],
+    destinations: locations.map(({ latitude, longitude }) => ({ latitude, longitude })),
+    mode: 'car',
+    units: 'imperial',
+  });
 
-// matrix[0][i] is the route from the origin to locations[i].
-matrix[0].forEach((route, index) => {
-  locations[index].drive = route.duration ? route.duration.text : null;
-});
+  // matrix[0][i] is the route from the origin to locations[i].
+  matrix[0].forEach((route, index) => {
+    locations[index].drive = route.duration ? route.duration.text : null;
+  });
+} catch (err) {
+  console.error('Matrix request failed', err.status);
+}
 ```
 
 See [Distance](/api/routing#distance) and [Matrix](/api/routing#matrix).
 
-## Variations
+## Extend the locator
+
+Adapt the locator for branches, ATMs, custom APIs, public places, or native mobile apps.
+
+### Variations
 
 A branch, ATM, or dealer finder is the same flow with different tags and metadata: import each type with its own tag, search several at once with `tags: ['branch', 'atm']`, and read each result's `tag` to choose a marker color or icon. If your locations already come from your own API, skip geofences: build the same `locations` array from your list, sort it by `straightLineMiles()` from the search origin, and render from it. To find public places, such as a chain or a category of business, use `Radar.searchPlaces()`. See [Search places](/api/search#search-places).
 
-## Native apps
+### Native apps
 
-The same flow works in a native app. The Radar iOS, Android, and React Native SDKs provide `Radar.searchGeofences`, `Radar.autocomplete`, `Radar.geocode`, and `Radar.getDistance`, and the native tabs in [Complete example](#complete-example) geocode a typed address and search near it. To render the map, see [Compatibility](/maps/maps#compatibility). For setup, see [iOS SDK](/sdk/ios), [Android SDK](/sdk/android), and [React Native SDK](/sdk/react-native).
+The same flow works in a native app. The Radar iOS, Android, and React Native SDKs provide `Radar.searchGeofences()`, `Radar.autocomplete()`, `Radar.geocode()`, and `Radar.getDistance()`, and the native tabs in [Complete example](#complete-example) geocode a typed address and search near it. To render the map, see [Compatibility](/maps/maps#compatibility). For setup, see [iOS SDK](/sdk/ios), [Android SDK](/sdk/android), and [React Native SDK](/sdk/react-native).
 
-## Handle results and errors
+## Go to production
+
+Handle empty results and search errors cleanly, verify permission-denied and empty flows, and run through the launch checklist.
+
+### Handle results and errors
 
 Every `Radar.*` method in the example returns a promise that rejects with a `RadarError`. Read its `status`.
 
-| Result or error | What it means | What to do |
+| Status or Code | Meaning | What to do |
 | --- | --- | --- |
 | An empty `geofences` array | No locations within `radius`. This is a successful response, not an error. | Show an empty state that names the searched place, and keep the search box usable. |
 | `ERROR_PERMISSIONS` or `ERROR_LOCATION` from `Radar.getLocation()` | The visitor denied location permission, or the browser couldn't determine a position. | Tell the visitor to search by address. Don't block the page. |
@@ -520,16 +536,16 @@ Every `Radar.*` method in the example returns a promise that rejects with a `Rad
 | `ERROR_NETWORK` or another `RadarError` | The request failed. | Show a retry message. A new search retries. |
 | `routes.car` missing, or the route request rejects | No route was found, or the request failed. | Keep the straight-line distance. |
 | The map's `error` event fires before `load` | The map failed to load. | Keep the list working. See [Handle load failure](/maps/maps#handle-load-failure). |
-| A location is missing from results | It is disabled, has a different tag, is in the other environment, or is farther than `radius`. | Check the geofence in the dashboard for the environment that matches your key. |
+| A location is missing from results | It is disabled, has a different tag, is in the other environment, or is farther than `radius`. | Check the geofence on the [Geofences](https://dashboard.radar.com/geofencing/geofences) page of the Radar dashboard for the environment that matches your key. |
 
-## Test the integration
+### Test the integration
 
 - **Passing case**: Block location for the page in your browser's site settings, type an address, and choose a suggestion. The same locations appear in the list and on the map, nearest first, and selecting one shows a driving distance and time.
 - **Failing case**: Search for a city where you have no locations. The empty state names the place you searched, and the next search works.
 
-For more, see [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
+See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
-## Production checklist
+### Production checklist
 
 - [ ] The page uses the Live publishable key, and your locations are imported into the Live environment with the same tags.
 - [ ] No secret key appears in client code, the page source, or a client-side environment variable.
@@ -538,25 +554,24 @@ For more, see [Test, troubleshoot, and go live](/fundamentals/testing-and-launch
 - [ ] Empty and error states exist for search, and the list works if the map fails.
 - [ ] Straight-line and route distances are labeled, and the list and map use the same order.
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Build a store locator in this repository with Radar.
-
 Read https://docs.radar.com/maps/store-locators.md, https://docs.radar.com/sdk/web.md,
 and https://docs.radar.com/api/search.md, and follow them for this platform.
-
 Constraints:
 - Use a publishable key read from configuration. Never put a secret key in client code.
 - Address search must work with location permission denied.
 - Render the list and the map from one array. Label straight-line and route distance.
-
 Add tests for: an address search with location permission denied returns results; the
 list and the map show the same locations in the same order; a search with no nearby
 locations shows the empty state.
 ```
+</Accordion>
 
 ## See also
 

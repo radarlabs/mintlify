@@ -6,7 +6,7 @@ description: "Make your first geocoding request, display a map, and find the gui
 
 import { RadarMapDemo } from '/snippets/radar-demos.jsx';
 
-Radar gives you base maps, geocoding, address autocomplete and validation, search, and routing behind one publishable key. By the end of this page, you will have made one geocoding request and rendered one map.
+By the end of this page, you will have made one geocoding request and rendered one map. Radar gives you base maps, geocoding, address autocomplete and validation, search, and routing behind one publishable key.
 
 <RadarMapDemo iframeSrc="https://maps-demo.radar.com/map" />
 
@@ -14,7 +14,7 @@ Radar gives you base maps, geocoding, address autocomplete and validation, searc
 
 <Steps>
   <Step title="Get a publishable key">
-    Copy your Test publishable key (`prj_test_pk_...`) from the dashboard. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code. The web SDK refuses to initialize with one.
+    Copy your Test publishable key (`prj_test_pk_...`) from the [Settings](https://dashboard.radar.com/settings) page of the Radar dashboard. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code. The web SDK refuses to initialize with one.
   </Step>
   <Step title="Make a request">
     Forward geocode an address. Pass the publishable key in the `Authorization` header.
@@ -54,7 +54,7 @@ Radar gives you base maps, geocoding, address autocomplete and validation, searc
   <Step title="Display a map">
     Save this page as an HTML file, replace the key, and open it in a browser. It renders a Radar map centered on the address you geocoded, adds one marker, and shows a message if the map fails to load.
 
-    ```html JavaScript
+    ```html
     <!DOCTYPE html>
     <html lang="en">
       <head>

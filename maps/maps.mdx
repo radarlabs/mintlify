@@ -9,9 +9,15 @@ By the end of this guide, you will have an interactive Radar map that shows a ma
 
 <RadarMapDemo iframeSrc="https://maps-demo.radar.com/map" />
 
+## Prerequisites
+
+- A publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code.
+- **Web**: A browser with WebGL. The examples use `radar-sdk-js` 5.3.0 and `@radarlabs/plugin-maps` 1.2.0. The plugin requires `radar-sdk-js` 5.1.0 or later.
+- **Native**: MapLibre Native or the Radar React Native SDK. See [Compatibility](#compatibility).
+
 ## Complete example
 
-Each tab renders a Radar map centered on Union Square in New York, adds one marker, and shows a message if the map fails to load.
+Each tab renders a Radar map centered on Union Square in New York, adds one marker (with a popup on web), and shows a message if the map fails to load.
 
 <CodeGroup>
 
@@ -76,7 +82,6 @@ import { createMapsPlugin } from '@radarlabs/plugin-maps';
 import '@radarlabs/plugin-maps/dist/radar-maps.css';
 
 Radar.registerPlugin(createMapsPlugin());
-Radar.initialize(process.env.REACT_APP_RADAR_PUBLISHABLE_KEY);
 
 const CENTER = [-73.9905, 40.7359]; // [longitude, latitude]
 
@@ -86,32 +91,40 @@ export default function RadarMap() {
 
   useEffect(() => {
     let loaded = false;
+    let map;
 
-    const map = Radar.ui.map({
-      container: containerRef.current,
-      style: 'radar-default-v1',
-      center: CENTER,
-      zoom: 14,
-    });
+    try {
+      Radar.initialize('prj_test_pk_...');
 
-    map.on('load', () => {
-      loaded = true;
-      setStatus('ready');
+      map = Radar.ui.map({
+        container: containerRef.current,
+        style: 'radar-default-v1',
+        center: CENTER,
+        zoom: 14,
+      });
 
-      Radar.ui.marker({ popup: { text: 'Union Square' } })
-        .setLngLat(CENTER)
-        .addTo(map);
-    });
+      map.on('load', () => {
+        loaded = true;
+        setStatus('ready');
 
-    map.on('error', (event) => {
-      console.error('Map error', event.error);
-      if (!loaded) {
-        setStatus('error');
-      }
-    });
+        Radar.ui.marker({ popup: { text: 'Union Square' } })
+          .setLngLat(CENTER)
+          .addTo(map);
+      });
+
+      map.on('error', (event) => {
+        console.error('Map error', event.error);
+        if (!loaded) {
+          setStatus('error');
+        }
+      });
+    } catch (err) {
+      console.error(err);
+      setStatus('error');
+    }
 
     // Remove the map when the component unmounts.
-    return () => map.remove();
+    return () => map?.remove();
   }, []);
 
   return (
@@ -234,7 +247,8 @@ class MapActivity : AppCompatActivity() {
             map.cameraPosition = CameraPosition.Builder().target(center).zoom(14.0).build()
 
             map.setStyle(styleURL) { loadedStyle ->
-                val markerDrawable = ResourcesCompat.getDrawable(resources, R.drawable.default_marker, null)!!
+                val markerDrawable = ResourcesCompat.getDrawable(resources, R.drawable.default_marker, null)
+                    ?: return@setStyle
                 loadedStyle.addImage("radar-marker", markerDrawable.toBitmap())
 
                 val symbolManager = SymbolManager(mapView, map, loadedStyle)
@@ -312,13 +326,11 @@ export default function RadarMap() {
 
 </CodeGroup>
 
-## Prerequisites
+## Build the map
 
-- A publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code.
-- **Web**: A browser with WebGL. The examples use `radar-sdk-js` 5.3.0 and `@radarlabs/plugin-maps` 1.2.0. The plugin requires `radar-sdk-js` 5.1.0 or later.
-- **Native**: MapLibre Native or the Radar React Native SDK. See [Compatibility](#compatibility).
+Load the SDK and stylesheet, size the map container, initialize the map, add a marker, and handle load errors.
 
-## Load the SDK and stylesheet
+### Load the SDK and stylesheet
 
 Maps are a plugin to the web SDK. With script tags, load the stylesheet, the core SDK, and the plugin, in that order, as the JavaScript tab does. The plugin script registers itself and bundles MapLibre GL JS.
 
@@ -330,43 +342,29 @@ npm install radar-sdk-js @radarlabs/plugin-maps maplibre-gl
 
 Then import the plugin stylesheet and register the plugin before you use `Radar.ui`, as the React tab does. Without the stylesheet, controls, markers, and popups are mispositioned.
 
-## Size the container
+### Size the container
 
 Give the map container an explicit width and height. A container with no height renders nothing. If the container changes size later, call `map.resize()`.
 
-## Create a map
+### Create a map
 
-Call `Radar.initialize()` with your publishable key, then pass the container's ID or element to `Radar.ui.map()`. Coordinates are `[longitude, latitude]`. Swapping them is the most common cause of a marker in the wrong place.
+Call `Radar.initialize()` with your publishable key, then pass `container`, `style` (default `radar-default-v1`), `center` in `[longitude, latitude]` order, and `zoom` to `Radar.ui.map()`. Swapping longitude and latitude is the most common cause of a misplaced marker.
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `container` | None | Required. The element ID or element to render into. |
-| `style` | `radar-default-v1` | A [style](#styles) name, a custom style ID, a style URL, or a MapLibre style object. |
-| `center` | Estimated from the client's IP address | The initial center. The IP estimate is approximate. |
-| `zoom` | Set by the style | The initial zoom level. Higher numbers are closer. |
-| `language` | None | Label language: a code such as `en`, or `local` for the browser's language. |
-| `showZoomControls` | `true` | Whether to show the zoom buttons. |
+`Radar.ui.map()` returns a MapLibre GL JS [`Map`](https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/), so all MapLibre options (except `transformRequest`), methods, and events work on it. Call `map.remove()` when a single-page app view unmounts. For every option, see [Web SDK map options](/sdk/web#map-options-and-functions).
 
-`Radar.ui.map()` returns a MapLibre GL JS [`Map`](https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/), so it also accepts any MapLibre [MapOptions](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/) except `transformRequest`, and every MapLibre method and event works on it. In a single-page app, call `map.remove()` when the view unmounts.
+### Add a marker
 
-## Add a marker
+Add markers inside the `load` handler. `Radar.ui.marker()` returns a MapLibre [`Marker`](https://maplibre.org/maplibre-gl-js/docs/API/classes/Marker/); position it with `setLngLat()` and call `addTo(map)`. Customize it with `color` (default `#000257`), `scale`, `url` or `marker` (for custom images, capped at 64 by 64 pixels unless sized), `element`, or `popup`. For other MapLibre behaviors, call marker methods such as `marker.setDraggable(true)`. See [Marker and popup options](/sdk/web#marker-and-popup-options).
 
-The example adds its marker in the `load` handler. `Radar.ui.marker()` returns a MapLibre [`Marker`](https://maplibre.org/maplibre-gl-js/docs/API/classes/Marker/). Position it with `setLngLat()` and add it with `addTo(map)`.
-
-| Option | Description |
-| --- | --- |
-| `color`, `scale` | Color (default `#000257`) and scale (default `1`) of the default marker. |
-| `url`, `marker` | An image URL, or the ID of a marker image uploaded to a [custom style](#custom-styles), with optional `width` and `height`. Without a size, the image is capped at 64 by 64 pixels. |
-| `element` | A DOM element to use as the marker. |
-| `popup` | Options for a [popup](#add-popups) that opens when the marker is selected. |
-
-The plugin forwards only `color`, `element`, and `scale` from MapLibre's marker options. For other MapLibre marker behavior, call the marker's methods, for example `marker.setDraggable(true)`.
-
-## Handle load failure
+### Handle load failure
 
 Show a loading message until `load` fires, and listen for the map's `error` event. That event also fires for a single failed tile, so treat an error as fatal only when it arrives before `load`, as the example does. To retry, call `map.remove()` and create the map again. The native tabs use `mapViewDidFailLoadingMap(_:withError:)` on iOS, `addOnDidFailLoadingMapListener()` on Android, and `onDidFailLoadingMap` on React Native.
 
-## Fit the view to markers
+## Customize the map
+
+Add multi-marker fitting, popups, built-in or custom styles, polygons, routes, or static map images.
+
+### Fit the view to markers
 
 `map.fitToMarkers()` centers and zooms the map so every marker is visible. It accepts MapLibre fit options such as `padding` and `maxZoom`.
 
@@ -382,7 +380,7 @@ map.fitToMarkers({ maxZoom: 15, padding: 60 });
 
 `map.getMarkers()` returns the markers on the map and `map.clearMarkers()` removes them.
 
-## Add popups
+### Add popups
 
 Attach a popup to a marker with the marker's `popup` option, or create a standalone one with `Radar.ui.popup()`. Set its content with `text`, `html`, or `element`. Popups also accept MapLibre popup options.
 
@@ -396,7 +394,7 @@ Radar.ui.popup({ text: 'Flatiron' })
   `html` is inserted as markup. If any part of the content comes from user input or data you don't control, use `text`, or an `element` built with `textContent`.
 </Warning>
 
-## Styles
+### Styles
 
 Pass a style name as the `style` option, or call `map.setStyle()` to switch later.
 
@@ -410,7 +408,7 @@ Pass a style name as the `style` option, or call `map.setStyle()` to switch late
 
 ### Custom styles
 
-To match the map to your brand, open **Maps** > **Styles** in the dashboard, click **Create style**, choose a base style, and edit its layers, colors, fonts, and marker images. When you click **Save**, the confirmation dialog shows the style ID. Pass that ID as the `style` option:
+To match the map to your brand, open **Maps** > **Styles** in the Radar dashboard, click **Create style**, choose a base style, and edit layers, colors, fonts, and marker images. When you click **Save**, copy the style ID and pass it as `style`:
 
 ```javascript
 const map = Radar.ui.map({
@@ -421,7 +419,7 @@ const map = Radar.ui.map({
 
 Changes to a style that is already in use are visible to users as soon as you save.
 
-## Display a polygon
+### Display a polygon
 
 Pass a GeoJSON `Polygon` or `MultiPolygon` feature to `map.addPolygon()`. Each feature needs a unique `id`, and adding a second feature with the same ID throws an error.
 
@@ -455,7 +453,7 @@ map.fitToFeatures({ padding: 40 });
 
 `paint` takes `fill-color`, `fill-opacity`, `border-width`, `border-color`, and `border-opacity`. Remove a feature with `feature.remove()`, or all of them with `map.clearFeatures()`.
 
-## Display a route
+### Display a route
 
 Add a GeoJSON `LineString` with `map.addLine()`, or an encoded polyline with `map.addPolyline()`. With `geometry: 'linestring'`, each route from `Radar.distance()` has a `geometry` you can pass to `addLine()`:
 
@@ -475,7 +473,7 @@ if (routes.car && routes.car.geometry) {
 }
 ```
 
-## Static maps
+### Static maps
 
 A static map is an image that Radar renders from a URL, for emails, receipts, and other places where you can't run a map library. The key goes in the `publishableKey` query parameter.
 
@@ -526,7 +524,7 @@ Add [MapLibre Native for iOS](https://maplibre.org/maplibre-native/ios/latest/do
 
 Add [MapLibre Native for Android](https://maplibre.org/maplibre-native/android/examples/getting-started/) to your app's dependencies. The annotation plugin is needed only for markers.
 
-```groovy build.gradle
+```gradle build.gradle
 dependencies {
     implementation 'org.maplibre.gl:android-sdk:11.0.0'
     implementation 'org.maplibre.gl:android-plugin-annotation-v9:3.0.0' // Optional, for markers.
@@ -585,11 +583,15 @@ class RadarMapsDemo extends StatelessWidget {
 }
 ```
 
-## Coverage
+### Coverage
 
 Radar map data comes from [OpenStreetMap](https://www.openstreetmap.org). Maps coverage is rated great for consumer and logistics use cases in the US, Canada, and the UK. In other countries it is rated great for consumer use cases, such as store locators, and good for logistics use cases, such as delivery.
 
-## Handle results and errors
+## Go to production
+
+Handle load and tile errors cleanly, verify key failures in Test, and run through the launch checklist.
+
+### Handle results and errors
 
 | Signal | What it means | What to do |
 | --- | --- | --- |
@@ -600,14 +602,14 @@ Radar map data comes from [OpenStreetMap](https://www.openstreetmap.org). Maps c
 | `Radar.ui` is undefined | The maps plugin isn't registered, or its script didn't load. | Register the plugin, or load its script after the core SDK. |
 | Empty area, no error | The container has no height. | Give the container an explicit size. |
 
-## Test the integration
+### Test the integration
 
 - **Passing case**: Load the page with a Test publishable key. The loading message disappears, the map renders, and selecting the marker opens its popup.
 - **Failing case**: Replace the key with `prj_test_pk_invalid` and reload. Your error message appears in place of a blank area.
 
-For more, see [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
+See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
-## Production checklist
+### Production checklist
 
 - [ ] The page uses a Live publishable key from configuration, not a secret key or a hard-coded Test key.
 - [ ] SDK and plugin versions are pinned.
@@ -616,10 +618,11 @@ For more, see [Test, troubleshoot, and go live](/fundamentals/testing-and-launch
 - [ ] The Radar logo and map attribution are visible.
 - [ ] Popup content built from your data uses `text` or DOM elements, not unescaped `html`.
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Add an interactive Radar map to this repository.
 
@@ -634,6 +637,7 @@ Constraints:
 Add tests for: the map loads and shows markers from the application's own data; an
 invalid key shows the error state instead of a blank area.
 ```
+</Accordion>
 
 ## See also
 

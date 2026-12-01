@@ -231,7 +231,7 @@ class _ResumeObserver with WidgetsBindingObserver {
 
 <Steps>
   <Step title="Get your Test publishable key">
-    Copy it from the [Settings](https://dashboard.radar.com/settings) page. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+    Copy it from the [Settings](https://dashboard.radar.com/settings) page of the Radar dashboard. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
   </Step>
   <Step title="Create a geofence around a place you can test">
     On the [Geofences](https://dashboard.radar.com/geofencing/geofences) page, with the environment set to **Test**, click **Create**, search for your current address, and select **circle**. Enter the tag `store` and the external ID `store-42`, then click **Create**. Make the circle large enough to contain the spot where you test, because indoors a phone's reported location can be tens of meters off.
@@ -281,7 +281,7 @@ Read current state (`user.geofences`, `user.place`, `user.beacons`, and `user.tr
 | What they represent | Locations you define: your stores, venues, or job sites. | Places from Radar's dataset, grouped by chain (such as `starbucks`) and category (such as `airport`). |
 | How you set them up | Create or import them. | Turn on Places and choose chains and categories. |
 | User context | `user.geofences`, a list. | `user.place`, one place. |
-| Events | `user.entered_geofence`, `user.exited_geofence`, `user.dwelled_in_geofence` | `user.entered_place`, `user.exited_place` |
+| Events | `user.entered_geofence`, `user.exited_geofence`, and `user.dwelled_in_geofence`. | `user.entered_place` and `user.exited_place`. |
 
 Use custom geofences for locations you operate, and Places for locations you don't, such as partner venues or airports.
 

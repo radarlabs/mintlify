@@ -1,10 +1,16 @@
 ---
 title: "Detect geofence events and place visits"
 sidebarTitle: "Geofence events and place visits"
-description: "Import your locations as geofences, turn on Places, read the user's current location context, receive entry, exit, and dwell events, send them to other systems, and log conversions."
+description: "Import geofences, turn on Places, read location context on open, handle entry, exit, and dwell events, send webhooks, and log conversions."
 ---
 
 By the end of this guide, your app will show the right experience when it opens at one of your locations, Radar will generate events as the user arrives and leaves, and your backend or messaging platform will receive them.
+
+## Prerequisites
+
+- A Radar project and its Test publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- The Radar SDK for [iOS](/sdk/ios), [Android](/sdk/android), [web](/sdk/web), [React Native](/sdk/react-native), or [Flutter](/sdk/flutter). On iOS and Android, initialize it in `AppDelegate` or `Application.onCreate()`, because the operating system can launch your app in the background.
+- A stable user ID for `Radar.setUserId()`. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
 
 ## Complete example
 
@@ -408,41 +414,23 @@ The web SDK has no background tracking. On the web, read current state as in [Sh
 }
 ```
 
-## Prerequisites
-
-- A Radar project and its Test publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
-- The Radar SDK for [iOS](/sdk/ios), [Android](/sdk/android), [web](/sdk/web), [React Native](/sdk/react-native), or [Flutter](/sdk/flutter). On iOS and Android, initialize it in `AppDelegate` or `Application.onCreate()`, because the operating system can launch your app in the background.
-- A stable user ID for `Radar.setUserId()`. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
-
 ## Create geofences
 
-A geofence is identified by its `tag` (a group you choose, such as `store`) and its `externalId` (your ID for the location, such as `store-42`). Every import path upserts on that pair, so to change a location, send it again. Geofences live in one environment: import into Test while you build, then into Live.
+A geofence is identified by its `tag` (a group such as `store`) and `externalId` (your ID such as `store-42`). Every import path upserts on that pair. Geofences are separate per environment, so import into Test while building, then into Live.
 
-To create a few geofences by hand, open the [Geofences](https://dashboard.radar.com/geofencing/geofences) page and click **Create**. For "near the store" messages, add a second, larger geofence with the same `externalId` and a different tag, such as `nearby`. Put per-location flags, such as `"curbside": true`, in `metadata`, which Radar returns with every event.
+To create a few geofences manually, open the [Geofences](https://dashboard.radar.com/geofencing/geofences) page in the Radar dashboard and click **Create**. For "near the store" triggers, add a second, larger geofence with the same `externalId` and another tag such as `nearby`. Store per-location flags such as `"curbside": true` in `metadata` so Radar returns them on every event.
 
 ### CSV import
 
-On the Geofences page, click **Import** and select a CSV file with a header row. The [import history](https://dashboard.radar.com/geofencing/geofences/imports) page shows the error for each row that failed.
-
-| Column | Description |
-| --- | --- |
-| `description` | A display name, such as `Store 42`. |
-| `tag` | A group, such as `store`. |
-| `externalId` | Your ID for the location. Unique within the tag. |
-| `type` | `circle`, `polygon`, or `isochrone`. |
-| `coordinates` | The center as `[longitude,latitude]`, or a closed ring of points for a `polygon`. Required unless `address` is set. |
-| `address` | An address for Radar to geocode as the center. Required unless `coordinates` is set. |
-| `radius` | For `circle`, the radius in meters, from `10` to `10000`. |
-
-Optional columns, such as `enabled`, `metadata`, `operatingHours`, `stopDetection`, and `dwellThreshold`, match the body parameters of [Upsert a geofence](/api/geofences#upsert-a-geofence). In a CSV, `metadata` is a JSON string.
+On the Geofences page, click **Import** and select a CSV file with a header row. Check row errors on the [import history](https://dashboard.radar.com/geofencing/geofences/imports) page. Required columns are `description`, `tag`, `externalId`, `type` (`circle`, `polygon`, or `isochrone`), `coordinates` or `address`, and `radius` (10 to 10,000 meters for circles). Optional columns (`enabled`, `metadata`, `operatingHours`, `stopDetection`, `dwellThreshold`) match [CSV import columns](/api/geofences#csv-import-columns).
 
 <Note>
-  Longitude comes before latitude in `coordinates`. A swapped pair imports without errors but puts the geofence in the wrong place.
+  Longitude comes before latitude in `coordinates`. Swapped coordinates import without errors but place the geofence in the wrong location.
 </Note>
 
-This example imports two circles, a polygon, and a store located by address:
+This CSV imports two circles, a polygon, and a store geocoded from an address:
 
-```text
+```csv
 description,tag,externalId,type,radius,coordinates,address,enabled,metadata
 "Store 42",store,store-42,circle,100,"[-73.975363,40.783826]",,true,"{""curbside"":true}"
 "Near Store 42",nearby,store-42,circle,1000,"[-73.975363,40.783826]",,true,"{""curbside"":true}"
@@ -452,48 +440,57 @@ description,tag,externalId,type,radius,coordinates,address,enabled,metadata
 
 ### API
 
-Call the upsert endpoint from your backend, with a secret key, when a location is created, changed, or closed.
+Upsert geofences from your backend with a secret key whenever a location is added, updated, or closed:
 
 ```bash
 curl "https://api.radar.io/v1/geofences/store/store-42" \
   -X PUT \
-  -H "Authorization: prj_test_sk_..." \
+  -H "Authorization: $RADAR_SECRET_KEY" \
   -d "description=Store 42" \
   -d "type=circle" \
   -d "coordinates=[-73.975363,40.783826]" \
   -d "radius=100"
 ```
 
-To stop a closed location from generating events without deleting it, send `enabled=false`. For every field, see the [Geofences API](/api/geofences).
+Send `enabled=false` to pause a closed location without deleting it. See the [Geofences API](/api/geofences).
 
 ### Geofence sync
 
-Geofence sync reads a CSV with the same columns from a location you control and upserts its rows once a night.
+Geofence sync pulls a CSV with the same columns and upserts its rows nightly.
 
-1. On the [Integrations](https://dashboard.radar.com/integrations) page, find **Geofence Sync** and set **Enabled** to **Yes**.
-2. Enter a **Notification Email** for the result of each sync.
-3. Select a **Protocol**: **HTTP** for a CSV at a public URL, or **AWS S3** for a private bucket, with the access key of an IAM user that has `GetObject` permission.
-4. Enter a file for Test, for Live, or for both, and click **Save and Sync**. Radar syncs once immediately, then nightly.
+<Steps>
+  <Step title="Enable Geofence Sync">
+    On the [Integrations](https://dashboard.radar.com/integrations) page, find **Geofence Sync** and select **Yes** for **Enabled**.
+  </Step>
+  <Step title="Set notifications and source protocol">
+    Enter a **Notification Email** and select **HTTP** (public CSV URL) or **AWS S3** (private bucket using an IAM key with `GetObject` permission).
+  </Step>
+  <Step title="Save and run the initial sync">
+    Enter the Test or Live file path and click **Save and Sync**. Radar syncs immediately, then nightly.
+  </Step>
+</Steps>
 
 <Note>
   Sync and import both upsert. Rows missing from the file aren't deleted.
 </Note>
 
-To retire a location, keep its row and set `enabled` to `false`, or delete the geofence.
+To retire a location, keep its row with `enabled` set to `false`, or delete it.
 
-## Enable Places
+## Track geofences and places
 
-Places detects visits to places in Radar's dataset by chain (such as `starbucks`) and category (such as `airport`), with no geofence for each one. In the **Places** section of the [Settings](https://dashboard.radar.com/settings) page, turn on `user.entered_place` and `user.exited_place` under **Event types**, add [chain](/places/chains) slugs under **Chains** and [categories](/places/categories) under **Categories**, and save.
+Enable optional place detection, start tracking with the right permission level, and listen for entry, exit, and dwell events.
 
-`user.place` is a single place, so branch on `place.chain.slug` or a category. Place matching, which must be enabled for your project, links a geofence to a Radar place through `placeId`, so that a circle takes the place's center and shape.
+### Enable Places
 
-## Request permissions and start tracking
+Places detects visits to points of interest in Radar's dataset by chain (such as `starbucks`) and category (such as `airport`). Under **Places** on the [Settings](https://dashboard.radar.com/settings) page, turn on `user.entered_place` and `user.exited_place`, add [chains](/places/chains) and [categories](/places/categories), and save. `user.place` is a single place, so branch on `place.chain.slug` or `place.categories`. For place matching on imported geofences, see [Place matching](/api/geofences#place-matching).
+
+### Request permissions and start tracking
 
 Foreground permission is enough for `Radar.trackOnce()` on open and resume. Events while the app is closed need background permission and `Radar.startTracking()` with the responsive preset, called only after background access is granted. See [Understand foreground and background location permissions](/fundamentals/location-permissions) and [Tracking options](/sdk/tracking).
 
 On iOS, the responsive preset needs the **Location updates** and **Background fetch** background modes. Don't use the continuous preset for geofence detection. It is meant for [trips](/geofencing/trips), and on Android it runs a foreground service, which Google Play doesn't accept for geofencing alone.
 
-## Receive events in the app
+### Receive events in the app
 
 `trackOnce()` returns the events generated by that one update. To receive every event, including those generated in the background, register a delegate on iOS or a receiver on Android at app startup. In Flutter, the listener runs only while the Flutter engine is running.
 
@@ -509,7 +506,11 @@ Turn geofence event types on or off in the **Geofences** section of the Settings
 
 Radar generates an event when the location update that crosses the boundary arrives: immediately in the foreground, and within the preset's update interval in the background, or later when the operating system delays updates. Check `createdAt`, the time the location was recorded on the device, before a time-sensitive action.
 
-## Show an on-premise experience
+## Build on geofence events
+
+Add in-app on-premise experiences, location-triggered messaging, and conversion attribution once events are flowing.
+
+### Show an on-premise experience
 
 Drive anything the app shows only while the user is at a location, such as a store mode, from current state. Call `Radar.trackOnce()` each time the app opens or returns to the foreground and read `user.geofences` and `user.place`. This covers a user who is already inside when the app opens, when Radar generates no new entry event.
 
@@ -536,7 +537,7 @@ async function refreshStoreMode() {
 }
 ```
 
-## Send location-triggered messages
+### Send location-triggered messages
 
 Radar sends events and user attributes server-to-server, so the system that sends the message knows who (`user.userId`), what (`event.type`), and where (the geofence `tag`, `externalId`, and `metadata`, or `place.chain.slug`). Turn on a native integration, such as [Braze](/integrations/braze), or create a webhook to an HTTPS endpoint you control when your backend decides what to send. A webhook handler verifies the request, returns `2xx` quickly, and deduplicates on `event._id`. See [Integrations](/integrations/integrations) and [Webhooks](/integrations/webhooks). The ID you pass to `Radar.setUserId()` must match the messaging platform's ID for the same person.
 
@@ -544,7 +545,11 @@ Radar sends events and user attributes server-to-server, so the system that send
 
 Radar can also send the notification or in-app message itself, from campaigns you create on the [Campaigns](https://dashboard.radar.com/geofencing/campaigns) page. The SDK shows an event-based notification as a local notification, so it needs notification permission and no push credentials. To attribute app opens to a campaign on iOS, set `autoLogNotificationConversions` in the [initialization options](/sdk/ios#initialization-options). For React Native or Expo, see [Set up campaign notifications](/sdk/react-native#set-up-campaign-notifications). For campaign types, targeting, scheduling, and frequency capping, see [Campaigns](/geofencing/campaigns).
 
-## Log conversions
+### Log conversions
+
+<Info>
+  Custom conversions are available on the [Enterprise plan](https://radar.com/pricing).
+</Info>
 
 A conversion records a business action, such as an order, together with where the user was.
 
@@ -553,7 +558,6 @@ A conversion records a business action, such as an order, together with where th
 ```swift Swift
 import RadarSDK
 
-// With revenue and metadata
 Radar.logConversion(
     name: "order_placed",
     revenue: NSNumber(value: 24.50),
@@ -563,9 +567,6 @@ Radar.logConversion(
         print("logConversion failed: \(Radar.stringForStatus(status))")
     }
 }
-
-// Without revenue
-Radar.logConversion(name: "sign_up", metadata: nil) { status, event in }
 ```
 
 ```kotlin Kotlin
@@ -573,7 +574,6 @@ import android.util.Log
 import io.radar.sdk.Radar
 import org.json.JSONObject
 
-// With revenue and metadata
 val metadata = JSONObject()
     .put("orderId", "order-1001")
     .put("fulfillment", "pickup")
@@ -583,36 +583,59 @@ Radar.logConversion("order_placed", 24.50, metadata) { status, event ->
         Log.w("Radar", "logConversion failed: $status")
     }
 }
-
-// Without revenue
-Radar.logConversion("sign_up", null) { status, event -> }
 ```
 
 ```javascript JavaScript
 import Radar from 'radar-sdk-js';
 
-await Radar.logConversion({
-  name: 'order_placed',
-  revenue: 24.5,
-  metadata: { orderId: 'order-1001', fulfillment: 'pickup' },
-});
+try {
+  await Radar.logConversion({
+    name: 'order_placed',
+    revenue: 24.5,
+    metadata: { orderId: 'order-1001', fulfillment: 'pickup' },
+  });
+} catch (err) {
+  console.warn('logConversion failed', err.status);
+}
 ```
 
 ```javascript React Native
 import Radar from 'react-native-radar';
 
-await Radar.logConversion({
+try {
+  await Radar.logConversion({
+    name: 'order_placed',
+    revenue: 24.5,
+    metadata: { orderId: 'order-1001', fulfillment: 'pickup' },
+  });
+} catch (err) {
+  console.warn('logConversion failed', err.code);
+}
+```
+
+```dart Flutter
+import 'package:flutter/foundation.dart';
+import 'package:flutter_radar/flutter_radar.dart';
+
+final res = await Radar.logConversion(
   name: 'order_placed',
-  revenue: 24.5,
-  metadata: { orderId: 'order-1001', fulfillment: 'pickup' },
-});
+  revenue: 24.50,
+  metadata: {'orderId': 'order-1001', 'fulfillment': 'pickup'},
+);
+if (res?['status'] != 'SUCCESS') {
+  debugPrint('logConversion failed: ${res?['status'] ?? res?['error']}');
+}
 ```
 
 </CodeGroup>
 
 `revenue` and `metadata` are optional. Radar attaches the geofences, place, and regions from the user's latest location update, and the conversion appears on the [Events](https://dashboard.radar.com/geofencing/events) page. To log one from your backend, see [Log a conversion](/api/events#log-a-conversion).
 
-## Handle results and errors
+## Go to production
+
+Handle permission and location errors gracefully, verify entry and fallback flows in Test, and run through the launch checklist.
+
+### Handle results and errors
 
 | Result | Meaning | What to do |
 | --- | --- | --- |
@@ -622,24 +645,25 @@ await Radar.logConversion({
 | Success with empty `geofences` on site | No geofence matched. | Check the environment, that the geofence is enabled, and the location accuracy against the geofence size. |
 | No events while the app is closed | Background tracking isn't running. | Confirm background permission, `Radar.isTracking()`, and the iOS background modes. After a force-quit, updates resume when the user opens the app. |
 
-## Test the integration
+### Test the integration
 
 - **Passing case**: Stand inside a Test geofence, or simulate a location inside it on the [Simulator](https://dashboard.radar.com/geofencing/simulate) page, and cold-start the app. The on-premise experience appears, and `user.entered_geofence` reaches your webhook.
 - **Failing case**: Deny location permission and open the app. The default experience appears, with no repeated prompt.
 
 See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
-## Production checklist
+### Production checklist
 
 - [ ] Release builds use the Live publishable key, and the secret key exists only on your backend.
 - [ ] Geofences, Places, event types, and integrations are set up in Live, and a sync or API update keeps geofences current.
 - [ ] Tracking starts only after background permission is granted, with the responsive or efficient preset.
 - [ ] The webhook handler verifies requests and deduplicates on `event._id`.
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Implement Radar geofence and place detection in this repository.
 Read https://docs.radar.com/geofencing/geofences-and-places.md, the SDK
@@ -654,6 +678,7 @@ Add tests for: opening inside a geofence, opening outside any geofence, a
 permissions error from trackOnce, and entry and exit events reaching the handler.
 Report changed files, test results, and the dashboard setup I still need to do.
 ```
+</Accordion>
 
 ## See also
 

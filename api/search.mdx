@@ -238,10 +238,10 @@ A `200` response contains `meta` and `geofences`, an array of geofence objects. 
 | `externalId` | string | An external ID for the geofence that maps to your internal database. |
 | `description` | string | A description for the geofence. |
 | `metadata` | object | The custom key-value pairs for the geofence. |
-| `geometryCenter` | object | The center of the geofence as a GeoJSON `Point`. Coordinates are in `[longitude, latitude]` order. |
+| `geometryCenter` | GeoJSON geometry | The center of the geofence as a GeoJSON `Point`. Coordinates are in `[longitude, latitude]` order. |
 | `geometryRadius` | number | The radius in meters for type `circle`, or the approximate radius for type `polygon`. |
 | `operatingHours` | object | The operating hours of the geofence, if set. |
-| `geometry` | object | The geofence geometry as a GeoJSON `Polygon`. Omitted when `includeGeometry` is `false`. |
+| `geometry` | GeoJSON geometry | The geofence geometry as a GeoJSON `Polygon`. Omitted when `includeGeometry` is `false`. |
 
 If Radar adjusts your request, for example by capping `limit` or raising `radius`, the response is still `200`, and `meta.message` can describe the adjustment with `meta.level` set to `warning`.
 
@@ -337,7 +337,7 @@ A `200` response contains `meta` and `places`, an array of place objects:
 | `chain.externalId` | string | The mapped ID for the chain, if your project has a chain mapping. |
 | `chain.metadata` | object | The chain metadata configured for your project, if any. |
 | `categories` | array of strings | The categories of the place. |
-| `location` | object | The location of the place as a GeoJSON `Point`. Coordinates are in `[longitude, latitude]` order. |
+| `location` | GeoJSON geometry | The location of the place as a GeoJSON `Point`. Coordinates are in `[longitude, latitude]` order. |
 
 ### Example
 

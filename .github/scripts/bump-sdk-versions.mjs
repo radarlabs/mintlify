@@ -25,7 +25,7 @@
 // A repo that can't be read (private/404/rate-limited) is skipped with a
 // warning rather than failing the whole run.
 
-import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
 
 const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
 
@@ -100,8 +100,7 @@ if (ios) {
     label: "iOS Swift Package Manager range",
     files: [
       "sdk/ios.mdx",
-      "geofencing/fraud.mdx",
-      "tutorials/building-a-delivery-tracking-app.mdx",
+      "sdk/fraud.mdx",
     ],
     re: /(radar-sdk-ios-spm\.git", ")\d+\.\d+\.\d+("\.\.<")\d+\.\d+\.\d+(")/g,
     to: `$1${full(ios)}$2${nextMinor(ios)}$3`,
@@ -112,7 +111,7 @@ if (android) {
   // Android pins the minor with a ".+" wildcard so new patches are absorbed.
   rules.push({
     label: "Android Gradle (io.radar:sdk minor pin)",
-    files: ["sdk/android.mdx", "geofencing/fraud.mdx"],
+    files: ["sdk/android.mdx", "sdk/fraud.mdx"],
     re: /(implementation 'io\.radar:sdk:)\d+\.\d+\.\+(')/g,
     to: `$1${android[0]}.${android[1]}.+$2`,
   });
@@ -121,7 +120,7 @@ if (android) {
 if (iosFraud) {
   rules.push({
     label: "iOS fraud plugin SPM range",
-    files: ["geofencing/fraud.mdx"],
+    files: ["sdk/fraud.mdx"],
     re: /(radar-sdk-ios-fraud-spm\.git", ")\d+\.\d+\.\d+("\.\.<")\d+\.\d+\.\d+(")/g,
     to: `$1${full(iosFraud)}$2${nextMinor(iosFraud)}$3`,
   });
@@ -130,7 +129,7 @@ if (iosFraud) {
 if (flutter) {
   rules.push({
     label: "Flutter pubspec (flutter_radar)",
-    files: ["sdk/flutter.mdx", "tutorials/displaying-radar-maps-with-flutter.mdx"],
+    files: ["sdk/flutter.mdx"],
     re: /(flutter_radar: \^)\d+\.\d+\.\d+/g,
     to: `$1${full(flutter)}`,
   });
@@ -146,12 +145,11 @@ if (webjs) {
       label: "Web SDK CDN <script> tag",
       files: [
         "sdk/web.mdx",
-        "geofencing/fraud.mdx",
+        "sdk/fraud.mdx",
+        "maps/overview.mdx",
         "maps/maps.mdx",
-        "maps/autocomplete.mdx",
-        "tutorials/building-a-web-store-locator.mdx",
-        "tutorials/building-an-on-premise-mode.mdx",
-        "tutorials/localizing-a-website-based-on-current-country-or-city.mdx",
+        "maps/store-locators.mdx",
+        "maps/addresses.mdx",
       ],
       re: /(js\.radar\.com\/v)\d+\.\d+\.\d+(\/radar\.min\.js)/g,
       to: `$1${full(webjs)}$2`,
@@ -172,6 +170,10 @@ for (const rule of rules) {
 
 let changed = false;
 for (const [file, fileRules] of byFile) {
+  if (!existsSync(file)) {
+    console.error(`WARN: ${file} does not exist; skipping it.`);
+    continue;
+  }
   const before = readFileSync(file, "utf8");
   let after = before;
   for (const { label, re, to } of fileRules) {

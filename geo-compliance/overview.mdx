@@ -170,7 +170,7 @@ async function check(reason) {
     if (token?.passed) {
       await sendTokenToBackend(token.token);
     } else {
-      showFailure();
+      showFailure(token?.failureReasons ?? []);
     }
   } catch (err) {
     showCheckError(err);
@@ -269,7 +269,8 @@ app.post('/api/wagers', requireSession, async (req, res) => {
     return res.status(401).json({ error: 'invalid_geolocation_token' });
   }
 
-  if (payload.user?.userId !== req.session.userId || payload.product !== 'sportsbook') {
+  const isLive = process.env.NODE_ENV !== 'production' || payload.user?.live === true;
+  if (payload.user?.userId !== req.session.userId || payload.product !== 'sportsbook' || !isLive) {
     return res.status(401).json({ error: 'invalid_geolocation_token' });
   }
 
@@ -304,8 +305,9 @@ def place_wager():
     except jwt.InvalidTokenError:
         return jsonify(error="invalid_geolocation_token"), 401
 
-    user_id = (payload.get("user") or {}).get("userId")
-    if user_id != session["user_id"] or payload.get("product") != "sportsbook":
+    user = payload.get("user") or {}
+    is_live = os.environ.get("FLASK_ENV") != "production" or user.get("live") is True
+    if user.get("userId") != session["user_id"] or payload.get("product") != "sportsbook" or not is_live:
         return jsonify(error="invalid_geolocation_token"), 401
 
     if payload.get("passed") is not True:

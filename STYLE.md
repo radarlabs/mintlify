@@ -79,21 +79,19 @@ description: "Start, update, and complete trips to power pickup, delivery, and w
 
 ### Implementation guides
 
-The product guides use these `##` sections, in this order.
+The product guides group content into a short list of `##` phases, with individual tasks and options nested as `###` headings underneath so the table of contents stays scannable.
 
 | Order | Heading | Contents | Size |
 | --- | --- | --- | --- |
-| 1 | (opening, no heading) | What works at the end, in the future tense. One idea per sentence. | 1 to 3 sentences |
-| 2 | Complete example | The whole implementation, one tab per platform. See [Complete examples](#complete-examples). | 1 sentence plus code |
-| 3 | Prerequisites | What the reader needs first. | 3 to 5 bullets |
-| 4 | Task headings | Four to six steps in the order the reader does them, each explaining one part of the complete example. | About 150 words each |
-| 5 | Handle results and errors | One table: result or error, what it means, what to do. | 8 rows at most |
-| 6 | Test the integration | One passing case and one failing case, with a link to [Test, troubleshoot, and go live](/fundamentals/testing-and-launch). | About 150 words |
-| 7 | Production checklist | A task list (`- [ ]`). | 6 items at most |
-| 8 | Build with an agent | The copyable prompt. See [Agent prompts](#agent-prompts). | 12 lines at most |
-| 9 | See also | Reference and related guides. | 6 links at most |
+| 1 | (opening, no heading) | What works at the end, in the future tense. One idea per sentence. Include a live demo, jump table, or short Mermaid sequence diagram when it clarifies the flow. | 1 to 3 sentences |
+| 2 | `## Prerequisites` | What the reader needs first, before reading code. | 3 to 5 bullets |
+| 3 | `## Complete example` | The whole implementation, one tab per platform. See [Complete examples](#complete-examples). | 1 sentence plus code |
+| 4 | Core implementation phase (`##`) | One domain-named `##` (such as `Build the map` or `Implement location verification`) containing the 3 to 6 required `###` task steps in order. | About 150 words per step |
+| 5 | Optional extensions phase (`##`) | Optional. One or two `##` phases (such as `Customize the map`, `Deployment options`, or `Compatibility`) grouping optional features and platform variants as `###` headings. | As needed within page budget |
+| 6 | `## Go to production` | Groups `### Handle results and errors` (<=8 rows), `### Test the integration` (passing + failing case), `### Production checklist` (<=6 items), and `### Build with an agent` (prompt in a collapsed `<Accordion title="Copy agent prompt">`, <=12 lines). | About 350 words |
+| 7 | `## See also` | Reference and related guides. | 6 links at most |
 
-There is no "How it works" section. If the reader needs to know who does what, say it in the opening or in the step where it matters.
+There is no "How it works" section. If the reader needs to know who does what, say it in the opening, in a short sequence diagram, or in the step where it matters.
 
 Name task headings for the task. Don't use generic headings such as "Set up and implement".
 

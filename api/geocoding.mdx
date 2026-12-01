@@ -26,7 +26,7 @@ Forward geocode, reverse geocode, IP geocode, and [Autocomplete](/api/search#aut
 | --- | --- | --- |
 | `latitude` | number | The latitude of the address. |
 | `longitude` | number | The longitude of the address. |
-| `geometry` | object | The location as a GeoJSON `Point`. Coordinates are in `[longitude, latitude]` order. |
+| `geometry` | GeoJSON geometry | The location as a GeoJSON `Point`. Coordinates are in `[longitude, latitude]` order. |
 | `formattedAddress` | string | The full address formatted as one display string. |
 | `addressLabel` | string | The first line of the address, for example `20 Jay St`. |
 | `placeLabel` | string | The place name, for results in the `place` layer. |
@@ -50,7 +50,7 @@ Forward geocode, reverse geocode, IP geocode, and [Autocomplete](/api/search#aut
 | `timeZone.id` | string | The IANA time zone ID, for example `America/New_York`. |
 | `timeZone.name` | string | The display name of the time zone. |
 | `timeZone.code` | string | The time zone abbreviation, for example `EDT`. |
-| `timeZone.currentTime` | string | The current local time as an ISO 8601 string. |
+| `timeZone.currentTime` | ISO 8601 string | The current local time as an ISO 8601 string. |
 | `timeZone.utcOffset` | number | The offset from UTC, in seconds. |
 | `timeZone.dstOffset` | number | The daylight saving time offset, in seconds. |
 

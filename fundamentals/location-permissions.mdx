@@ -1,29 +1,29 @@
 ---
 title: "Understand foreground and background location permissions"
 sidebarTitle: "Location permissions"
-description: "Choose the location permission each Radar feature needs on iOS, Android, and the web, request it in the right order, and handle denial, revocation, and active trips."
+description: "Choose the location permission each Radar feature needs on iOS, Android, and web, request it in order, and handle denial and active trips."
 ---
 
-By the end of this page, you will know which location permission each Radar feature needs, how to request it in a way each platform accepts, and how to keep your app or site working when the user says no.
+By the end of this page, you will know which location permission each Radar feature needs, how to request it in the order each platform enforces, and how to handle denial, revocation, and active trips.
 
 ## Choose permissions by scenario
 
-Request the lowest scope that supports your feature. Foreground means When In Use on iOS, and `ACCESS_FINE_LOCATION` with `ACCESS_COARSE_LOCATION` on Android. Background means Always on iOS, and `ACCESS_BACKGROUND_LOCATION` on Android.
+Request the lowest scope your feature needs. Foreground means When In Use on iOS, and `ACCESS_FINE_LOCATION` with `ACCESS_COARSE_LOCATION` on Android. Background means Always on iOS, and `ACCESS_BACKGROUND_LOCATION` on Android.
 
 | Scenario | iOS | Android |
 | --- | --- | --- |
 | App-open use, for example nearby stores or `Radar.trackOnce()` on launch | Foreground. Add `NSLocationWhenInUseUsageDescription` to `Info.plist`. | Foreground. The Radar SDK manifest already declares both permissions. |
-| Background geofencing or messaging with `Radar.startTracking()` | Foreground, then background. Add `NSLocationAlwaysAndWhenInUseUsageDescription`, and the Location updates and Background fetch background modes if you use the responsive or continuous preset. | Foreground, then background. Add `ACCESS_BACKGROUND_LOCATION` to your manifest. |
+| Background geofencing with `Radar.startTracking()` | Foreground, then background. Add `NSLocationAlwaysAndWhenInUseUsageDescription`, plus **Location updates** and **Background fetch** background modes for responsive or continuous presets. | Foreground, then background. Add `ACCESS_BACKGROUND_LOCATION` to your manifest. |
 | User-started trip, for example pickup or delivery | Foreground, with the same background modes and the background location indicator. | Foreground, with a location foreground service and its notification. |
-| Workforce tracking during a shift | Same as a trip, or background if tracking must start without the worker opening the app. | Same as iOS. |
-| Verification with `Radar.trackVerified()` | Foreground. Reduced accuracy can cause a check to fail its accuracy requirement. | Foreground. Approximate location can cause the same failure. |
-| Beacons | Foreground to range beacons with `Radar.trackOnce()`. Background to monitor them with `Radar.startTracking()`. | The same, plus Bluetooth permissions, including `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` at runtime when you target API level 31 or later. |
+| Workforce tracking during a shift | Same as a trip, or background if tracking starts without opening the app. | Same as iOS. |
+| Verification with `Radar.trackVerified()` | Foreground. Reduced accuracy can fail accuracy checks. | Foreground. Approximate location can fail accuracy checks. |
+| Beacons | Foreground for `Radar.trackOnce()`. Background for `Radar.startTracking()`. | Same, plus Bluetooth permissions, including `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` at runtime on API level 31 or later. |
 
-Without background access, events are generated only while the app is in use. The web has a single permission and no background access. See [Request location on the web](#request-location-on-the-web).
+Without background access, events fire only while the app is open. Browsers have one site permission and no background access. See [Request location on the web](#request-location-on-the-web).
 
 ## Request permissions in order
 
-Request foreground access when the user reaches a location feature. Request background access later, as its own step, and only if a feature needs it. Both platforms deliver the user's choice asynchronously, so start Radar tracking from the callback, not on the line after the request.
+Request foreground access when the user reaches a location feature. Request background access later as a separate step, only if needed. Start Radar tracking from the permission callback, not on the line after the request.
 
 <CodeGroup>
 
@@ -53,7 +53,7 @@ final class LocationPermissionController: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    // Called when the manager is created, when the user answers a prompt,
+    // Runs when the manager is created, when the user answers a prompt,
     // and when the user changes the setting later.
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         switch manager.authorizationStatus {
@@ -65,7 +65,7 @@ final class LocationPermissionController: NSObject, CLLocationManagerDelegate {
             }
         case .denied, .restricted:
             Radar.stopTracking()
-            // Show the foreground-only or no-location experience.
+            // Show the no-location experience.
         case .notDetermined:
             break
         @unknown default:
@@ -163,81 +163,81 @@ Future<bool> requestForeground() async {
 
 </CodeGroup>
 
-For the Flutter background request, see [Flutter SDK](/sdk/flutter). Both platforms enforce the order:
+For the Flutter background request, see [Flutter SDK](/sdk/flutter). Both mobile platforms enforce these rules:
 
-- **Separate requests**: On iOS, request Always only after When In Use is granted. On Android 11 (API level 30) and later, if you request a foreground permission and `ACCESS_BACKGROUND_LOCATION` in the same call, the system ignores the request and grants neither.
-- **Settings on Android**: On Android 11 and later, the background request opens your app's location settings page, where the user chooses **Allow all the time**.
-- **Limited prompts**: On iOS, you can ask to upgrade from When In Use to Always one time. On Android 11 and later, after the user selects **Deny** more than once, the system stops showing the dialog. After that, the only path is the system Settings app.
+- **Separate requests**: On iOS, request Always only after When In Use is granted. On Android 11 (API level 30) and later, requesting foreground and `ACCESS_BACKGROUND_LOCATION` together causes the system to ignore both.
+- **Android settings**: On Android 11 and later, the background request opens your app's location settings where the user selects **Allow all the time**.
+- **Prompt limits**: iOS allows one upgrade prompt from When In Use to Always. Android 11 and later stops showing the dialog after two denials; after that, the user must grant access in system Settings.
 
 ## Request location on the web
 
-A browser has one location permission for each site and no background access, so the web SDK gets a location only while your page is open.
+Browsers have one location permission per site and no background access.
 
-- **The first location call prompts**: There's no separate request method. The browser shows its prompt the first time your page calls a method that reads the device location, such as `Radar.trackOnce()`, or `Radar.fraud.trackVerified()` on the no-download path. Make that call from a user action, such as a button, after your own explanation.
-- **HTTPS is required**: Browsers give a location only to pages served over HTTPS, with an exception for `localhost` during development. Inside an iframe, the embedding page must also set `allow="geolocation"` on the frame.
-- **A block is remembered**: After the user blocks location for your site, the browser doesn't prompt again, and the call fails with `ERROR_PERMISSIONS` (`RadarPermissionsError`). The user has to allow location in the browser's site settings.
-- **The operating system comes first**: Location services must be turned on for the browser in macOS or Windows settings. If they're off, the call fails even when your site is allowed. Desktop browsers estimate location mostly from nearby Wi-Fi networks, so ask the user to keep Wi-Fi on.
+- **Prompt on first call**: There is no separate request method. The browser prompts on the first location call (`Radar.trackOnce()`, or `Radar.fraud.trackVerified()` on the no-download path). Trigger it from a user action after explaining why.
+- **HTTPS required**: Browsers grant location only on HTTPS origins (and `localhost`). Inside an iframe, the parent page must also set `allow="geolocation"`.
+- **Blocked sites**: After a user blocks location, the browser stops prompting and calls fail with `ERROR_PERMISSIONS` (`RadarPermissionsError`) until the user changes site settings.
+- **OS settings**: Location services must be on for the browser in macOS or Windows settings. Desktop browsers rely on nearby Wi-Fi networks, so ask users to keep Wi-Fi on.
 
-Check the current state before you ask, so that you can explain the prompt or show recovery steps:
+Query the current permission state before calling so you can show instructions or recovery steps:
 
 ```javascript
 const permission = await navigator.permissions.query({ name: 'geolocation' });
 
 if (permission.state === 'denied') {
-  // show how to allow location for this site in the browser's settings
+  // Show how to allow location for this site in the browser's settings.
 } else {
-  // 'prompt' or 'granted': explain why you need location, then call from a button click
+  // 'prompt' or 'granted': explain why you need location, then call from a button click.
   try {
     const { user } = await Radar.trackOnce();
   } catch (err) {
     if (err instanceof Radar.errors.RadarPermissionsError) {
-      // the user blocked the prompt
+      // The user blocked the prompt.
     }
   }
 }
 ```
 
-With the Radar Verify companion app, the app gets the location instead of the browser, so the user allows location for Radar Verify in the operating system. See [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path).
+With the Radar Verify companion app, Radar Verify reads the location instead of the browser, so the user grants location to Radar Verify in OS settings. See [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path).
 
 ## Explain the request before the system prompt
 
-The system prompt doesn't say why you need location. Show your own screen first, and trigger the system prompt only when the user chooses to continue. A good screen is:
+Show an in-app screen before triggering the system prompt, and show a separate screen before requesting background access. Make each explanation:
 
-- **Transparent**: It says what location data you collect and how you use it, and links to your privacy policy.
-- **Valuable**: It names the feature the user gets, for example pickup timing or nearby offers.
-- **Timely**: It appears when the user reaches the feature that needs location, not at first launch.
-- **Optional**: It includes a way to decline, and the app keeps working if they do.
+- **Transparent**: State what location data you collect, how you use it, and link to your privacy policy.
+- **Valuable**: Name the feature unlocked, such as pickup timing or nearby offers.
+- **Timely**: Show it when the user reaches the feature, not at first launch.
+- **Optional**: Let the user decline and keep the rest of the app working.
 
-Use a separate screen for background access, shown after foreground access is granted. On iOS, the usage description strings in `Info.plist` appear inside the system prompt, so write them for your users.
+On iOS, your `Info.plist` usage description strings appear directly inside the system dialog.
 
 ## Handle denial, restriction, and revocation
 
-Check the current status every time a location feature starts.
+Check permission status before every location feature runs.
 
 | State | What to do |
 | --- | --- |
-| Denied, or background declined | Keep the app usable. Show which feature is unavailable, and offer a link to Settings only when the user tries to use it. |
-| Restricted on iOS, for example by parental controls | Treat as denied, but don't send the user to Settings. |
-| Revoked or downgraded later | Stop tracking that the new status doesn't allow. iOS calls `locationManagerDidChangeAuthorization(_:)`. On Android, check the permission in `onResume()`. |
-| Blocked in the browser | Show how to allow location for your site in the browser's site settings. The browser won't prompt again. |
-| Approximate location only | Geofence entry and location verification need precise location. Tell the user which feature is limited. |
+| Denied or background declined | Keep the app usable, note which feature is unavailable, and link to Settings only when the user tries that feature. |
+| Restricted on iOS (for example parental controls) | Treat as denied, without sending the user to Settings. |
+| Revoked or downgraded later | Stop tracking the new status doesn't allow. Handle `locationManagerDidChangeAuthorization(_:)` on iOS and check in `onResume()` on Android. |
+| Blocked in browser | Show how to re-enable location in browser site settings. |
+| Approximate location only | Warn that geofence entry and location verification need precise location. |
 
-A tracking or verification call made without location permission returns `ERROR_PERMISSIONS`. Show the no-location experience, and don't retry in a loop.
+A call without permission returns `ERROR_PERMISSIONS`. Show the no-location experience and don't retry in a loop.
 
 ## Keep an active trip tracking with foreground permission
 
-A user who starts a pickup, delivery, or shift has asked for tracking and can see it happening. Both platforms support this with foreground permission and extra configuration. Start the trip while the app is visible.
+Active pickups, deliveries, and shifts work with foreground permission when started while the app is open.
 
 <Tabs>
   <Tab title="iOS">
     1. In Xcode, under **Signing & Capabilities**, add **Background Modes** and turn on **Location updates** and **Background fetch**.
-    2. Track with the continuous preset, which sets the `showBlueBar` tracking option. iOS then shows the background location indicator while your app uses location in the background.
+    2. Use the continuous preset, which sets `showBlueBar` so iOS shows the background location indicator.
 
-    If the user force quits the app, iOS doesn't relaunch an app that has only When In Use authorization.
+    If the user force-quits the app, iOS doesn't relaunch an app with When In Use authorization.
   </Tab>
   <Tab title="Android">
-    1. Use the `CONTINUOUS` preset or set `foregroundServiceEnabled` in your tracking options. The SDK then runs a foreground service with a persistent notification.
-    2. In Android SDK 4.0.0 and later, declare the service and its permission in your app manifest:
+    1. Use the `CONTINUOUS` preset or set `foregroundServiceEnabled` to run a foreground service with a persistent notification.
+    2. In Android SDK 4.0.0 and later, declare the service and permission in `AndroidManifest.xml`:
 
     ```xml
     <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -252,9 +252,9 @@ A user who starts a pickup, delivery, or shift has asked for tracking and can se
     </manifest>
     ```
 
-    3. Declare your foreground service use in the Play Console. Google Play doesn't accept geofencing as a foreground service use case.
+    3. Declare your foreground service use in Google Play Console. Google Play doesn't accept geofencing as a foreground service use case.
 
-    If the service isn't declared, the SDK logs an error and tracks without a foreground service. Tracking stops if the user selects **Force stop**.
+    Without the manifest entry, the SDK logs an error and tracks without a foreground service. Tracking stops if the user selects **Force stop**.
   </Tab>
 </Tabs>
 
@@ -262,37 +262,32 @@ See [Track pickups, deliveries, and workers](/geofencing/trips).
 
 ## Know the limits of background tracking
 
-- **Timing**: Background permission doesn't guarantee when the system delivers a location. With the efficient and responsive presets, the SDK wakes up while the user is moving and shuts down when they stop.
-- **Terminated apps**: With Always authorization, iOS can relaunch a terminated app only for some update types. See [Tracking options](/sdk/tracking). Android keeps delivering after the app is swiped away, but not after **Force stop**.
-- **Missed updates**: If the system delivers no update, Radar can't generate a geofence or trip event for that period.
+- **Timing**: The OS controls when background updates fire. Efficient and responsive presets wake while moving and shut down when stopped.
+- **Terminated apps**: With Always access, iOS relaunches terminated apps only for certain update types (see [Tracking options](/sdk/tracking)). Android delivers after swipe-away, but not after **Force stop**.
+- **Missed updates**: Without an OS update, Radar can't generate geofence or trip events for that window.
 
 ## See permission status for your users
 
-The location permission statistics in the Radar dashboard use four states:
+Dashboard permission statistics map platform states into four buckets:
 
 | Dashboard state | iOS `authorizationStatus` | Android | Web |
 | --- | --- | --- | --- |
-| Granted background | `.authorizedAlways` | `ACCESS_BACKGROUND_LOCATION` is granted. | Not applicable |
-| Granted foreground | `.authorizedWhenInUse` | Fine or coarse location is granted, and background isn't. | The site is allowed. |
-| Denied | `.denied` or `.restricted` | No location permission is granted, and the SDK has seen a foreground permission denied. | The site is blocked. |
-| Not determined | `.notDetermined` | None of the above. | The browser hasn't asked yet, or will ask each time. |
+| Granted background | `.authorizedAlways` | `ACCESS_BACKGROUND_LOCATION` granted. | Not applicable |
+| Granted foreground | `.authorizedWhenInUse` | Fine or coarse granted, background not granted. | Site allowed. |
+| Denied | `.denied` or `.restricted` | No location permission, and foreground denial observed. | Site blocked. |
+| Not determined | `.notDetermined` | None of the above. | Not asked yet, or asks each time. |
 
 ## Verify your permission flow
 
-On a physical iPhone and a physical Android device:
+On physical iOS and Android devices:
 
-1. Fresh install. Confirm that no system prompt appears until you reach a location feature.
-2. Grant foreground access. Confirm that the foreground feature works and that background tracking hasn't started.
-3. Continue to the background step. Confirm that it is a separate request.
-4. Decline background access. Confirm that foreground features still work and the app doesn't ask again on the next launch.
-5. Deny access in Settings, then return to the app. Confirm that tracking stops and the app explains which feature is unavailable.
-6. Start a trip with foreground access only, lock the device, and move. Confirm that locations arrive in the dashboard.
+1. Fresh install: confirm no prompt appears until a location feature opens.
+2. Foreground grant: confirm foreground features work without background tracking.
+3. Background request: confirm it runs as a separate step; if declined, foreground still works with no reprompt on launch.
+4. Revoke in Settings: confirm tracking stops and the UI explains what is unavailable.
+5. Foreground trip: start a trip, lock the screen, move, and confirm updates arrive in the dashboard.
 
-On the web, in a fresh browser profile:
-
-1. Load the page. Confirm that no browser prompt appears until you start a location feature.
-2. Block the prompt. Confirm that the page explains how to allow location, and that it doesn't call again in a loop.
-3. Allow location in the site settings and try again. Confirm that the feature works.
+On web (fresh profile): confirm no prompt appears on load, blocking shows recovery instructions without looping, and allowing in site settings restores the feature.
 
 ## Platform references
 

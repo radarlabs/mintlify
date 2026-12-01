@@ -11,46 +11,46 @@ Radar sends a custom event and updated user attributes to [Braze](https://www.br
 
 ## Prerequisites
 
-- A Radar project on the Enterprise plan that is [generating events](/geofencing/geofences-and-places).
-- A Braze workspace where you can create REST API keys, and the Braze SDK in your app.
+- An Enterprise Radar project [generating events](/geofencing/geofences-and-places).
+- A Braze workspace (with REST API key access) and the Braze SDK in your app.
 
 ## Configuration
 
 <Steps>
   <Step title="Create a Braze API key">
-    In Braze, open the **API Keys** page. Under **Rest API Keys**, create a workspace API key with the `users.track` permission. Under **Identification**, copy the iOS and Android app identifiers.
+    In Braze under **API Keys** > **Rest API Keys**, create a workspace key with `users.track`. Under **Identification**, copy your iOS and Android app identifiers.
   </Step>
   <Step title="Enter the keys in Radar">
-    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Braze** section, enter these values, and click **Save**.
+    On [Integrations](https://dashboard.radar.com/integrations), set **Enabled** to **Yes** under **Braze**, enter these values, and click **Save**:
 
     | Field | Value |
     | --- | --- |
-    | **API endpoint** | Your Braze REST endpoint. The default is `https://rest.iad-01.braze.com`. |
-    | **Live app group API key** | REST API key for the Live environment. |
-    | **Live iOS app identifier**, **Live Android app identifier** | App identifiers for your production apps. |
-    | **Test app group API key**, **Test iOS app identifier**, **Test Android app identifier** | The same for the Test environment. With no Test API key, Radar uses the Live API key. |
+    | **API endpoint** | Braze REST host (default `https://rest.iad-01.braze.com`). |
+    | **Live app group API key** | Production REST API key. |
+    | **Live iOS / Android app identifier** | Production app identifiers. |
+    | **Test app group API key**, **Test iOS / Android app identifier** | Test credentials. If omitted, Test uses the Live API key. |
   </Step>
 </Steps>
 
 ## Identity mapping
 
-Radar uses the first of these values that is set. If none is, it skips the event with `Identifier missing.`
+Radar uses the first set value below, or skips with `Identifier missing.`
 
-| Radar value | Sent to Braze as | Use for |
+| Radar value | Braze field | Use for |
 | --- | --- | --- |
-| `metadata.brazeExternalId` | `external_id` | A Braze external ID that differs from the Radar `userId`. |
-| `metadata.brazeAlias` | A user alias with `alias_label` `radarAlias` and `alias_name` set to the value | Logged-out users. Also add the alias, labeled `radarAlias`, through the Braze SDK. |
-| `userId` | `external_id` | Same ID in both, set with `Radar.setUserId()`. |
+| `metadata.brazeExternalId` | `external_id` | Braze external ID differing from Radar `userId`. |
+| `metadata.brazeAlias` | `user_alias` (`alias_label: "radarAlias"`) | Signed-out users (also add the `radarAlias` alias in the Braze SDK). |
+| `userId` | `external_id` | Shared ID via `Radar.setUserId()`. |
 
 <CodeGroup>
 
 ```swift Swift
 import RadarSDK
 
-// Logged-out user: alias. Also add the alias in Braze with the label "radarAlias".
+// Signed-out user: alias. Also add the alias in Braze with the label "radarAlias".
 Radar.setMetadata(["brazeAlias": deviceId])
 
-// Logged-in user whose Braze external ID differs from the Radar user ID.
+// Signed-in user whose Braze external ID differs from the Radar user ID.
 Radar.setMetadata(["brazeExternalId": brazeExternalId])
 ```
 
@@ -58,41 +58,41 @@ Radar.setMetadata(["brazeExternalId": brazeExternalId])
 import io.radar.sdk.Radar
 import org.json.JSONObject
 
-// Logged-out user: alias. Also add the alias in Braze with the label "radarAlias".
+// Signed-out user: alias. Also add the alias in Braze with the label "radarAlias".
 Radar.setMetadata(JSONObject().put("brazeAlias", deviceId))
 
-// Logged-in user whose Braze external ID differs from the Radar user ID.
+// Signed-in user whose Braze external ID differs from the Radar user ID.
 Radar.setMetadata(JSONObject().put("brazeExternalId", brazeExternalId))
 ```
 
 </CodeGroup>
 
-`Radar.setMetadata()` replaces the whole metadata object. Update it when a user logs in or out.
+`Radar.setMetadata()` replaces the entire object; update it on sign-in and sign-out.
 
 ## User mapping
 
-Radar sends these attributes with every request. An attribute with no value is sent as `null` or an empty array.
+Sent with every request; empty values are `null` or `[]`.
 
-| Radar user field | Braze user attribute | Type | Example value |
+| Radar user field | Braze user attribute | Type | Example |
 | --- | --- | --- | --- |
-| `metadata.brazeExternalId` or `userId` | `external_id` | string | `"user-123"` |
-| `metadata.brazeAlias` | `user_alias` with label `radarAlias` | string | `"10974a2ee035770b9"` |
+| `metadata.brazeExternalId` or `userId` | `external_id` | string | `"user123"` |
+| `metadata.brazeAlias` | `user_alias` (`radarAlias`) | string | `"10974a2ee035770b9"` |
 | `location` | `current_location` | location | `(39.525665, -76.350663)` |
 | `_id` | `radar_id` | string | `"5b2c0906f5874b001aecfd8d"` |
-| `updatedAt` | `radar_updated_at` | timestamp | `"2026-06-22T15:23:39.000Z"` |
+| `updatedAt` | `radar_updated_at` | timestamp | ISO 8601 |
 | `locationAuthorization` | `radar_location_authorization` | string | `"GRANTED_FOREGROUND"` |
 | `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string | `"FULL"` |
-| `segments[*].externalId` | `radar_segment_external_ids` | array[string] | `["coffee-visitors"]` |
-| `topChains[*].slug` | `radar_top_chain_slugs` | array[string] | `["example-coffee", "example-grocery"]` |
-| `topChains[*].externalId` | `radar_top_chain_external_ids` | array[string] | `["123", "456"]` |
-| `geofences[*]._id` | `radar_geofence_ids` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
-| `geofences[*].description` | `radar_geofence_descriptions` | array[string] | `["Store #42"]` |
-| `geofences[*].tag` | `radar_geofence_tags` | array[string] | `["store"]` |
-| `geofences[*].externalId` | `radar_geofence_external_ids` | array[string] | `["store-42"]` |
+| `segments[*].externalId` | `radar_segment_external_ids` | string[] | `["loyalty"]` |
+| `topChains[*].slug` | `radar_top_chain_slugs` | string[] | `["coffee"]` |
+| `topChains[*].externalId` | `radar_top_chain_external_ids` | string[] | `["123"]` |
+| `geofences[*]._id` | `radar_geofence_ids` | string[] | `["5b2c0906f5874b001aecfd8e"]` |
+| `geofences[*].description` | `radar_geofence_descriptions` | string[] | `["Store #42"]` |
+| `geofences[*].tag` | `radar_geofence_tags` | string[] | `["store"]` |
+| `geofences[*].externalId` | `radar_geofence_external_ids` | string[] | `["store42"]` |
 | `place._id` | `radar_place_id` | string | `"59302bcf8f27e8a156bd4f91"` |
 | `place.name` | `radar_place_name` | string | `"Example Coffee"` |
-| `place.categories` | `radar_place_categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
-| `place.chain.slug` | `radar_place_chain_id` | string | `"example-coffee"` |
+| `place.categories` | `radar_place_categories` | string[] | `["cafe"]` |
+| `place.chain.slug` | `radar_place_chain_id` | string | `"coffee"` |
 | `place.chain.name` | `radar_place_chain_name` | string | `"Example Coffee"` |
 | `place.chain.externalId` | `radar_place_chain_external_id` | string | `"123"` |
 | `country.code` | `radar_region_country_code` | string | `"US"` |
@@ -102,17 +102,17 @@ Radar sends these attributes with every request. An attribute with no value is s
 | `dma.code` | `radar_region_dma_code` | string | `"26"` |
 | `dma.name` | `radar_region_dma_name` | string | `"Baltimore"` |
 | `postalCode.code` | `radar_region_postal_code` | string | `"21014"` |
-| `trip.externalId` | `radar_trip_external_id` | string | `"order-299"` |
+| `trip.externalId` | `radar_trip_external_id` | string | `"order299"` |
 | `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | `"store"` |
-| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store-42"` |
-| `beacons[*]._id` | `radar_beacon_ids` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
-| `beacons[*].description` | `radar_beacon_descriptions` | array[string] | `["Store #42 - Drive-Thru"]` |
-| `beacons[*].tag` | `radar_beacon_tags` | array[string] | `["drive-thru"]` |
-| `beacons[*].externalId` | `radar_beacon_external_ids` | array[string] | `["123"]` |
+| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store42"` |
+| `beacons[*]._id` | `radar_beacon_ids` | string[] | `["5b2c0906f5874b001aecfd8f"]` |
+| `beacons[*].description` | `radar_beacon_descriptions` | string[] | `["Drive-thru"]` |
+| `beacons[*].tag` | `radar_beacon_tags` | string[] | `["drivethru"]` |
+| `beacons[*].externalId` | `radar_beacon_external_ids` | string[] | `["123"]` |
 
 ## Event mapping
 
-The Braze event name is the Radar event type without the `user.` prefix. Radar sends only these event types.
+Braze event names drop the `user.` prefix. Radar sends only these event types:
 
 | Radar event | Braze event | Context |
 | --- | --- | --- |
@@ -138,61 +138,55 @@ The Braze event name is the Radar event type without the `user.` prefix. Radar s
 | `user.entered_beacon` | `entered_beacon` | [Beacons](/fundamentals/context-types#beacons) |
 | `user.exited_beacon` | `exited_beacon` | Beacons |
 
-| Radar event field | Braze event property | Type | Example value | Sent on |
-| --- | --- | --- | --- | --- |
-| `location.coordinates[1]` | `latitude` | number | `39.525665` | All |
-| `location.coordinates[0]` | `longitude` | number | `-76.350663` | All |
-| `locationAccuracy` | `accuracy` | number (meters) | `12` | All |
-| `createdAt` | `created_at` | timestamp | `"2026-06-22T15:23:39.000Z"` | All |
-| `actualCreatedAt` | `actual_created_at` | timestamp | `"2026-06-22T15:23:41.000Z"` | All |
-| `foreground` | `foreground` | boolean | `true` | All |
-| `replayed` | `replayed` | boolean, sent only when `true` | `true` | All |
-| `country.code` | `country_code` | string | `"US"` | With region context |
-| `country.name` | `country_name` | string | `"United States"` | With region context |
-| `state.code` | `state_code` | string | `"MD"` | With region context |
-| `state.name` | `state_name` | string | `"Maryland"` | With region context |
-| `dma.code` | `dma_code` | string | `"26"` | With region context |
-| `dma.name` | `dma_name` | string | `"Baltimore"` | With region context |
-| `postalCode.code` | `postal_code` | string | `"21014"` | With region context |
-| `geofence._id` | `geofence_id` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence events |
-| `geofence.description` | `geofence_description` | string | `"Store #42"` | Geofence events |
-| `geofence.tag` | `geofence_tag` | string | `"store"` | Geofence events |
-| `geofence.externalId` | `geofence_external_id` | string | `"store-42"` | Geofence events |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type of the value | `{value}` | Geofence events |
-| `duration` | `duration` | number (minutes) | `42.1` | `exited_geofence`, `dwelled_in_geofence` (time in the geofence so far), `exited_place`, `exited_beacon` |
-| `place._id` | `place_id` | string | `"59302bcf8f27e8a156bd4f91"` | `entered_place`, `exited_place` |
-| `place.name` | `place_name` | string | `"Example Coffee"` | `entered_place`, `exited_place` |
-| `place.chain.slug` | `place_chain_id` | string | `"example-coffee"` | `entered_place`, `exited_place` |
-| `place.chain.name` | `place_chain_name` | string | `"Example Coffee"` | `entered_place`, `exited_place` |
-| `place.chain.externalId` | `place_chain_external_id` | string | `"123"` | `entered_place`, `exited_place` |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type of the value | `{value}` | `entered_place`, `exited_place` |
-| `place.categories` | `place_categories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | `entered_place`, `exited_place` |
-| `region.code` | `region_code` | string | `"MD"` | Region events |
-| `region.name` | `region_name` | string | `"Maryland"` | Region events |
-| `trip.externalId` | `trip_external_id` | string | `"order-299"` | Trip events |
-| `trip.metadata[{key}]` | `trip_metadata_{key}` | type of the value | `{value}` | Trip events |
-| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | `"store"` | Trip events |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | `"store-42"` | Trip events |
-| `beacon._id` | `beacon_id` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon events |
-| `beacon.description` | `beacon_description` | string | `"Store #42 - Drive-Thru"` | Beacon events |
-| `beacon.tag` | `beacon_tag` | string | `"drive-thru"` | Beacon events |
-| `beacon.externalId` | `beacon_external_id` | string | `"123"` | Beacon events |
-| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type of the value | `{value}` | Beacon events |
-| `confidence` | `confidence` | string | `"high"` | Geofence, region, trip, and beacon events, `entered_place`, `exited_place` |
+Rows marked All\* require region context. `replayed` is sent only when `true`.
 
-Besides the shared [filters](/integrations/integrations#filters), Braze has **Place chain blocklist** and **Place category blocklist**, which skip place events, and **Update existing users only**, which asks Braze to update only users that already exist.
+| Radar event field | Braze property | Type | Sent on |
+| --- | --- | --- | --- |
+| `location.coordinates[1]` | `latitude` | number | All |
+| `location.coordinates[0]` | `longitude` | number | All |
+| `locationAccuracy` | `accuracy` | number (m) | All |
+| `createdAt` | `created_at` | timestamp | All |
+| `actualCreatedAt` | `actual_created_at` | timestamp | All |
+| `foreground` | `foreground` | boolean | All |
+| `replayed` | `replayed` | boolean | All |
+| `country.code` | `country_code` | string | All\* |
+| `country.name` | `country_name` | string | All\* |
+| `state.code` | `state_code` | string | All\* |
+| `state.name` | `state_name` | string | All\* |
+| `dma.code` | `dma_code` | string | All\* |
+| `dma.name` | `dma_name` | string | All\* |
+| `postalCode.code` | `postal_code` | string | All\* |
+| `geofence._id` | `geofence_id` | string | Geofence |
+| `geofence.description` | `geofence_description` | string | Geofence |
+| `geofence.tag` | `geofence_tag` | string | Geofence |
+| `geofence.externalId` | `geofence_external_id` | string | Geofence |
+| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | value type | Geofence |
+| `duration` | `duration` | number (min) | Exits, `dwelled_in_geofence` |
+| `place._id` | `place_id` | string | `entered_place`, `exited_place` |
+| `place.name` | `place_name` | string | `entered_place`, `exited_place` |
+| `place.chain.slug` | `place_chain_id` | string | `entered_place`, `exited_place` |
+| `place.chain.name` | `place_chain_name` | string | `entered_place`, `exited_place` |
+| `place.chain.externalId` | `place_chain_external_id` | string | `entered_place`, `exited_place` |
+| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | value type | `entered_place`, `exited_place` |
+| `place.categories` | `place_categories` | string (CSV) | `entered_place`, `exited_place` |
+| `region.code` | `region_code` | string | Region |
+| `region.name` | `region_name` | string | Region |
+| `trip.externalId` | `trip_external_id` | string | Trip |
+| `trip.metadata[{key}]` | `trip_metadata_{key}` | value type | Trip |
+| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | Trip |
+| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | Trip |
+| `beacon._id` | `beacon_id` | string | Beacon |
+| `beacon.description` | `beacon_description` | string | Beacon |
+| `beacon.tag` | `beacon_tag` | string | Beacon |
+| `beacon.externalId` | `beacon_external_id` | string | Beacon |
+| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | value type | Beacon |
+| `confidence` | `confidence` | string | All except `nearby_place_chain` |
 
-Events from one location update go in one request with the user attributes, and events without a location aren't sent. See [Delivery behavior](/integrations/integrations#delivery-behavior).
+Beyond shared [filters](/integrations/integrations#filters), Braze supports **Place chain blocklist**, **Place category blocklist**, and **Update existing users only**. Events from one update go in one request with user attributes; events without a location aren't sent. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
 ## In-app messaging
 
-An event that Radar sends from its servers can't trigger a Braze in-app message when the app opens, because the message has to be triggered through the Braze SDK. To show a message based on where the user is at app open, for example an offer when the app opens inside a store geofence, call `Radar.trackOnce()` when the app opens and send the returned geofences or place to Braze as a custom event from the Braze SDK.
-
-Before you add the examples, initialize both SDKs, set up Braze in-app messages, and identify the user in Braze.
-
-The examples send the events `radar_fg_geofences_entered` and `radar_fg_place_entered`. These names keep foreground location checks separate from the events that Radar sends from its servers.
-
-Add this to your `RadarDelegate` on iOS and your `RadarReceiver` on Android. See [Listening for events with a delegate](/sdk/ios#listening-for-events-with-a-delegate) and [Listening for events with a receiver](/sdk/android#listening-for-events-with-a-receiver).
+Server-side events can't trigger Braze in-app messages at app open. Instead, call `Radar.trackOnce()` on app open and log `radar_fg_geofences_entered` or `radar_fg_place_entered` through the Braze SDK from `RadarDelegate` ([iOS](/sdk/ios#listening-for-events-with-a-delegate)) or `RadarReceiver` ([Android](/sdk/android#listening-for-events-with-a-receiver)), after initializing both SDKs and identifying the user:
 
 <CodeGroup>
 
@@ -298,22 +292,20 @@ override fun onLocationUpdated(
 
 </CodeGroup>
 
-The examples log custom events with the Braze SDK. See Braze's [custom events documentation](https://www.braze.com/docs/user_guide/data/activation/custom_data/custom_events).
+See Braze's [custom events documentation](https://www.braze.com/docs/user_guide/data/activation/custom_data/custom_events).
 
 ### Configure the message
 
-In Braze, create an in-app message campaign with action-based delivery, triggered by the custom event, and filter on its properties. For example, trigger on `radar_fg_geofences_entered` and filter on `radar_geofence_external_ids` to target one store.
-
-These events describe where the user is when the app checks. They aren't necessarily a new geofence entry or place visit, and they repeat each time the app opens in the same location. By default, Braze sends a campaign to a user only once. To show the message again on a later visit, turn on re-eligibility for the campaign and set how long a user waits before becoming eligible again. The Braze SDK also limits triggered in-app messages to one every 30 seconds by default.
+Create an action-based Braze in-app message triggered on `radar_fg_geofences_entered` (filtering on `radar_geofence_external_ids`) or `radar_fg_place_entered`. Because these events fire on every app open in that location, configure campaign re-eligibility (Braze defaults to once per user and limits SDK in-app messages to one per 30 seconds).
 
 ## Connected content
 
-You can call [Radar APIs](/api) from Braze Connected Content to personalize a message at send time, for example with the address of the store nearest to the user. See the Connected Content example in [Braze's Radar documentation](https://www.braze.com/docs/partners/message_personalization/location/radar/#connected-content). To try a request first, use the [API explorer](https://dashboard.radar.com/maps/api-explorer) in the Radar dashboard.
+Call [Radar APIs](/api) from Braze Connected Content to personalize messages at send time. See [Braze's Radar Connected Content guide](https://www.braze.com/docs/partners/message_personalization/location/radar/#connected-content) and test queries in the [API explorer](https://dashboard.radar.com/maps/api-explorer).
 
 ## Test the integration
 
-Move a test user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows a request to `/users/track` with a `2xx` response, and the Braze profile shows the `entered_geofence` event and the `radar_geofence_tags` attribute. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
+Move a test user into a geofence in the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the event on **Events**. Confirm a `2xx` request to `/users/track` under **Logs**, and verify `entered_geofence` and `radar_geofence_tags` on the Braze profile. Otherwise, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
 ## Limitations
 
-An event sent from Radar's servers can't trigger a Braze in-app message at app open. Log it through the Braze SDK instead. See [In-app messaging](#in-app-messaging).
+Server-side Radar events can't trigger Braze in-app messages at app open. See [In-app messaging](#in-app-messaging).
