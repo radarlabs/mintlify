@@ -301,8 +301,27 @@ Don't frontload edge-case lifecycle code such as logout resets. Say that `userId
 
 ## Live demos
 
-The Maps guides embed live demos through `snippets/radar-demos.jsx` (a map, an address autocomplete, a store locator). The snippet renders iframes from `https://maps-demo.radar.com`; the hosted app runs the Radar web SDK and supplies its publishable key. Keep SDK loading, keys, and demo logic in the hosted app.
+Live demos are defined in this repo, in `snippets/radar-demos.jsx`, and each one runs in an iframe on the page. Because a demo is part of the docs source, it appears in local preview and on PR preview links like any other change.
 
+To embed a demo, import `RadarDemo` and pass the demo's markup and script. The Radar web SDK is already loaded and initialized inside `js`, with `mapStyle` set for the current theme.
+
+```mdx
+import { RadarDemo } from '/snippets/radar-demos.jsx';
+
+<RadarDemo
+  label="Radar.ui.map()"
+  height={400}
+  html={`<div id="map" style="height: 100%"></div>`}
+  js={`
+    const map = Radar.ui.map({ container: 'map', style: mapStyle, center: [-73.9905, 40.7359], zoom: 14 });
+  `}
+/>
+```
+
+`RadarMapDemo`, `RadarAutocompleteDemo`, and `RadarStoreLocatorDemo` are ready-made demos built the same way. Use `height="auto"` for a demo whose height changes, such as an autocomplete with a dropdown.
+
+- The demos share one publishable test key, set in the snippet. The key only works on the sites in its allowed domains list, so a demo shows "could not load" on a site that isn't on the list.
+- Keep the SDK versions in the snippet. The iframe inherits the docs' Content Security Policy, which blocks the worker that maps plugin v1.2.0 loads from `js.radar.com`, so the demos use v1.1.0.
 - Place a demo directly under the page opening, or next to the code it demonstrates, and make sure the code shown on the page produces what the demo shows.
 - A demo never replaces instructions or code. The page must work as Markdown without it.
 - In that file, only exported components can be used as JSX tags. Shared pieces are plain functions.
