@@ -727,7 +727,7 @@ The SDK automatically collects `installId` (a GUID generated on fresh install) a
 
 | Method | Description |
 | --- | --- |
-| `Radar.setUserId(userId: String?)` | Sets a stable unique ID for the user, called **External ID** in the dashboard. Pass `null` to clear. |
+| `Radar.setUserId(userId: String?)` | Sets a stable, unique ID for the user, shown as **External ID** in the dashboard. Pass `null` to clear an existing ID. Subsequent tracking creates a separate anonymous user, which may increase your tracked-user count. |
 | `Radar.getUserId(): String?` | Returns the current `userId`. |
 | `Radar.setMetadata(metadata: JSONObject?)` | Sets custom key-value pairs for the user. Up to 16 keys, with values of type string, boolean, or number. Pass `null` to clear. |
 | `Radar.getMetadata(): JSONObject?` | Returns the current metadata. |
