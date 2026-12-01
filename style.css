@@ -7,9 +7,62 @@
   text-decoration: none !important;
 }
 
-strong {
-  font-family: 'Graphik Semibold', sans-serif !important;
-  font-weight: 400 !important;
+/* === Type: radar.com's fonts and weights ===
+   radar.com sets everything in Graphik at two weights, regular (400) and medium (500), with
+   code and eyebrows in Basis Grotesque Mono. Each weight is a real font file here (the same
+   files radar.com serves), so nothing is faux-bolded. */
+
+@font-face {
+  font-family: 'Graphik';
+  font-weight: 600;
+  src: url('/fonts/Graphik-600-Semibold.woff') format('woff');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Graphik';
+  font-weight: 500;
+  src: url('/fonts/Graphik-500-Medium.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Graphik';
+  font-weight: 400;
+  src: url('/fonts/Graphik-400-Regular.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Basis Grotesque Mono';
+  font-weight: 400;
+  src: url('/fonts/Basis-Grotesque-Mono.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* Mintlify turns on character variants meant for Inter, its default font; radar.com uses
+   Graphik's standard letterforms. */
+html,
+body {
+  font-feature-settings: normal !important;
+}
+
+/* radar.com's emphasis weight is medium; it never goes heavier. */
+strong,
+b,
+.font-semibold,
+.font-bold {
+  font-weight: 500 !important;
+}
+
+/* Table column headings use the same medium weight, so they read as labels, not as a row. */
+#content-area th {
+  font-weight: 500 !important;
+  color: #051723 !important;
+}
+
+.dark #content-area th {
+  color: #F6FAFC !important;
 }
 
 .link:hover,
@@ -19,7 +72,7 @@ strong {
 /* Dark mode link styling */
 .dark .link,
 .dark .prose a[download] {
-  color: #BFD1FF !important;
+  color: #A6BAED !important;
 }
 .dark .link:hover,
 .dark .prose a[download]:hover {
@@ -28,19 +81,9 @@ strong {
 
 /* code text styling */
 
-@font-face {
-  font-family: 'Basis Grotesque';
-  src: url('https://assets.ctfassets.net/f2vbu16fzuly/2mbvOzmlrpROxd81MYVMEJ/88014dbc406e6dc9fb7d4b8f6d56aa7c/Basis-Grotesque-Mono-Regular.woff') format('woff2');
-}
-
-@font-face {
-  font-family: 'Basis Grotesque Bold';
-  src: url('https://assets.ctfassets.net/f2vbu16fzuly/4itlYebJGpZ4T5iO8uLU6H/3d554756701cc0c399964a4e32412207/Basis-Grotesque-Mono-Bold.woff') format('woff2');
-}
-
 /* Consistent country flags in body, heading, and code fonts; license in /fonts. */
 @font-face {
-  font-family: 'Graphik Regular';
+  font-family: 'Graphik';
   font-weight: 400;
   src: url('/fonts/TwemojiCountryFlags.woff2') format('woff2');
   unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067,
@@ -49,7 +92,16 @@ strong {
 }
 
 @font-face {
-  font-family: 'Graphik Semibold';
+  font-family: 'Graphik';
+  font-weight: 500;
+  src: url('/fonts/TwemojiCountryFlags.woff2') format('woff2');
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067,
+    U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Basis Grotesque Mono';
   font-weight: 400;
   src: url('/fonts/TwemojiCountryFlags.woff2') format('woff2');
   unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067,
@@ -58,41 +110,48 @@ strong {
 }
 
 @font-face {
-  font-family: 'Basis Grotesque';
-  font-weight: 400;
+  font-family: 'Basis Grotesque Mono';
+  font-weight: 700;
   src: url('/fonts/TwemojiCountryFlags.woff2') format('woff2');
   unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067,
     U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
   font-display: swap;
 }
 
-@font-face {
-  font-family: 'Basis Grotesque Bold';
-  font-weight: 400;
-  src: url('/fonts/TwemojiCountryFlags.woff2') format('woff2');
-  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067,
-    U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
-  font-display: swap;
+/* Headings: radar.com's medium weight. Its condensed tracking (-0.02em) is for display
+   sizes: here the page title and the page's section headings. Small headings elsewhere (card
+   titles, sidebar group titles, "On this page") keep normal tracking, as radar.com's
+   h5/h6 and body text do. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
 }
 
-h1.font-semibold,
-h2.font-semibold,
-h3.font-semibold,
-h4.font-semibold,
-h5.font-semibold,
-h6.font-semibold {
-  font-weight: 400 !important;
+#content-area h1:not(.not-prose),
+#content-area h2:not(.not-prose),
+#content-area h3:not(.not-prose),
+#content-area h4:not(.not-prose) {
+  letter-spacing: -0.02em !important;
 }
 
+/* Eyebrow above the page title: radar.com's eyebrow (Basis Grotesque Mono bold, uppercase). */
 .eyebrow {
-  font-family: 'Basis Grotesque Bold', monospace !important;
-  font-weight: 400 !important;
+  font-family: 'Basis Grotesque Mono', monospace !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 /* light mode code styling */
 
 code, pre, kbd, samp {
-  font-family: 'Basis Grotesque', monospace !important;
+  font-family: 'Basis Grotesque Mono', monospace !important;
+  font-weight: 400 !important;
   color: #051723 !important;
   background-color: #F6FAFC !important;
 }
@@ -184,7 +243,6 @@ div[data-component-part="callout-icon"] {
 }
 
 .callout[data-callout-type="warning"] {
-  color: #FFE2CC;
   background-color: #fff1e4;
   border-color: rgba(109,51,0,.25);
 }
@@ -241,6 +299,557 @@ div[data-component-part="callout-icon"] {
   background: url("/images/svg/warningDark.svg") no-repeat center / contain;
 }
 
-.nav-logo {
-  height: 21px !important;
+
+/* === Nav: logo and "Docs" label ===
+   radar.com's nav: an 84×20 logo in a bar 40px tall below 992px and 49.6px from 992px up.
+   Horizontally the logo keeps Mintlify's padding, so it lines up with the sidebar links. */
+
+@font-face {
+  font-family: 'Basis Grotesque Mono';
+  font-weight: 700;
+  src: url('/fonts/Basis-Grotesque-Mono-Bold.woff2') format('woff2');
+  font-display: swap;
 }
+
+#navbar .h-16 {
+  height: 40px;
+}
+
+@media (min-width: 992px) {
+  #navbar .h-16 {
+    height: 49.6px;
+  }
+}
+
+/* The sidebar and the "On this page" column stick below the nav (Mintlify assumes 64px). */
+@media (min-width: 1024px) {
+  :root {
+    --mintlify-slot-header-height: 49.6px;
+  }
+
+  #content-side-layout {
+    top: calc(49.6px + 2.5rem);
+    height: calc(100vh - 49.6px - 4rem);
+  }
+}
+
+#navbar .nav-logo {
+  width: 84px !important;
+  height: 20px !important;
+}
+
+/* "Docs" after the logo, set like the eyebrow above each page title (Basis Grotesque Mono
+   bold, uppercase, 14px, primary color). */
+#navbar a:has(> .nav-logo) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#navbar a:has(> .nav-logo)::after {
+  content: "Docs";
+  font-family: 'Basis Grotesque Mono', monospace;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #0005FB;
+  /* Sit on the wordmark's baseline rather than centered beside it (measured). */
+  position: relative;
+  top: 2.5px;
+}
+
+.dark #navbar a:has(> .nav-logo)::after {
+  color: #A6BAED;
+}
+
+/* Below 1024px Mintlify draws a 1px divider under this row as a bottom border, which pulls the
+   centered logo up half a pixel; balance it so the logo sits where radar.com's does. */
+@media (max-width: 1023px) {
+  #navbar .h-16 > div {
+    padding-top: 1px;
+  }
+}
+
+/* Below 1024px the header is fixed, and the page clears it with padding that assumes a
+   64px logo row (10rem = 64px + 56px breadcrumb row + 2.5rem). Clear the resized row instead. */
+@media (max-width: 1023px) {
+  [class*="pt-[calc(10rem"] {
+    padding-top: calc(40px + 56px + 2.5rem + var(--banner-height, 0px)) !important;
+  }
+}
+@media (min-width: 992px) and (max-width: 1023px) {
+  [class*="pt-[calc(10rem"] {
+    padding-top: calc(49.6px + 56px + 2.5rem + var(--banner-height, 0px)) !important;
+  }
+}
+
+
+/* === Code: radar.com's syntax colors ===
+   Mintlify only takes built-in Shiki themes, so code is highlighted with GitHub's default
+   light and dark themes (docs.json → styling.codeblocks) and each of their colors is swapped
+   for one from radar.com's palette here. The radar.com blog's code blocks use the same
+   themes and the same swaps (marketing repo: src/lib/code-theme.ts); keep the two in step.
+   Shiki writes the light color inline (color:…) and the dark one as --shiki-dark. */
+
+/* Plain text (set on the <pre> itself, and on some tokens) */
+pre[style*="color:#1F2328" i],
+pre span[style*="color:#1F2328" i] {
+  color: #080D18 !important;
+}
+pre[style*="--shiki-dark:#E6EDF3" i],
+pre span[style*="--shiki-dark:#E6EDF3" i] {
+  --shiki-dark: #DEE0E2 !important;
+}
+/* Comments */
+pre span[style*="color:#6E7781" i] {
+  color: #5F636C !important;
+}
+pre span[style*="--shiki-dark:#8B949E" i] {
+  --shiki-dark: #83868D !important;
+}
+/* Keywords */
+pre span[style*="color:#CF222E" i] {
+  color: #BF006A !important;
+}
+pre span[style*="--shiki-dark:#FF7B72" i] {
+  --shiki-dark: #FE8EB6 !important;
+}
+/* Strings */
+pre span[style*="color:#0A3069" i] {
+  color: #195E37 !important;
+}
+pre span[style*="--shiki-dark:#A5D6FF" i] {
+  --shiki-dark: #84DCA2 !important;
+}
+/* Constants, numbers, properties */
+pre span[style*="color:#0550AE" i] {
+  color: #0004F8 !important;
+}
+pre span[style*="--shiki-dark:#79C0FF" i] {
+  --shiki-dark: #A6BAED !important;
+}
+/* JSON keys, tags */
+pre span[style*="color:#116329" i] {
+  color: #015964 !important;
+}
+pre span[style*="--shiki-dark:#7EE787" i] {
+  --shiki-dark: #76D4E3 !important;
+}
+/* Functions */
+pre span[style*="color:#8250DF" i] {
+  color: #492CD0 !important;
+}
+pre span[style*="--shiki-dark:#D2A8FF" i] {
+  --shiki-dark: #969AFF !important;
+}
+/* Variables, names */
+pre span[style*="color:#953800" i] {
+  color: #A34400 !important;
+}
+pre span[style*="--shiki-dark:#FFA657" i] {
+  --shiki-dark: #FF9C69 !important;
+}
+/* Errors */
+pre span[style*="color:#82071E" i] {
+  color: #BF0000 !important;
+}
+pre span[style*="--shiki-dark:#FFA198" i] {
+  --shiki-dark: #FE7F7F !important;
+}
+/* Bracket highlights */
+pre span[style*="color:#57606A" i] {
+  color: #484D57 !important;
+}
+
+
+/* === Custom icons in dark mode ===
+   The icons in images/icons/ are drawn in sapphire (#0004F8). An <img> SVG can't pick up the
+   theme, so in dark mode each icon is redrawn as a mask filled with sapphire light (#A6BAED)
+   and the original image is pushed out of its box. Selectors match on *= because the deployed
+   site serves the images from a CDN URL that only contains the path. A new icon needs its own
+   mask-image line here. */
+.dark img[src*="/images/icons/"] {
+  background-color: #A6BAED !important;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  object-position: -9999px 0;
+}
+.dark img[src*="/images/icons/api.svg"] { mask-image: url("/images/icons/api.svg"); }
+.dark img[src*="/images/icons/autocomplete.svg"] { mask-image: url("/images/icons/autocomplete.svg"); }
+.dark img[src*="/images/icons/detect-arrival.svg"] { mask-image: url("/images/icons/detect-arrival.svg"); }
+.dark img[src*="/images/icons/display-map.svg"] { mask-image: url("/images/icons/display-map.svg"); }
+.dark img[src*="/images/icons/fraud.svg"] { mask-image: url("/images/icons/fraud.svg"); }
+.dark img[src*="/images/icons/geo-compliance.svg"] { mask-image: url("/images/icons/geo-compliance.svg"); }
+.dark img[src*="/images/icons/geofencing.svg"] { mask-image: url("/images/icons/geofencing.svg"); }
+.dark img[src*="/images/icons/key.svg"] { mask-image: url("/images/icons/key.svg"); }
+.dark img[src*="/images/icons/maps.svg"] { mask-image: url("/images/icons/maps.svg"); }
+.dark img[src*="/images/icons/track-pickup.svg"] { mask-image: url("/images/icons/track-pickup.svg"); }
+.dark img[src*="/images/icons/verify-location.svg"] { mask-image: url("/images/icons/verify-location.svg"); }
+
+
+/* ==========================================================================
+   PDS color alignment — Radar docs (Mintlify), LIGHT MODE ONLY
+   Source: Product Design System › Color usage / Core colors / Component colors
+   Everything is scoped to html:not(.dark) so dark mode is untouched.
+   Append to the docs repo's custom stylesheet (style.css). Also update
+   docs.json: colors.primary "#0004F8", background.color.light "#F8F8F8".
+   ========================================================================== */
+
+/* ---- Theme + gray scale (Mintlify reads these as "R G B" triplets) ---- */
+html:not(.dark) {
+  --primary: 0 4 248;              /* Sapphire #0004F8 — Text/Link, Button/Primary/Bg-primary */
+  --primary-dark: 0 2 134;         /* Cobalt 700 #000286 — Text/Link-hover */
+  --background-light: 248 248 248; /* Gray 100 #F8F8F8 — Background/Primary (no white) */
+
+  /* Mapped by role, not by number */
+  --gray-50: 244 244 245;   /* Gray 115  — Background/Card */
+  --gray-100: 235 236 237;  /* Gray 150  — Background/Hover, light dividers */
+  --gray-200: 222 224 226;  /* Gray 200  — Border/Primary */
+  --gray-300: 200 202 206;  /* Gray 300  — Background/Pressed, strong borders */
+  --gray-400: 95 99 108;    /* Gray 600  — Icon/Metadata, Text/Metadata. Mintlify uses gray-400 for live icons
+                               (breadcrumb chevrons, copy buttons, footer), not disabled ones, so Gray 400 (Icon/Disabled) is wrong */
+  --gray-500: 95 99 108;    /* Gray 600  — Text/Metadata (Gray 500 fails AA for text) */
+  --gray-600: 72 77 87;     /* Gray 700  — Icon/Default, Text/Secondary (Mintlify's hover step up from gray-400/500) */
+  --gray-700: 72 77 87;     /* Gray 700  — Text/Secondary (body copy, nav) */
+  --gray-800: 61 66 77;     /* Gray 800  — Status/Neutral/Tag content */
+  --gray-900: 0 0 1;        /* Gray 1200 — Text/Primary */
+  --gray-950: 0 0 1;        /* Gray 1200 — Text/Primary */
+
+  --default-border-color: 222 224 226; /* Border/Primary. Mintlify derives it from gray-100, which made every default border Gray 150 */
+  --color-white: #F8F8F8;   /* "No white or black in the product": bg-white → Background/Primary, text-white → Text/Icon Inverse */
+  --color-black: #000001;   /* Gray 1200 */
+}
+
+/* ---- Long-form text (Tailwind Typography). Its variables are stock Tailwind greys (bullets were #D1D5DC) ---- */
+html:not(.dark) .prose {
+  --tw-prose-body: #484D57;          /* Text/Secondary */
+  --tw-prose-lead: #484D57;          /* Text/Secondary */
+  --tw-prose-headings: #000001;      /* Text/Primary */
+  --tw-prose-bold: #000001;          /* Text/Primary */
+  --tw-prose-links: #0004F8;         /* Text/Link */
+  --tw-prose-counters: #5F636C;      /* Text/Metadata — numbered-list numbers */
+  --tw-prose-bullets: #5F636C;       /* Icon/Metadata — bullet markers */
+  --tw-prose-hr: #DEE0E2;            /* Border/Primary */
+  --tw-prose-quotes: #484D57;        /* Text/Secondary */
+  --tw-prose-quote-borders: #DEE0E2; /* Border/Primary */
+  --tw-prose-captions: #5F636C;      /* Text/Metadata */
+  --tw-prose-kbd: #000001;           /* Text/Primary */
+  --tw-prose-code: #000001;          /* Text/Primary */
+  --tw-prose-pre-code: #000001;      /* Text/Primary */
+  --tw-prose-pre-bg: #EBECED;        /* Background/Subtle */
+  --tw-prose-th-borders: #DEE0E2;    /* Border/Primary */
+  --tw-prose-td-borders: #DEE0E2;    /* Border/Primary */
+}
+html:not(.dark) [class*="border-gray-100"],
+html:not(.dark) [class*="border-gray-200/"] { border-color: #DEE0E2 !important; } /* Border/Primary: footer divider, mobile-nav dividers */
+
+/* ---- Text ---- */
+html:not(.dark) #content-area :is(h1, h2, h3, h4, h5, h6),
+html:not(.dark) #content-area h2 a,
+html:not(.dark) #content-area th { color: #000001 !important; }        /* Text/Primary */
+
+/* ---- Links ---- */
+html:not(.dark) .link,
+html:not(.dark) .prose a[download] { color: #0004F8 !important; }      /* Text/Link */
+html:not(.dark) .link:hover,
+html:not(.dark) .prose a[download]:hover {
+  color: #000286 !important;              /* Text/Link-hover */
+  text-decoration: none !important;       /* dashboard (css/global.scss) changes color on hover, no underline */
+}
+html:not(.dark) #navbar a:has(> .nav-logo)::after { color: #0004F8; }  /* "DOCS" next to the logo: Sapphire */
+
+/* ---- Code: dashboard uses Background/Subtle + Text/Primary for inline and block code (css/hljs.scss) ---- */
+html:not(.dark) :not(pre) > code {
+  color: #000001 !important;              /* Text/Primary */
+  background-color: #EBECED !important;   /* Background/Subtle (Gray 150) */
+}
+html:not(.dark) pre { color: #000001 !important; background-color: #EBECED !important; } /* Background/Subtle */
+html:not(.dark) .code-block pre { background-color: unset !important; }
+/* the docs' CSS gives every <code> #F6FAFC / #051723 and only exempts .code-block, so tabbed code groups showed a
+   light-blue panel and plain-text (unhighlighted) blocks used #051723 text */
+html:not(.dark) pre code { background-color: transparent !important; color: #000001 !important; } /* Text/Primary */
+html:not(.dark) .code-group,
+html:not(.dark) div.code-block,
+html:not(.dark) :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #EBECED !important; }  /* Background/Subtle, incl. the inner layer of standalone blocks */
+html:not(.dark) :is(.code-block, .code-group) { border-color: #DEE0E2 !important; }          /* Border/Primary (was black at 10%) */
+
+/* code-block scrollbars (Mintlify uses neutral-50 / -300 / -400) */
+html:not(.dark) [data-component-part="scroll-area-scrollbar"] { background-color: transparent !important; }
+html:not(.dark) [data-component-part="scroll-area-thumb"] { background-color: #C8CACE !important; }       /* Gray 300 */
+html:not(.dark) [data-component-part="scroll-area-thumb"]:is(:hover, :active) { background-color: #A8ABB0 !important; } /* Gray 400 */
+
+/* ---- Syntax colors ----
+   The docs' existing remap only matches hex in the style attribute (style*="color:#CF222E").
+   That works on a full page load, but after client-side navigation the browser writes
+   style="color: rgb(207, 34, 46)" and the remap silently fails. Match both forms.
+   Targets are the same primitives the docs already chose; plain text uses Text/Primary like the dashboard. */
+html:not(.dark) pre :is([style*="color:#1F2328" i], [style*="color: rgb(31, 35, 40)"])   { color: #000001 !important; } /* Text/Primary */
+html:not(.dark) pre :is([style*="color:#6E7781" i], [style*="color: rgb(110, 119, 129)"]) { color: #5F636C !important; } /* Gray 6 — comments */
+html:not(.dark) pre :is([style*="color:#57606A" i], [style*="color: rgb(87, 96, 106)"])   { color: #484D57 !important; } /* Gray 7 */
+html:not(.dark) pre :is([style*="color:#CF222E" i], [style*="color: rgb(207, 34, 46)"])   { color: #BF006A !important; } /* Ruby 7 — keywords */
+html:not(.dark) pre :is([style*="color:#0A3069" i], [style*="color: rgb(10, 48, 105)"])   { color: #195E37 !important; } /* Grass 9 — strings */
+html:not(.dark) pre :is([style*="color:#0550AE" i], [style*="color: rgb(5, 80, 174)"])    { color: #0004F8 !important; } /* Sapphire — constants */
+html:not(.dark) pre :is([style*="color:#116329" i], [style*="color: rgb(17, 99, 41)"])    { color: #015964 !important; } /* Sea 9 — tags */
+html:not(.dark) pre :is([style*="color:#8250DF" i], [style*="color: rgb(130, 80, 223)"])  { color: #492CD0 !important; } /* Twilight 7 — functions */
+html:not(.dark) pre :is([style*="color:#953800" i], [style*="color: rgb(149, 56, 0)"])    { color: #A34400 !important; } /* Sunset 8 — variables */
+html:not(.dark) pre :is([style*="color:#82071E" i], [style*="color: rgb(130, 7, 30)"])    { color: #BF0000 !important; } /* Lava 7 — errors */
+
+/* ---- Cards ----
+   Mintlify's card hover border is `hover:border-primary!`: an !important declaration inside a CSS @layer, which beats
+   every unlayered !important regardless of specificity. So instead of fighting it, point --primary at Border/Primary
+   inside cards; the hover border then resolves to Border/Primary. Hover feedback = Background/Hover (dashboard pattern). */
+html:not(.dark) .card {
+  --primary: 222 224 226;                 /* Border/Primary, read by hover:border-primary! */
+  background-color: #F4F4F5 !important;   /* Background/Card */
+  border-color: #DEE0E2 !important;       /* Border/Primary */
+}
+html:not(.dark) .card:hover { background-color: #EBECED !important; }                 /* Background/Hover */
+/* DOCS EXCEPTION (approved): card icons stay Sapphire as a pop of color. Must be set explicitly because --primary
+   is re-pointed to Border/Primary inside .card above. */
+html:not(.dark) .card [data-component-part="card-icon"] svg { background-color: #0004F8 !important; } /* Sapphire */
+html:not(.dark) .card:hover .group-hover\:text-primary { color: #000001 !important; }  /* card arrow on hover: Text/Primary */
+
+/* DOCS EXCEPTION (approved): the eyebrow above page titles (e.g. "GEO-COMPLIANCE") stays Sapphire via --primary. No rule needed. */
+
+/* ---- Sidebar item hover (Mintlify: gray-600 at 5%) → Background/Hover, as AppSidebar does ---- */
+html:not(.dark) #navigation-items a:not(.bg-primary\/10):hover { background-color: #EBECED !important; }
+
+/* ---- Heading anchor-link button (appears on heading hover) ---- */
+html:not(.dark) .anchor-link::before { background-color: #F8F8F8 !important; --tw-ring-color: #DEE0E2 !important; } /* Background/Primary + Border/Primary (was white) */
+html:not(.dark) .anchor-link:hover::before { background-color: #EBECED !important; --tw-ring-color: #DEE0E2 !important; } /* Background/Hover */
+html:not(.dark) .anchor-link:focus::before { border-color: #5D82D2 !important; }      /* Border/Focus (was Sapphire) */
+html:not(.dark) .anchor-link::after { background-color: #5F636C !important; }         /* Icon/Metadata (was Gray 400 = Icon/Disabled) */
+
+/* ---- Navbar ---- */
+html:not(.dark) #navbar-transition { border-color: #DEE0E2 !important; }              /* Border/Primary (was gray-500 at 5%) */
+html:not(.dark) :is(#search-bar-entry, #assistant-entry) { --tw-ring-color: #DEE0E2 !important; } /* Border/Primary (was gray-400 at 30%) */
+html:not(.dark) :is(#search-bar-entry, #assistant-entry):hover { background-color: #EBECED !important; } /* Background/Hover */
+
+/* ---- Search dialog ---- */
+html:not(.dark) [role="dialog"] [data-component-part^="search-item"] :is(b, mark, strong) { color: #000001 !important; } /* match highlight: Text/Primary, bold kept (was Sapphire) */
+html:not(.dark) [data-component-part="search-ask-ai-button"] { background-color: #EBECED !important; } /* Background/Hover (was black at 5%) */
+html:not(.dark) [data-component-part="search-backdrop"] { background-color: rgb(0 0 1 / 0.4) !important; }   /* Background/Dark at 40% */
+
+/* ---- Menus (Copy page ▾, theme menu) and search results: highlighted row ---- */
+html:not(.dark) :is([role="menuitem"], [role="menuitemradio"], [role="option"])[data-highlighted] { background-color: #EBECED !important; } /* Background/Hover (was black at 3–5%) */
+html:not(.dark) [role="menu"] [role^="menuitem"]:hover { background-color: #EBECED !important; } /* Background/Hover (was background-dark at 3%) */
+html:not(.dark) [role="menu"] svg { color: #484D57 !important; }                       /* Icon/Default (was gray-950 at 50%) */
+/* theme menu: current choice was Sapphire text + Sapphire check */
+html:not(.dark) [role="menu"] [class~="text-primary"] { color: #000001 !important; }   /* Text/Primary */
+html:not(.dark) [role="menu"] svg[class~="text-primary"] { color: #000001 !important; } /* Icon/Active (check mark) */
+/* Mintlify hides the check on the unselected theme options with a transparent color (text-primary/0),
+   which the [role="menu"] svg rule above would otherwise turn grey, showing all three as checked. */
+html:not(.dark) [role="menu"] svg[class*="text-primary/0"] { color: transparent !important; }
+
+/* ---- Mobile nav theme switch, selected option ---- */
+html:not(.dark) [data-switch="pill"] .switch-option[aria-pressed="true"] { background-color: #DEE0E2 !important; } /* Background/Selected (was gray-200 at 50%) */
+
+/* ---- Overlays ---- */
+html:not(.dark) [class*="backdrop-opacity"] { background-color: #000001 !important; } /* mobile-nav scrim: Background/Dark (opacity unchanged) */
+
+/* ---- Steps component connector line ---- */
+html:not(.dark) [data-component-part="step-line"] { background-color: #DEE0E2 !important; } /* Border/Primary (was gray-200 at 70%) */
+
+/* ---- "Live demo" frame on Maps pages (custom snippet using mint- prefixed zinc classes) ---- */
+html:not(.dark) #content-area [class*="mint-border-zinc-950/10"] { border-color: #DEE0E2 !important; } /* Border/Primary */
+html:not(.dark) #content-area [class*="mint-text-zinc-950/60"] { color: #5F636C !important; }       /* Text/Metadata */
+
+/* ---- Active sidebar item: Background/Selected + Text/Primary ---- */
+html:not(.dark) #navigation-items a.bg-primary\/10 {
+  background-color: #DEE0E2 !important;   /* Background/Selected */
+  color: #000001 !important;              /* Text/Primary */
+}
+html:not(.dark) #navigation-items a.bg-primary\/10 * { color: inherit !important; }
+
+/* ---- "On this page" (table of contents): current section in Text/Primary, no blue ---- */
+html:not(.dark) #table-of-contents a[data-active="true"],
+html:not(.dark) #table-of-contents a[aria-current] { color: #000001 !important; }          /* Text/Primary */
+
+/* ---- Tabs (code-group language tabs, <Tabs>) — mirrors the dashboard's AppTab (css/AppTab.scss) ----
+   inactive: Tabs/Inactive · hover: Text/Secondary + 2px Tabs/Hover underline · active: Text/Primary + 2px Icon/Active underline */
+html:not(.dark) #content-area [role="tab"] { color: #83868D !important; }                 /* Tabs/Inactive (Gray 5) */
+html:not(.dark) #content-area [role="tab"][aria-selected="true"] { color: #000001 !important; } /* Text/Primary */
+html:not(.dark) #content-area [role="tab"][aria-selected="true"] .bg-primary { background-color: #000001 !important; } /* Icon/Active underline */
+html:not(.dark) #content-area [role="tab"]:not([aria-selected="true"]):hover { color: #484D57 !important; } /* Text/Secondary */
+/* code-group tabs are <button role="tab"> with position:relative → draw the hover underline as ::after */
+html:not(.dark) #content-area button[role="tab"]:not([aria-selected="true"]):hover::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -0.375rem; height: 2px;
+  border-radius: 999px; background-color: #5F636C;                                        /* Tabs/Hover (Gray 6) */
+}
+/* <Tabs> component tabs are <li role="tab"> (position:static) whose inner [data-component-part="tab-button"] has a 1px border-b.
+   Keep that border and add a 1px inset shadow so the underline is 2px like AppTab, without shifting layout. */
+html:not(.dark) #content-area li[role="tab"][aria-selected="true"] > [data-component-part="tab-button"] {
+  border-bottom-color: #000001 !important; box-shadow: inset 0 -1px 0 #000001;           /* Icon/Active */
+}
+html:not(.dark) #content-area li[role="tab"]:not([aria-selected="true"]):hover > [data-component-part="tab-button"] {
+  border-bottom-color: #5F636C !important; box-shadow: inset 0 -1px 0 #5F636C;           /* Tabs/Hover */
+}
+/* Mintlify colors the inner label: group-hover:text-primary (blue), a grey hover pill, and a primary focus outline */
+html:not(.dark) #content-area [role="tab"] > div { color: inherit !important; background-color: transparent !important; }
+html:not(.dark) #content-area [role="tab"]:focus-visible > div { outline: 2px solid #5D82D2 !important; outline-offset: -2px; } /* Border/Focus */
+
+/* ---- Focus: everything Mintlify draws with primary on focus → Border/Focus ---- */
+html:not(.dark) :focus-visible,
+html:not(.dark) [class*="outline-primary"] { outline-color: #5D82D2 !important; }       /* Border/Focus (skip link, menus, tabs, pagination) */
+html:not(.dark) [class*="focus-within:border-primary"]:focus-within { border-color: #5D82D2 !important; } /* assistant input */
+
+/* ---- Assistant ---- */
+html:not(.dark) .chat-assistant-send-button:not(:disabled):hover { background-color: #000286 !important; } /* Button/Primary/Bg-hover */
+html:not(.dark) .chat-assistant-send-button:disabled { background-color: #DEE0E2 !important; }   /* Background/Disabled (was Sapphire at 30%) */
+html:not(.dark) .chat-assistant-send-button:disabled svg { color: #A8ABB0 !important; }          /* Icon/Disabled */
+html:not(.dark) #chat-assistant-sheet .chat-assistant-sheet-header [class~="text-primary"] { color: #484D57 !important; } /* header sparkle: Icon/Default (was Sapphire) */
+
+/* ---- Floating "Ask a question" button ---- */
+html:not(.dark) button.fixed.bottom-7.right-7 {
+  background-color: #000001 !important;   /* Background/Dark */
+  border-color: #000001 !important;       /* was black at 20% */
+}
+
+/* ---- Callouts → Status tokens ----
+   --c-bg = Status/[type]/Bg, --c-fg = Status/[type]/Tag content, icons use the content color, as the dashboard's Alert does (css/Alert.scss) */
+html:not(.dark) .callout[data-callout-type="info"],
+html:not(.dark) .callout[data-callout-type="note"]    { --c-bg: #D5E0F5; --c-fg: #123EB5; }
+html:not(.dark) .callout[data-callout-type="warning"] { --c-bg: #FFD9C4; --c-fg: #A34400; }
+html:not(.dark) .callout[data-callout-type="tip"],
+html:not(.dark) .callout[data-callout-type="check"]   { --c-bg: #D0F1DA; --c-fg: #195E37; }
+html:not(.dark) .callout[data-callout-type="danger"]  { --c-bg: #FFBEBE; --c-fg: #BF0000; }
+
+html:not(.dark) .callout[data-callout-type] {
+  color: var(--c-fg) !important;
+  background-color: var(--c-bg) !important;
+  border-color: var(--c-bg) !important;   /* PDS has no status border token */
+}
+html:not(.dark) .callout[data-callout-type] [data-component-part="callout-content"],
+html:not(.dark) .callout[data-callout-type] [data-component-part="callout-content"] *:not(code),
+html:not(.dark) .callout[data-callout-type] .link { color: var(--c-fg) !important; }
+html:not(.dark) .callout[data-callout-type] [data-component-part="callout-icon"],
+html:not(.dark) .callout[data-callout-type] [data-component-part="callout-icon"] svg {
+  color: var(--c-fg) !important; fill: var(--c-fg) !important; stroke: var(--c-fg) !important;
+}
+/* inline code inside a callout: light chip in the callout's text color */
+html:not(.dark) .callout[data-callout-type] code {
+  background-color: #F8F8F8 !important;   /* Background/Primary */
+  color: var(--c-fg) !important;
+}
+/* info/warning use image icons; recolor them with a mask */
+html:not(.dark) .callout[data-callout-type="info"] [data-component-part="callout-icon"]::before {
+  background: var(--c-fg) !important;
+  -webkit-mask: url("/images/svg/circleInfoLight.svg") no-repeat center / contain;
+          mask: url("/images/svg/circleInfoLight.svg") no-repeat center / contain;
+}
+html:not(.dark) .callout[data-callout-type="warning"] [data-component-part="callout-icon"]::before {
+  background: var(--c-fg) !important;
+  -webkit-mask: url("/images/svg/warningLight.svg") no-repeat center / contain;
+          mask: url("/images/svg/warningLight.svg") no-repeat center / contain;
+}
+
+/* ---- Code diff lines ---- */
+html:not(.dark) [data-component-part="code-block-root"] .line-diff.line-add::before {
+  color: #32A665 !important; border-left-color: rgba(50,166,101,.8) !important;   /* Grass 700 */
+  background: rgba(50,166,101,.15) !important;
+}
+html:not(.dark) [data-component-part="code-block-root"] .line-diff.line-remove::before {
+  color: #F33B3B !important; border-left-color: rgba(243,59,59,.8) !important;   /* Lava 600 */
+  background: rgba(243,59,59,.15) !important;
+}
+
+
+/* ==========================================================================
+   Radar docs (Mintlify) — DARK MODE code blocks + inline code
+   Scoped to html.dark only; light mode is untouched.
+   Append to the END of the docs' custom stylesheet (after the light-mode block). Do not wrap in @layer.
+   ========================================================================== */
+
+/* ---- Code blocks (tabbed code groups and standalone blocks) ----
+   Removes the navy #051723 (docs' own `.dark code, .dark pre` rule) and GitHub's #0D1117 code background. */
+html.dark .code-group,
+html.dark div.code-block { background-color: rgb(255 255 255 / 0.05) !important; }     /* outer frame: unchanged look, set explicitly */
+html.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #080D18 !important; } /* code area: Gray 1000 */
+html.dark pre,
+html.dark pre code,
+html.dark .code-block :is(code, pre) { background-color: transparent !important; }    /* let the code area show through (no navy panel) */
+
+/* ---- Inline code chips ----
+   Was white 5% with no edge (chip/page 1.13:1, edges invisible). Text color unchanged (#F6FAFC). */
+html.dark :not(pre) > code {
+  background-color: rgb(255 255 255 / 0.10) !important;  /* composites to #2B2C2C on the #131415 page */
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.10);    /* 1px outline, composites to #404141 */
+}
+
+/* Mintlify paints the code area with `html.dark .code-block-background { background-color:
+   var(--shiki-dark-bg) !important }`. That rule is in a CSS @layer, so its !important beats the
+   unlayered rules above and the area stayed GitHub's #0D1117. Change the variable it reads
+   instead (the inline style sets it without !important). */
+html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #080D18 !important; } /* code area: Gray 1000 */
+
+/* The fade behind a standalone code block's copy buttons reads these variables, which Mintlify sets
+   inline to the syntax theme's backgrounds (#ffffff / #0d1117). Match them to the code area. */
+html:not(.dark) [data-fade-overlay] { --fade-color-light: #EBECED !important; } /* Background/Subtle */
+html.dark [data-fade-overlay] { --fade-color-dark: #080D18 !important; }        /* code area: Gray 1000 */
+
+/* ---- Sidebar group titles, the "On this page" title, and the selected item in each: Graphik Semibold ----
+   Matches the dashboard sidebar (font-weight 600, normal tracking). Replaces Mintlify's
+   text-shadow faux bold on the selected sidebar item. */
+#navigation-items a[aria-current="page"],
+#navigation-items a[aria-current="page"] *,
+#navigation-items a.bg-primary\/10,
+#navigation-items a.bg-primary\/10 *,
+#navigation-items .sidebar-group-header,
+#navigation-items .sidebar-group-header *,
+#table-of-contents [data-layout-item="toc-title"],
+#table-of-contents [data-layout-item="toc-title"] *,
+#table-of-contents a[data-active="true"],
+#table-of-contents a[aria-current] {
+  text-shadow: none !important;
+  font-weight: 600 !important;
+  font-synthesis: none;
+  letter-spacing: 0 !important;
+}
+
+/* ---- Sidebar: match the dashboard's sidebar (AppSidebar) ----
+   14px text, 32px rows, and group titles in Text/Secondary. Rows keep Mintlify's rounded pill. */
+#navigation-items,
+#navigation-items a,
+#navigation-items .sidebar-group-header { font-size: 0.875rem !important; line-height: 1.5rem !important; }
+#navigation-items li > a {
+  padding-top: 0.25rem !important;
+  padding-bottom: 0.25rem !important;
+}
+#navigation-items .sidebar-group > li + li { margin-top: 0 !important; }
+#navigation-items .sidebar-group-header { margin-bottom: 0.25rem !important; }
+html:not(.dark) #navigation-items .sidebar-group-header,
+html:not(.dark) #navigation-items .sidebar-group-header * { color: #484D57 !important; } /* Text/Secondary */
+
+/* ---- Steps: number badge. Mintlify's gray-50 badge (Background/Card) disappears on the page
+   background, so use Background/Selected with Text/Primary. ---- */
+html:not(.dark) [data-component-part="step-indicator"] {
+  background-color: #DEE0E2 !important;   /* Background/Selected (Gray 200) */
+  color: #000001 !important;              /* Text/Primary */
+}
+
+/* ---- Dark mode code blocks: same fill as inline code chips (white 10% on the page, #22252B),
+   as light mode uses one grey for both. Overrides the #080D18 code area above. ---- */
+html.dark .code-group,
+html.dark div.code-block { background-color: #22252B !important; }
+html.dark :is(.code-block, .code-group) [class*="bg-codeblock"] { background-color: #22252B !important; }
+html.dark [style*="--shiki-dark-bg"] { --shiki-dark-bg: #22252B !important; }
+html.dark [data-fade-overlay] { --fade-color-dark: #22252B !important; }
+
+/* ---- Assistant send button in dark mode: sapphire light, as the other dark-mode accents ---- */
+html.dark .chat-assistant-send-button:not(:disabled) { background-color: #A6BAED !important; }
+html.dark .chat-assistant-send-button:not(:disabled):hover { background-color: #BFD1FF !important; }
+html.dark .chat-assistant-send-button:not(:disabled) svg { color: #131415 !important; }
+/* Disabled: neutral grey instead of Mintlify's 30% navy. */
+html.dark .chat-assistant-send-button:disabled { background-color: rgb(255 255 255 / 0.10) !important; opacity: 1 !important; }
+html.dark .chat-assistant-send-button:disabled svg { color: rgb(255 255 255 / 0.35) !important; }
+
+/* ---- Callouts: the code block's outline. Same corner radius in both themes, and in dark mode
+   the same hairline border (white 10%) instead of a bright one. ---- */
+.callout { border-radius: 1rem !important; }
+html.dark .callout[data-callout-type] { border-color: rgb(255 255 255 / 0.10) !important; }
+/* Info and note callouts in dark mode share the code block fill. */
+html.dark .callout[data-callout-type="info"],
+html.dark .callout[data-callout-type="note"] { background-color: #22252B !important; }

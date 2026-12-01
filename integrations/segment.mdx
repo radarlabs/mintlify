@@ -1,289 +1,203 @@
 ---
 title: "Segment"
-description: "Send Radar location events and user traits to Segment as a source and forward them to your warehouse and other destinations."
+description: "Send Radar events and user traits to a Segment source with identify and track calls, map Radar users to Segment IDs, and verify delivery."
 ---
 
 <Info>
-  The Segment integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The Segment integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
-Radar can send events and user traits to [Segment](https://segment.com) as a source. Segment can send those events and user traits to your warehouse and to hundreds of destinations.
+Radar is a source in Segment: each Radar update that generates events produces an `identify` call with location traits and a `track` call per event.
 
-Use the Segment integration to forward location events and user context to any destinations or to build location-based user segments with Personas.
+## Prerequisites
+
+- A Radar project that generates events.
+- A Segment workspace where you can add a source.
+- A user ID shared by both systems.
 
 ## Configuration
 
-In Segment, add Radar as a source and copy your write key.
+1. In Segment, add Radar as a source and copy its write key. Repeat for a development source to keep Test events out of production destinations.
+2. On the [Integrations](https://dashboard.radar.com/integrations) page, find the **Segment** section, select **Yes** for **Enabled**, enter the keys in **Live write key** and **Test write key**, and click **Save**.
+3. In Segment, connect the Radar source to your warehouse and destinations.
 
-Then, on the Radar [Integrations page](https://dashboard.radar.com/integrations) under _Segment Source_, set _Enabled_ to _Yes_ and paste your write key. Note that you can set separate write keys for the _Test_ and _Live_ environments.
+## Identity mapping
 
-Whenever events are generated, Radar will call `track` and `identify` to send events and user traits to Segment.
+| Segment field | Value Radar sends |
+| --- | --- |
+| `userId` | `metadata.segmentUserId` when set. Otherwise the Radar `userId`. Omitted when the user has neither. |
+| `anonymousId` | `metadata.segmentAnonymousId` when set. Otherwise the Radar `deviceId`. |
 
-By default, Radar `userId` maps to Segment `userId` for logged in users, and Radar `deviceId` maps to Segment `anonymousId` for logged out users. However, you can specify custom mappings by setting Radar `metadata.segmentUserId` or `metadata.segmentAnonymousId`. For example, on iOS:
+The Radar device ID isn't the anonymous ID that the Segment SDK generates. To join logged-out Radar events to that anonymous user, or to send a Segment user ID that differs from the Radar `userId`, set the metadata keys:
 
-```swift
-// track logged out users with custom anonymousId mapping (not required if using default mapping)
+<CodeGroup>
+
+```swift Swift
+import RadarSDK
+
+// Logged-out users: anonymousId is the Segment SDK's anonymous ID.
 Radar.setMetadata(["segmentAnonymousId": anonymousId])
 
-// track logged in users with custom userId mapping (not required if using default mapping)
+// Logged-in users whose Segment userId differs from the Radar userId.
 Radar.setMetadata(["segmentUserId": userId])
 ```
 
+```kotlin Kotlin
+import io.radar.sdk.Radar
+import org.json.JSONObject
+
+// Logged-out users: anonymousId is the Segment SDK's anonymous ID.
+Radar.setMetadata(JSONObject().put("segmentAnonymousId", anonymousId))
+
+// Logged-in users whose Segment userId differs from the Radar userId.
+Radar.setMetadata(JSONObject().put("segmentUserId", userId))
+```
+
+</CodeGroup>
+
+Radar also fills the batch `context`:
+
+| Radar user field | Segment context field | Sent when |
+| --- | --- | --- |
+| `deviceId` | `context.device.id` | The user has a `deviceId`. |
+| `deviceType` | `context.device.type` | The user has a device type. Lowercased, for example `ios`. |
+| Advertising ID | `context.device.advertisingId`, with `context.device.adTrackingEnabled` set to `true` | The device is iOS or Android, Radar has an advertising ID, and the user hasn't opted out. |
+| `location.coordinates` | `context.location.latitude`, `context.location.longitude` | Always. |
+
 ## User mapping
 
-Note that Radar uses the special string `"(null)"` to represent `null` user trait values.
+Radar sends these traits in the `identify` call. A trait has a value only when the matching Radar feature is enabled. A trait with no value is sent as the string `"(null)"`.
 
-| Radar User Field                            | Segment User Trait                            | Type          | Example Value                              | Context Type                    |
-| ------------------------------------------- | --------------------------------------------- | ------------- | ------------------------------------------ | ------------------------------- |
-| `metadata.segmentUserId` or `userId`        | `userId`                                      | string        | `"1"`                                      |                                 |
-| `metadata.segmentAnonymousId` or `deviceId` | `anonymousId`                                 | string        | `"10974a2ee035770b9"`                      |                                 |
-| `_id`                                       | `radar_id`                                    | string        | `"5b2c0906f5874b001aecfd8d"`               |                                 |
-| `location.coordinates[1]`                   | `radar_location_latitude`                     | number        | `39.525665`                                |                                 |
-| `location.coordinates[0]`                   | `radar_location_longitude`                    | number        | `-76.350663`                               |                                 |
-| `locationAuthorization`                     | `radar_location_authorization`                | string        | `"GRANTED_FOREGROUND"`                     |                                 |
-| `locationAccuracyAuthorization`             | `radar_location_accuracy_authorization`       | string        | `"FULL"`                                   |                                 |
-| `updatedAt`                                 | `radar_updated_at`                            | timestamp     | `"2018-06-22T15:23:39.000Z"`               |                                 |
-| `segments[*].externalId`                    | `radar_segment_external_ids`                  | array[string] | `["starbucks-visitors"]`                   |                                 |
-| `topChains[*].slug`                         | `radar_top_chain_slugs`                       | array[string] | `["starbucks", "walmart"]`                 |                                 |
-| `topChains[*].externalId`                   | `radar_top_chain_external_ids`                | array[string] | `["123", "456"]`                           |                                 |
-| `geofences[*]._id`                          | `radar_geofence_ids`                          | array[string] | `["5b2c0906f5874b001aecfd8e"]`             | [Geofences](/geofencing/geofences)         |
-| `geofences[*].description`                  | `radar_geofence_descriptions`                 | array[string] | `["Store #123"]`                           | [Geofences](/geofencing/geofences)         |
-| `geofences[*].tag`                          | `radar_geofence_tags`                         | array[string] | `["store"]`                                | [Geofences](/geofencing/geofences)         |
-| `geofences[*].externalId`                   | `radar_geofence_external_ids`                 | array[string] | `["123"]`                                  | [Geofences](/geofencing/geofences)         |
-| `place._id`                                 | `radar_place_id`                              | string        | `"59302bcf8f27e8a156bd4f91"`               | [Places](/geofencing/places)               |
-| `place.name`                                | `radar_place_name`                            | string        | `"Starbucks"`                              | [Places](/geofencing/places)               |
-| `place.categories`                          | `radar_place_categories`                      | array[string] | `["food-beverage", "cafe", "coffee-shop"]` | [Places](/geofencing/places)               |
-| `place.chain.slug`                          | `radar_place_chain_slug`                      | string        | `"starbucks"`                              | [Places](/geofencing/places)               |
-| `place.chain.name`                          | `radar_place_chain_name`                      | string        | `"Starbucks"`                              | [Places](/geofencing/places)               |
-| `country.code`                              | `radar_region_country_code`                   | string        | `"US"`                                     | [Regions](/geofencing/regions)             |
-| `country.name`                              | `radar_region_country_name`                   | string        | `"United States"`                          | [Regions](/geofencing/regions)             |
-| `state.code`                                | `radar_region_state_code`                     | string        | `"MD"`                                     | [Regions](/geofencing/regions)             |
-| `state.name`                                | `radar_region_state_name`                     | string        | `"Maryland"`                               | [Regions](/geofencing/regions)             |
-| `dma.code`                                  | `radar_region_dma_code`                       | string        | `"26"`                                     | [Regions](/geofencing/regions)             |
-| `dma.name`                                  | `radar_region_dma_name`                       | string        | `"Baltimore"`                              | [Regions](/geofencing/regions)             |
-| `postalCode.code`                           | `radar_region_postal_code`                    | string        | `"21014"`                                  | [Regions](/geofencing/regions)             |
-| `trip.externalId`                           | `radar_trip_external_id`                      | string        | `"299"`                                    | [Trip Tracking](/geofencing/trips) |
-| `trip.destinationGeofenceTag`               | `radar_trip_destination_geofence_tag`         | string        | `"store"`                                  | [Trip Tracking](/geofencing/trips) |
-| `trip.destinationGeofenceExternalId`        | `radar_trip_destination_geofence_external_id` | string        | `"123"`                                    | [Trip Tracking](/geofencing/trips) |
-| `beacons[*]._id`                            | `radar_beacon_ids`                            | array[string] | `["5b2c0906f5874b001aecfd8f]"`             | [Beacons](/geofencing/beacons)             |
-| `beacons[*].description`                    | `radar_beacon_descriptions`                   | array[string] | `["Store #123 - Drive-Thru"]`              | [Beacons](/geofencing/beacons)             |
-| `beacons[*].tag`                            | `radar_beacon_tags`                           | array[string] | `["drive-thru"]`                           | [Beacons](/geofencing/beacons)             |
-| `beacons[*].externalId`                     | `radar_beacon_external_ids`                   | array[string] | `["123"]`                                  | [Beacons](/geofencing/beacons)             |
+| Radar user field | Segment user trait | Type | Example value |
+| --- | --- | --- | --- |
+| `_id` | `radar_id` | string | `"5b2c0906f5874b001aecfd8d"` |
+| `location.coordinates[1]` | `radar_location_latitude` | number | `39.525665` |
+| `location.coordinates[0]` | `radar_location_longitude` | number | `-76.350663` |
+| `locationAuthorization` | `radar_location_authorization` | string | `"GRANTED_FOREGROUND"` |
+| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string | `"FULL"` |
+| `updatedAt` | `radar_updated_at` | timestamp | `"2026-06-22T15:23:39.000Z"` |
+| `segments[*].externalId` | `radar_segment_external_ids` | array[string] | `["loyalty-members"]` |
+| `topChains[*].slug` | `radar_top_chain_slugs` | array[string] | `["example-coffee", "example-grocery"]` |
+| `topChains[*].externalId` | `radar_top_chain_external_ids` | array[string] | `["chain-7", "chain-9"]` |
+| `geofences[*]._id` | `radar_geofence_ids` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
+| `geofences[*].description` | `radar_geofence_descriptions` | array[string] | `["Store #42"]` |
+| `geofences[*].tag` | `radar_geofence_tags` | array[string] | `["store"]` |
+| `geofences[*].externalId` | `radar_geofence_external_ids` | array[string] | `["store-42"]` |
+| `place._id` | `radar_place_id` | string | `"59302bcf8f27e8a156bd4f91"` |
+| `place.name` | `radar_place_name` | string | `"Example Coffee"` |
+| `place.categories` | `radar_place_categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
+| `place.chain.slug` | `radar_place_chain_id` | string | `"example-coffee"` |
+| `place.chain.name` | `radar_place_chain_name` | string | `"Example Coffee"` |
+| `place.chain.externalId` | `radar_place_chain_external_id` | string | `"chain-7"` |
+| `country.code` | `radar_region_country_code` | string | `"US"` |
+| `country.name` | `radar_region_country_name` | string | `"United States"` |
+| `state.code` | `radar_region_state_code` | string | `"MD"` |
+| `state.name` | `radar_region_state_name` | string | `"Maryland"` |
+| `dma.code` | `radar_region_dma_code` | string | `"26"` |
+| `dma.name` | `radar_region_dma_name` | string | `"Baltimore"` |
+| `postalCode.code` | `radar_region_postal_code` | string | `"21014"` |
+| `trip.externalId` | `radar_trip_external_id` | string | `"order-299"` |
+| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | `"store"` |
+| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store-42"` |
+| `beacons[*]._id` | `radar_beacon_ids` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
+| `beacons[*].description` | `radar_beacon_descriptions` | array[string] | `["Store #42 drive-thru"]` |
+| `beacons[*].tag` | `radar_beacon_tags` | array[string] | `["drive-thru"]` |
+| `beacons[*].externalId` | `radar_beacon_external_ids` | array[string] | `["store-42-drive-thru"]` |
 
 ## Event mapping
 
-| Radar Event                         | Context Type                       | Segment Event                  |
-| ----------------------------------- | ---------------------------------- | ------------------------------ |
-| `user.entered_geofence`             | [Geofences](/geofencing/geofences) | `Geofence Entered`             |
-| `user.exited_geofence`              | [Geofences](/geofencing/geofences) | `Geofence Exited`              |
-| `user.dwelled_in_geofence`          | [Geofences](/geofencing/geofences) | `Dwelled in Geofence`          |
-| `user.entered_place`                | [Places](/geofencing/places)       | `Place Entered`                |
-| `user.exited_place`                 | [Places](/geofencing/places)       | `Place Exited`                 |
-| `user.entered_region_country`       | [Regions](/geofencing/regions)     | `Country Entered`              |
-| `user.exited_region_country`        | [Regions](/geofencing/regions)     | `Country Exited`               |
-| `user.entered_region_state`         | [Regions](/geofencing/regions)     | `State Entered`                |
-| `user.exited_region_state`          | [Regions](/geofencing/regions)     | `State Exited`                 |
-| `user.entered_region_dma`           | [Regions](/geofencing/regions)     | `DMA Entered`                  |
-| `user.exited_region_dma`            | [Regions](/geofencing/regions)     | `DMA Exited`                   |
-| `user.started_trip`                 | [Trip Tracking](/geofencing/trips) | `Trip Started`                 |
-| `user.updated_trip`                 | [Trip Tracking](/geofencing/trips)    | `Trip Updated`                 |
-| `user.approaching_trip_destination` | [Trip Tracking](/geofencing/trips) | `Trip Approaching Destination` |
-| `user.arrived_at_trip_destination`  | [Trip Tracking](/geofencing/trips)    | `Trip Arrived Destination`     |
-| `user.stopped_trip`                 | [Trip Tracking](/geofencing/trips)    | `Trip Stopped`                 |
-| `user.entered_beacon`               | [Beacons](/geofencing/beacons)     | `Beacon Entered`               |
-| `user.exited_beacon`                | [Beacons](/geofencing/beacons)     | `Beacon Exited`                |
+Radar sends only the event types in this table.
 
-### Geofence Entered
+| Radar event | Segment event | Context |
+| --- | --- | --- |
+| `user.entered_geofence` | `Geofence Entered` | [Geofences](/fundamentals/context-types#geofences) |
+| `user.exited_geofence` | `Geofence Exited` | Geofences |
+| `user.dwelled_in_geofence` | `Dwelled in Geofence` | Geofences |
+| `user.entered_place` | `Place Entered` | [Places](/fundamentals/context-types#places) |
+| `user.exited_place` | `Place Exited` | Places |
+| `user.entered_region_country` | `Country Entered` | [Regions](/fundamentals/context-types#regions) |
+| `user.exited_region_country` | `Country Exited` | Regions |
+| `user.entered_region_state` | `State Entered` | Regions |
+| `user.exited_region_state` | `State Exited` | Regions |
+| `user.entered_region_dma` | `DMA Entered` | Regions |
+| `user.exited_region_dma` | `DMA Exited` | Regions |
+| `user.entered_region_postal_code` | `Postal Code Entered` | Regions |
+| `user.exited_region_postal_code` | `Postal Code Exited` | Regions |
+| `user.started_trip` | `Trip Started` | [Trips](/fundamentals/context-types#trips) |
+| `user.updated_trip` | `Trip Updated` | Trips |
+| `user.approaching_trip_destination` | `Trip Approaching Destination` | Trips |
+| `user.arrived_at_trip_destination` | `Trip Arrived Destination` | Trips |
+| `user.stopped_trip` | `Trip Stopped` | Trips |
+| `user.entered_beacon` | `Beacon Entered` | [Beacons](/fundamentals/context-types#beacons) |
+| `user.exited_beacon` | `Beacon Exited` | Beacons |
 
-| Radar Event Field          | Segment Event Property    | Type    | Example Value                |
-| -------------------------- | ------------------------- | ------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string  | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string  | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string  | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string  | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type    | `{value}`                    |
-| `confidence`               | `confidence`              | string  | `"high"`                     |
-| `foreground`               | `foreground`              | boolean | `true`                       |
+The first two rows are `track` call fields. The rest are event properties, omitted when the Radar field has no value. Rows marked All\* need region context.
 
-### Geofence Exited
+| Radar field | Segment field or event property | Type | Example value | Events |
+| --- | --- | --- | --- | --- |
+| `event._id` | `messageId` | string | | All |
+| `event.createdAt` | `timestamp` | timestamp | | All. When the event occurred. |
+| `event.location.coordinates[1]` | `latitude` | number | | All |
+| `event.location.coordinates[0]` | `longitude` | number | | All |
+| `event.locationAccuracy` | `accuracy` | number (meters) | | All |
+| `event.foreground` | `foreground` | boolean | | All |
+| `event.replayed` | `replayed` | boolean, sent only when `true` | | All |
+| `confidence` | `confidence` | string: `"none"`, `"low"`, `"medium"`, or `"high"` | `"high"` | All |
+| `duration` | `duration` | number (minutes) | `42.1`, or `1.42` on `Beacon Exited` | `Geofence Exited`, `Dwelled in Geofence`, `Place Exited`, `Beacon Exited` |
+| `country.code` | `country_code` | string | `"US"` | All\* |
+| `country.name` | `country_name` | string | `"United States"` | All\* |
+| `state.code` | `state_code` | string | `"MD"` | All\* |
+| `state.name` | `state_name` | string | `"Maryland"` | All\* |
+| `dma.code` | `dma_code` | string | `"26"` | All\* |
+| `dma.name` | `dma_name` | string | `"Baltimore"` | All\* |
+| `postalCode.code` | `postal_code` | string | `"21014"` | All\* |
+| `geofence._id` | `geofence_id` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence |
+| `geofence.description` | `geofence_description` | string | `"Store #42"` | Geofence |
+| `geofence.tag` | `geofence_tag` | string | `"store"` | Geofence |
+| `geofence.externalId` | `geofence_external_id` | string | `"store-42"` | Geofence |
+| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type of the value | `{value}` | Geofence |
+| `place._id` | `place_id` | string | `"59302bcf8f27e8a156bd4f91"` | Place |
+| `place.name` | `place_name` | string | `"Example Coffee"` | Place |
+| `place.chain.slug` | `place_chain_id` | string | `"example-coffee"` | Place |
+| `place.chain.name` | `place_chain_name` | string | `"Example Coffee"` | Place |
+| `place.chain.externalId` | `place_chain_external_id` | string | `"chain-7"` | Place |
+| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type of the value | `{value}` | Place |
+| `place.categories` | `place_categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` | Place |
+| `region.code` | `region_code` | string | `"US"` (country), `"MD"` (state), `"26"` (DMA), `"21014"` (postal code) | Region |
+| `region.name` | `region_name` | string | `"United States"`, `"Maryland"`, `"Baltimore"`, `"21014"` | Region |
+| `trip.externalId` | `trip_external_id` | string | `"order-299"` | Trip |
+| `trip.metadata[{key}]` | `trip_metadata_{key}` | type of the value | `{value}` | Trip |
+| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | `"store"` | Trip |
+| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | `"store-42"` | Trip |
+| `beacon._id` | `beacon_id` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon |
+| `beacon.description` | `beacon_description` | string | `"Store #42 drive-thru"` | Beacon |
+| `beacon.tag` | `beacon_tag` | string | `"drive-thru"` | Beacon |
+| `beacon.externalId` | `beacon_external_id` | string | `"store-42-drive-thru"` | Beacon |
+| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type of the value | `{value}` | Beacon |
 
-| Radar Event Field          | Segment Event Property    | Type             | Example Value                |
-| -------------------------- | ------------------------- | ---------------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string           | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string           | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string           | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string           | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type             | `{value}`                    |
-| `confidence`               | `confidence`              | string           | `"high"`                     |
-| `duration`                 | `duration`                | number (minutes) | `42.1`                       |
-| `foreground`               | `foreground`              | boolean          | `true`                       |
+To limit what Radar sends, see [Filters](/integrations/integrations#filters). You can also filter per destination.
 
-### Dwelled in Geofence
+For each update, Radar sends one request to `https://api.segment.io/v1/batch` with the `identify` call first, then one `track` call per event. Events that have no location aren't sent, except trip events. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
-| Radar Event Field          | Segment Event Property    | Type             | Example Value                |
-| -------------------------- | ------------------------- | ---------------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string           | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string           | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string           | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string           | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type             | `{value}`                    |
-| `confidence`               | `confidence`              | string           | `"high"`                     |
-| `duration`                 | `duration`                | number (minutes) | `42.1`                       |
-| `foreground`               | `foreground`              | boolean          | `true`                       |
+## Test the integration
 
-### Place Entered
+Create a geofence in the Test environment, then send a location inside it:
 
-| Radar Event Field             | Segment Event Property       | Type          | Example Value                              |
-| ----------------------------- | ---------------------------- | ------------- | ------------------------------------------ |
-| `place._id`                   | `place_id`                   | string        | `"59302bcf8f27e8a156bd4f91"`               |
-| `place.name`                  | `place_name`                 | string        | `"Starbucks"`                              |
-| `place.chain.slug`            | `place_chain_id`             | string        | `"starbucks"`                              |
-| `place.chain.name`            | `place_chain_name`           | string        | `"Starbucks"`                              |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type          | `{value}`                                  |
-| `place.categories`            | `place_categories`           | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
-| `confidence`                  | `confidence`                 | string        | `"high"`                                   |
-| `foreground`                  | `foreground`                 | boolean       | `true`                                     |
+```bash
+curl "https://api.radar.io/v1/track" \
+  -H "Authorization: prj_test_pk_..." \
+  -X POST \
+  -d "deviceId=test-device-1" \
+  -d "userId=user-123" \
+  -d "latitude=40.78382" \
+  -d "longitude=-73.97536" \
+  -d "accuracy=10"
+```
 
-### Place Exited
+The response includes a `user.entered_geofence` event. In the **Segment** section, **View integration logs** shows the batch with a `200` response. The debugger for your Test source in Segment shows an `identify` call for `user-123` with `radar_geofence_external_ids`, then a `Geofence Entered` track call with your geofence's `geofence_external_id`.
 
-| Radar Event Field             | Segment Event Property       | Type             | Example Value                              |
-| ----------------------------- | ---------------------------- | ---------------- | ------------------------------------------ |
-| `place._id`                   | `place_id`                   | string           | `"59302bcf8f27e8a156bd4f91"`               |
-| `place.name`                  | `place_name`                 | string           | `"Starbucks"`                              |
-| `place.chain.slug`            | `place_chain_id`             | string           | `"starbucks"`                              |
-| `place.chain.name`            | `place_chain_name`           | string           | `"Starbucks"`                              |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type             | `{value}`                                  |
-| `place.categories`            | `place_categories`           | array[string]    | `["food-beverage", "cafe", "coffee-shop"]` |
-| `confidence`                  | `confidence`                 | string           | `"high"`                                   |
-| `duration`                    | `duration`                   | number (minutes) | `42.1`                                     |
-| `foreground`                  | `foreground`                 | boolean          | `true`                                     |
+If events land on the wrong Segment user, compare `userId` and `anonymousId` in the logged request with your app's Segment calls. Otherwise, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
-### Country Entered
+## Limitations
 
-| Radar Event Field | Segment Event Property | Type    | Example Value     |
-| ----------------- | ---------------------- | ------- | ----------------- |
-| `region.code`     | `region_code`          | string  | `"US"`            |
-| `region.name`     | `region_name`          | string  | `"United States"` |
-| `confidence`      | `confidence`           | string  | `"high"`          |
-| `foreground`      | `foreground`           | boolean | `true`            |
-
-### Country Exited
-
-| Radar Event Field | Segment Event Property | Type    | Example Value     |
-| ----------------- | ---------------------- | ------- | ----------------- |
-| `region.code`     | `region_code`          | string  | `"US"`            |
-| `region.name`     | `region_name`          | string  | `"United States"` |
-| `confidence`      | `confidence`           | string  | `"high"`          |
-| `foreground`      | `foreground`           | boolean | `true`            |
-
-### State Entered
-
-| Radar Event Field | Segment Event Property | Type    | Example Value |
-| ----------------- | ---------------------- | ------- | ------------- |
-| `region.code`     | `region_code`          | string  | `"MD"`        |
-| `region.name`     | `region_name`          | string  | `"Maryland"`  |
-| `confidence`      | `confidence`           | string  | `"high"`      |
-| `foreground`      | `foreground`           | boolean | `true`        |
-
-### State Exited
-
-| Radar Event Field | Segment Event Property | Type    | Example Value |
-| ----------------- | ---------------------- | ------- | ------------- |
-| `region.code`     | `region_code`          | string  | `"MD"`        |
-| `region.name`     | `region_name`          | string  | `"Maryland"`  |
-| `confidence`      | `confidence`           | string  | `"high"`      |
-| `foreground`      | `foreground`           | boolean | `true`        |
-
-### DMA Entered
-
-| Radar Event Field | Segment Event Property | Type    | Example Value |
-| ----------------- | ---------------------- | ------- | ------------- |
-| `region.code`     | `region_code`          | string  | `"26"`        |
-| `region.name`     | `region_name`          | string  | `"Baltimore"` |
-| `confidence`      | `confidence`           | string  | `"high"`      |
-| `foreground`      | `foreground`           | boolean | `true`        |
-
-### DMA Exited
-
-| Radar Event Field | Segment Event Property | Type    | Example Value |
-| ----------------- | ---------------------- | ------- | ------------- |
-| `region.code`     | `region_code`          | string  | `"26"`        |
-| `region.name`     | `region_name`          | string  | `"Baltimore"` |
-| `confidence`      | `confidence`           | string  | `"high"`      |
-| `foreground`      | `foreground`           | boolean | `true`        |
-
-### Trip Started
-
-| Radar Event Attribute                | Segment Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### Trip Updated
-
-| Radar Event Attribute                | Segment Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### Trip Approaching Destination
-
-| Radar Event Attribute                | Segment Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### Trip Arrived Destination
-
-| Radar Event Attribute                | Segment Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### Trip Stopped
-
-| Radar Event Attribute                | Segment Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### Beacon Entered
-
-| Radar Event Attribute    | Segment Event Property  | Type    | Example Value                |
-| ------------------------ | ----------------------- | ------- | ---------------------------- |
-| `beacon._id`             | `beacon_id`             | string  | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`     | `beacon_description`    | string  | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`             | `beacon_tag`            | string  | `"drive-thru"`               |
-| `beacon.externalId`      | `beacon_external_id`    | string  | `"123"`                      |
-| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type    | `{value}`                    |
-| `confidence`             | `confidence`            | string  | `"high"`                     |
-| `foreground`             | `foreground`            | boolean | `true`                       |
-
-### Beacon Exited
-
-| Radar Event Attribute    | Segment Event Property  | Type             | Example Value                |
-| ------------------------ | ----------------------- | ---------------- | ---------------------------- |
-| `beacon._id`             | `beacon_id`             | string           | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`     | `beacon_description`    | string           | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`             | `beacon_tag`            | string           | `"drive-thru"`               |
-| `beacon.externalId`      | `beacon_external_id`    | string           | `"123"`                      |
-| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type             | `{value}`                    |
-| `confidence`             | `confidence`            | string           | `"high"`                     |
-| `duration`               | `duration`              | number (minutes) | `1.42`                       |
-| `foreground`             | `foreground`            | boolean          | `true`                       |
-
+The integration has no setting for the Segment ingestion endpoint.

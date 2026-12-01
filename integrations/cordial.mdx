@@ -1,352 +1,188 @@
 ---
 title: "Cordial"
-description: "Send Radar location events and user attributes to Cordial to trigger location-based messages."
+description: "Send Radar location events and contact attributes to Cordial to trigger and target location-based messages."
 ---
 
 <Info>
-  The Cordial integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The Cordial integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
-Radar can send events and user attributes to [Cordial](https://cordial.com).
+Radar sends contact activities and updated contact attributes to [Cordial](https://cordial.com) each time it generates a location event.
 
-Use the Cordial integration to send location-triggered and location-targeted messages to increase engagement and conversion.
+## Prerequisites
+
+- A Radar project on the Enterprise plan that is [generating events](/geofencing/geofences-and-places).
+- A Cordial account where you can create API keys.
+- The Cordial contact ID in your app, or a secondary key such as `emailHash` that the Cordial team creates.
 
 ## Configuration
 
-On the Cordial _API Keys_ page, create and copy a new API key with _Contact Activities_ permissions. Additionally, ask the Cordial team to create a secondary key for contacts (e.g., `emailHash`) that you can pass to Radar.
+<Steps>
+  <Step title="Create a Cordial API key">
+    In Cordial, open the **API Keys** page and create an API key with **Contact Activities** permissions.
+  </Step>
+  <Step title="Enter the settings in Radar">
+    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Cordial** section, enter these values, and click **Save**.
 
-Then, on the Radar [Integrations page](https://dashboard.radar.com/integrations#cordial) under _Cordial_, set _Enabled_ to _Yes_ and paste your API key. Note that you can set separate API keys and app identifiers for the _Test_ and _Live_ environments. Then, paste your async API endpoint, like `https://integrations-ingest-svc.usw2.cordial.com`. Finally, enter the secondary key.
+    | Field | Value |
+    | --- | --- |
+    | **Async API endpoint** | Required. For example `https://integrations-ingest-svc.usw2.cordial.com`, without a trailing path. |
+    | **Live API key** | For Live events. |
+    | **Test API key** | For Test events. |
+    | **Cordial secondary key** | The name of the secondary key. Leave empty if you use only the Cordial contact ID. |
+  </Step>
+</Steps>
 
-Whenever events are generated, Radar will send custom events and user attributes to Cordial.
+## Identity mapping
 
-Set `metadata[cordial:{secondaryKey}]` to map Radar users to the secondary key on Cordial contacts. For example, if your secondary key is `emailHash`:
+Radar doesn't use the Radar `userId`. It uses the first of these values that is set, or skips the event with `Identifier missing.`
+
+| Radar value | Sent to Cordial as |
+| --- | --- |
+| `metadata.cordialId` | The `cID` contact identifier |
+| `metadata["cordial:{secondaryKey}"]`, where `{secondaryKey}` is the **Cordial secondary key** setting | The secondary key identifier |
 
 <CodeGroup>
 
 ```swift Swift
+import RadarSDK
+
 Radar.setMetadata(["cordial:emailHash": emailHash])
 ```
 
-
 ```kotlin Kotlin
+import io.radar.sdk.Radar
+import org.json.JSONObject
+
 Radar.setMetadata(JSONObject().put("cordial:emailHash", emailHash))
 ```
 
 </CodeGroup>
 
+The metadata key must match the setting exactly, including case. `Radar.setMetadata()` replaces the whole metadata object, so update it when the user logs out or changes.
+
 ## User mapping
 
-| Radar User Field                     | Cordial Contact Attribute                     | Type          | Example Value                                | Context Type                       |
-| ------------------------------------ | --------------------------------------------- | ------------- | -------------------------------------------- | ---------------------------------- |
-| `metadata[cordial:{secondaryKey}]`   | `{secondaryKey}`                              | string        | `"2aae6c35c94fcfb415dbe95f408b9ce91ee846ed"` |                                    |
-| `_id`                                | `radar_id`                                    | string        | `"5b2c0906f5874b001aecfd8d"`                 |                                    |
-| `location`                           | `current_location`                            | location      | `(39.525665, -76.350663)`                    |                                    |
-| `locationAuthorization`              | `radar_location_authorization`                | string        | `"GRANTED_FOREGROUND"`                       |                                    |
-| `locationAccuracyAuthorization`      | `radar_location_accuracy_authorization`       | string        | `"FULL"`                                     |                                    |
-| `updatedAt`                          | `radar_updated_at`                            | timestamp     | `"2018-06-22T15:23:39.000Z"`                 |                                    |
-| `segments[*].externalId`             | `radar_segment_external_ids`                  | array[string] | `["starbucks-visitors"]`                     |                                    |
-| `topChains[*].slug`                  | `radar_top_chain_slugs`                       | array[string] | `["starbucks", "walmart"]`                   |                                    |
-| `topChains[*].externalId`            | `radar_top_chain_external_ids`                | array[string] | `["123", "456"]`                             |                                    |
-| `geofences[*]._id`                   | `radar_geofence_ids`                          | array[string] | `["5b2c0906f5874b001aecfd8e"]`               | [Geofences](/geofencing/geofences) |
-| `geofences[*].description`           | `radar_geofence_descriptions`                 | array[string] | `["Store #123"]`                             | [Geofences](/geofencing/geofences) |
-| `geofences[*].tag`                   | `radar_geofence_tags`                         | array[string] | `["store"]`                                  | [Geofences](/geofencing/geofences) |
-| `geofences[*].externalId`            | `radar_geofence_external_ids`                 | array[string] | `["123"]`                                    | [Geofences](/geofencing/geofences) |
-| `place._id`                          | `radar_place_id`                              | string        | `"59302bcf8f27e8a156bd4f91"`                 | [Places](/geofencing/places)       |
-| `place.name`                         | `radar_place_name`                            | string        | `"Starbucks"`                                | [Places](/geofencing/places)       |
-| `place.categories`                   | `radar_place_categories`                      | array[string] | `["food-beverage", "cafe", "coffee-shop"]`   | [Places](/geofencing/places)       |
-| `place.chain.slug`                   | `radar_place_chain_id`                        | string        | `"starbucks"`                                | [Places](/geofencing/places)       |
-| `place.chain.name`                   | `radar_place_chain_name`                      | string        | `"Starbucks"`                                | [Places](/geofencing/places)       |
-| `country.code`                       | `radar_region_country_code`                   | string        | `"US"`                                       | [Regions](/geofencing/regions)     |
-| `country.name`                       | `radar_region_country_name`                   | string        | `"United States"`                            | [Regions](/geofencing/regions)     |
-| `state.code`                         | `radar_region_state_code`                     | string        | `"MD"`                                       | [Regions](/geofencing/regions)     |
-| `state.name`                         | `radar_region_state_name`                     | string        | `"Maryland"`                                 | [Regions](/geofencing/regions)     |
-| `dma.code`                           | `radar_region_dma_code`                       | string        | `"26"`                                       | [Regions](/geofencing/regions)     |
-| `dma.name`                           | `radar_region_dma_name`                       | string        | `"Baltimore"`                                | [Regions](/geofencing/regions)     |
-| `postalCode.code`                    | `radar_region_postal_code`                    | string        | `"21014"`                                    | [Regions](/geofencing/regions)     |
-| `trip.externalId`                    | `radar_trip_external_id`                      | string        | `"299"`                                      | [Trips](/geofencing/trips)         |
-| `trip.destinationGeofenceTag`        | `radar_trip_destination_geofence_tag`         | string        | `"store"`                                    | [Trips](/geofencing/trips)         |
-| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string        | `"123"`                                      | [Trips](/geofencing/trips)         |
-| `beacons[*]._id`                     | `radar_beacon_ids`                            | array[string] | `["5b2c0906f5874b001aecfd8f]"`               | [Beacons](/geofencing/beacons)     |
-| `beacons[*].description`             | `radar_beacon_descriptions`                   | array[string] | `["Store #123 - Drive-Thru"]`                | [Beacons](/geofencing/beacons)     |
-| `beacons[*].tag`                     | `radar_beacon_tags`                           | array[string] | `["drive-thru"]`                             | [Beacons](/geofencing/beacons)     |
-| `beacons[*].externalId`              | `radar_beacon_external_ids`                   | array[string] | `["123"]`                                    | [Beacons](/geofencing/beacons)     |
+Radar sends these attributes with every request and marks the contact as updatable, so they are written to an existing contact. An attribute with no value is sent as `null` or an empty array.
+
+| Radar user field | Cordial contact attribute | Type | Example value |
+| --- | --- | --- | --- |
+| `metadata.cordialId` | `cID` identifier | string | Your Cordial contact ID |
+| `metadata["cordial:{secondaryKey}"]` | `{secondaryKey}` identifier | string | `"2aae6c35c94fcfb415dbe95f408b9ce91ee846ed"` |
+| `userId` | `radar_external_id` | string | `"user-123"` |
+| `_id` | `radar_id` | string | `"5b2c0906f5874b001aecfd8d"` |
+| `location` | `current_location` | object with `latitude` and `longitude` | `(39.525665, -76.350663)` |
+| `locationAuthorization` | `radar_location_authorization` | string | `"GRANTED_FOREGROUND"` |
+| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | string | `"FULL"` |
+| `updatedAt` | `radar_updated_at` | timestamp with UTC offset | `"2026-06-22T15:23:39+00:00"` |
+| `segments[*].externalId` | `radar_segment_external_ids` | array[string] | `["coffee-visitors"]` |
+| `topChains[*].slug` | `radar_top_chain_slugs` | array[string] | `["example-coffee", "example-grocery"]` |
+| `topChains[*].externalId` | `radar_top_chain_external_ids` | array[string] | `["123", "456"]` |
+| `geofences[*]._id` | `radar_geofence_ids` | array[string] | `["5b2c0906f5874b001aecfd8e"]` |
+| `geofences[*].description` | `radar_geofence_descriptions` | array[string] | `["Store #42"]` |
+| `geofences[*].tag` | `radar_geofence_tags` | array[string] | `["store"]` |
+| `geofences[*].externalId` | `radar_geofence_external_ids` | array[string] | `["store-42"]` |
+| `place._id` | `radar_place_id` | string | `"59302bcf8f27e8a156bd4f91"` |
+| `place.name` | `radar_place_name` | string | `"Example Coffee"` |
+| `place.categories` | `radar_place_categories` | array[string] | `["food-beverage", "cafe", "coffee-shop"]` |
+| `place.chain.slug` | `radar_place_chain_id` | string | `"example-coffee"` |
+| `place.chain.name` | `radar_place_chain_name` | string | `"Example Coffee"` |
+| `place.chain.externalId` | `radar_place_chain_external_id` | string | `"123"` |
+| `country.code` | `radar_region_country_code` | string | `"US"` |
+| `country.name` | `radar_region_country_name` | string | `"United States"` |
+| `state.code` | `radar_region_state_code` | string | `"MD"` |
+| `state.name` | `radar_region_state_name` | string | `"Maryland"` |
+| `dma.code` | `radar_region_dma_code` | string | `"26"` |
+| `dma.name` | `radar_region_dma_name` | string | `"Baltimore"` |
+| `postalCode.code` | `radar_region_postal_code` | string | `"21014"` |
+| `trip.externalId` | `radar_trip_external_id` | string | `"order-299"` |
+| `trip.destinationGeofenceTag` | `radar_trip_destination_geofence_tag` | string | `"store"` |
+| `trip.destinationGeofenceExternalId` | `radar_trip_destination_geofence_external_id` | string | `"store-42"` |
+| `beacons[*]._id` | `radar_beacon_ids` | array[string] | `["5b2c0906f5874b001aecfd8f"]` |
+| `beacons[*].description` | `radar_beacon_descriptions` | array[string] | `["Store #42 - Drive-Thru"]` |
+| `beacons[*].tag` | `radar_beacon_tags` | array[string] | `["drive-thru"]` |
+| `beacons[*].externalId` | `radar_beacon_external_ids` | array[string] | `["123"]` |
 
 ## Event mapping
 
-| Radar Event                         | Context Type                       | Cordial Event                  |
-| ----------------------------------- | ---------------------------------- | ------------------------------ |
-| `user.entered_geofence`             | [Geofences](/geofencing/geofences) | `entered_geofence`             |
-| `user.exited_geofence`              | [Geofences](/geofencing/geofences) | `exited_geofence`              |
-| `user.dwelled_in_geofence`          | [Geofences](/geofencing/geofences) | `dwelled_in_geofence`          |
-| `user.entered_place`                | [Places](/geofencing/places)       | `entered_place`                |
-| `user.exited_place`                 | [Places](/geofencing/places)       | `exited_place`                 |
-| `user.entered_region_country`       | [Regions](/geofencing/regions)     | `entered_country`              |
-| `user.exited_region_country`        | [Regions](/geofencing/regions)     | `exited_country`               |
-| `user.entered_region_state`         | [Regions](/geofencing/regions)     | `entered_state`                |
-| `user.exited_region_state`          | [Regions](/geofencing/regions)     | `exited_state`                 |
-| `user.entered_region_dma`           | [Regions](/geofencing/regions)     | `entered_dma`                  |
-| `user.exited_region_dma`            | [Regions](/geofencing/regions)     | `exited_dma`                   |
-| `user.started_trip`                 | [Trips](/geofencing/trips)         | `started_trip`                 |
-| `user.updated_trip`                 | [Trips](/geofencing/trips)         | `updated_trip`                 |
-| `user.approaching_trip_destination` | [Trips](/geofencing/trips)         | `approaching_trip_destination` |
-| `user.arrived_at_trip_destination`  | [Trips](/geofencing/trips)         | `arrived_at_trip_destination`  |
-| `user.stopped_trip`                 | [Trips](/geofencing/trips)         | `stopped_trip`                 |
-| `user.entered_beacon`               | [Beacons](/geofencing/beacons)     | `entered_beacon`               |
-| `user.exited_beacon`                | [Beacons](/geofencing/beacons)     | `exited_beacon`                |
+A Cordial contact activity is named as the Radar event type without the `user.` prefix. Radar sends only these event types.
 
-### entered_geofence
+| Radar event | Cordial contact activity | Context |
+| --- | --- | --- |
+| `user.entered_geofence` | `entered_geofence` | [Geofences](/fundamentals/context-types#geofences) |
+| `user.exited_geofence` | `exited_geofence` | Geofences |
+| `user.dwelled_in_geofence` | `dwelled_in_geofence` | Geofences |
+| `user.entered_place` | `entered_place` | [Places](/fundamentals/context-types#places) |
+| `user.exited_place` | `exited_place` | Places |
+| `user.nearby_place_chain` | `nearby_place_chain` | Places |
+| `user.entered_region_country` | `entered_region_country` | [Regions](/fundamentals/context-types#regions) |
+| `user.exited_region_country` | `exited_region_country` | Regions |
+| `user.entered_region_state` | `entered_region_state` | Regions |
+| `user.exited_region_state` | `exited_region_state` | Regions |
+| `user.entered_region_dma` | `entered_region_dma` | Regions |
+| `user.exited_region_dma` | `exited_region_dma` | Regions |
+| `user.entered_region_postal_code` | `entered_region_postal_code` | Regions |
+| `user.exited_region_postal_code` | `exited_region_postal_code` | Regions |
+| `user.started_trip` | `started_trip` | [Trips](/fundamentals/context-types#trips) |
+| `user.updated_trip` | `updated_trip` | Trips |
+| `user.approaching_trip_destination` | `approaching_trip_destination` | Trips |
+| `user.arrived_at_trip_destination` | `arrived_at_trip_destination` | Trips |
+| `user.stopped_trip` | `stopped_trip` | Trips |
+| `user.entered_beacon` | `entered_beacon` | [Beacons](/fundamentals/context-types#beacons) |
+| `user.exited_beacon` | `exited_beacon` | Beacons |
 
-| Radar Event Field          | Cordial Event Property    | Type    | Example Value                |
-| -------------------------- | ------------------------- | ------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string  | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string  | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string  | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string  | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type    | `{value}`                    |
-| `confidence`               | `confidence`              | string  | `"high"`                     |
-| `foreground`               | `foreground`              | boolean | `true`                       |
+Radar also fills the activity's `time` with the event's `createdAt`, and its `geo` object with the event's coordinates and, when available, state name, postal code, and country name.
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
+| Radar event field | Cordial activity property | Type | Example value | Sent on |
+| --- | --- | --- | --- | --- |
+| `location.coordinates[1]` | `latitude` | number | `39.525665` | All |
+| `location.coordinates[0]` | `longitude` | number | `-76.350663` | All |
+| `locationAccuracy` | `accuracy` | number (meters) | `12` | All |
+| `createdAt` | `created_at` | timestamp with UTC offset | `"2026-06-22T15:23:39+00:00"` | All |
+| `foreground` | `foreground` | boolean | `true` | All |
+| `replayed` | `replayed` | boolean, sent only when `true` | `true` | All |
+| `country.code` | `country_code` | string | `"US"` | With region context |
+| `country.name` | `country_name` | string | `"United States"` | With region context |
+| `state.code` | `state_code` | string | `"MD"` | With region context |
+| `state.name` | `state_name` | string | `"Maryland"` | With region context |
+| `dma.code` | `dma_code` | string | `"26"` | With region context |
+| `dma.name` | `dma_name` | string | `"Baltimore"` | With region context |
+| `postalCode.code` | `postal_code` | string | `"21014"` | With region context |
+| `geofence._id` | `geofence_id` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence activities |
+| `geofence.description` | `geofence_description` | string | `"Store #42"` | Geofence activities |
+| `geofence.tag` | `geofence_tag` | string | `"store"` | Geofence activities |
+| `geofence.externalId` | `geofence_external_id` | string | `"store-42"` | Geofence activities |
+| `geofence.geometryCenter` | `geofence_center` | object with `lat` and `lon` | `(39.5257, -76.3507)` | Geofence activities |
+| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type of the value | `{value}` | Geofence activities |
+| `duration` | `duration` | number (minutes) | `42.1` | `exited_geofence`, `dwelled_in_geofence` (time in the geofence so far), `exited_place`, `exited_beacon` |
+| `place._id` | `place_id` | string | `"59302bcf8f27e8a156bd4f91"` | `entered_place`, `exited_place` |
+| `place.name` | `place_name` | string | `"Example Coffee"` | `entered_place`, `exited_place` |
+| `place.chain.slug` | `place_chain_id` | string | `"example-coffee"` | `entered_place`, `exited_place` |
+| `place.chain.name` | `place_chain_name` | string | `"Example Coffee"` | `entered_place`, `exited_place` |
+| `place.chain.externalId` | `place_chain_external_id` | string | `"123"` | `entered_place`, `exited_place` |
+| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type of the value | `{value}` | `entered_place`, `exited_place` |
+| `place.categories` | `place_categories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | `entered_place`, `exited_place` |
+| `region.code` | `region_code` | string | `"MD"` | Region activities |
+| `region.name` | `region_name` | string | `"Maryland"` | Region activities |
+| `trip.externalId` | `trip_external_id` | string | `"order-299"` | Trip activities |
+| `trip.metadata[{key}]` | `trip_metadata_{key}` | type of the value | `{value}` | Trip activities |
+| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | `"store"` | Trip activities |
+| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | `"store-42"` | Trip activities |
+| `beacon._id` | `beacon_id` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon activities |
+| `beacon.description` | `beacon_description` | string | `"Store #42 - Drive-Thru"` | Beacon activities |
+| `beacon.tag` | `beacon_tag` | string | `"drive-thru"` | Beacon activities |
+| `beacon.externalId` | `beacon_external_id` | string | `"123"` | Beacon activities |
+| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type of the value | `{value}` | Beacon activities |
+| `confidence` | `confidence` | string | `"high"` | Geofence, region, trip, and beacon activities, `entered_place`, `exited_place` |
 
-| Radar Event Field | Cordial Event Property | Type   | Example Value     |
-| ----------------- | ---------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`         | string | `"US"`            |
-| `country.name`    | `country_name`         | string | `"United States"` |
-| `state.code`      | `state_code`           | string | `"MD"`            |
-| `state.name`      | `state_name`           | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`             | string | `"26"`            |
-| `dma.name`        | `dma_name`             | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`          | string | `"21014"`         |
+To limit what Radar sends, see [Filters](/integrations/integrations#filters).
 
-### exited_geofence
+Events from one location update go in one request with the contact attributes, and events without a location aren't sent. A `2xx` means Cordial's asynchronous API accepted the request. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
-| Radar Event Field          | Cordial Event Property    | Type             | Example Value                |
-| -------------------------- | ------------------------- | ---------------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string           | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string           | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string           | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string           | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type             | `{value}`                    |
-| `confidence`               | `confidence`              | string           | `"high"`                     |
-| `duration`                 | `duration`                | number (minutes) | `42.1`                       |
-| `foreground`               | `foreground`              | boolean          | `true`                       |
+## Test the integration
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
+Set the identifier of an existing Cordial contact, move that user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows a request to `/api/createContactactivities` with a `2xx` response, and the Cordial contact shows the `entered_geofence` activity and the `radar_geofence_tags` attribute. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
-| Radar Event Field | Cordial Event Property | Type   | Example Value     |
-| ----------------- | ---------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`         | string | `"US"`            |
-| `country.name`    | `country_name`         | string | `"United States"` |
-| `state.code`      | `state_code`           | string | `"MD"`            |
-| `state.name`      | `state_name`           | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`             | string | `"26"`            |
-| `dma.name`        | `dma_name`             | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`          | string | `"21014"`         |
+## Limitations
 
-### dwelled_in_geofence
-
-| Radar Event Field          | Cordial Event Property    | Type             | Example Value                |
-| -------------------------- | ------------------------- | ---------------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string           | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string           | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string           | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string           | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type             | `{value}`                    |
-| `confidence`               | `confidence`              | string           | `"high"`                     |
-| `duration`                 | `duration`                | number (minutes) | `5`                          |
-| `foreground`               | `foreground`              | boolean          | `true`                       |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Cordial Event Property | Type   | Example Value     |
-| ----------------- | ---------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`         | string | `"US"`            |
-| `country.name`    | `country_name`         | string | `"United States"` |
-| `state.code`      | `state_code`           | string | `"MD"`            |
-| `state.name`      | `state_name`           | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`             | string | `"26"`            |
-| `dma.name`        | `dma_name`             | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`          | string | `"21014"`         |
-
-### entered_place
-
-| Radar Event Field             | Cordial Event Property       | Type                     | Example Value                      |
-| ----------------------------- | ---------------------------- | ------------------------ | ---------------------------------- |
-| `place._id`                   | `place_id`                   | string                   | `"59302bcf8f27e8a156bd4f91"`       |
-| `place.name`                  | `place_name`                 | string                   | `"Starbucks"`                      |
-| `place.chain.slug`            | `place_chain_id`             | string                   | `"starbucks"`                      |
-| `place.chain.name`            | `place_chain_name`           | string                   | `"Starbucks"`                      |
-| `place.chain.externalId`      | `place_chain_external_id`    | string                   | `"123"`                            |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type                     | `{value}`                          |
-| `place.categories`            | `place_categories`           | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` |
-| `confidence`                  | `confidence`                 | string                   | `"high"`                           |
-| `foreground`                  | `foreground`                 | boolean                  | `true`                             |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Cordial Event Property | Type   | Example Value     |
-| ----------------- | ---------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`         | string | `"US"`            |
-| `country.name`    | `country_name`         | string | `"United States"` |
-| `state.code`      | `state_code`           | string | `"MD"`            |
-| `state.name`      | `state_name`           | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`             | string | `"26"`            |
-| `dma.name`        | `dma_name`             | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`          | string | `"21014"`         |
-
-### exited_place
-
-| Radar Event Field             | Cordial Event Property       | Type                     | Example Value                      |
-| ----------------------------- | ---------------------------- | ------------------------ | ---------------------------------- |
-| `place._id`                   | `place_id`                   | string                   | `"59302bcf8f27e8a156bd4f91"`       |
-| `place.name`                  | `place_name`                 | string                   | `"Starbucks"`                      |
-| `place.chain.slug`            | `place_chain_id`             | string                   | `"starbucks"`                      |
-| `place.chain.name`            | `place_chain_name`           | string                   | `"Starbucks"`                      |
-| `place.chain.externalId`      | `place_chain_external_id`    | string                   | `"123"`                            |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type                     | `{value}`                          |
-| `place.categories`            | `place_categories`           | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` |
-| `confidence`                  | `confidence`                 | string                   | `"high"`                           |
-| `duration`                    | `duration`                   | number (minutes)         | `42.1`                             |
-| `foreground`                  | `foreground`                 | boolean                  | `true`                             |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Cordial Event Property | Type   | Example Value     |
-| ----------------- | ---------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`         | string | `"US"`            |
-| `country.name`    | `country_name`         | string | `"United States"` |
-| `state.code`      | `state_code`           | string | `"MD"`            |
-| `state.name`      | `state_name`           | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`             | string | `"26"`            |
-| `dma.name`        | `dma_name`             | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`          | string | `"21014"`         |
-
-### entered_country
-
-| Radar Event Attribute | Cordial Event Property | Type    | Example Value     |
-| --------------------- | ---------------------- | ------- | ----------------- |
-| `region.code`         | `region_code`          | string  | `"US"`            |
-| `region.name`         | `region_name`          | string  | `"United States"` |
-| `confidence`          | `confidence`           | string  | `"high"`          |
-| `foreground`          | `foreground`           | boolean | `true`            |
-
-### exited_country
-
-| Radar Event Attribute | Cordial Event Property | Type    | Example Value     |
-| --------------------- | ---------------------- | ------- | ----------------- |
-| `region.code`         | `region_code`          | string  | `"US"`            |
-| `region.name`         | `region_name`          | string  | `"United States"` |
-| `confidence`          | `confidence`           | string  | `"high"`          |
-| `foreground`          | `foreground`           | boolean | `true`            |
-
-### entered_state
-
-| Radar Event Attribute | Cordial Event Property | Type    | Example Value |
-| --------------------- | ---------------------- | ------- | ------------- |
-| `region.code`         | `region_code`          | string  | `"MD"`        |
-| `region.name`         | `region_name`          | string  | `"Maryland"`  |
-| `confidence`          | `confidence`           | string  | `"high"`      |
-| `foreground`          | `foreground`           | boolean | `true`        |
-
-### exited_state
-
-| Radar Event Attribute | Cordial Event Property | Type    | Example Value |
-| --------------------- | ---------------------- | ------- | ------------- |
-| `region.code`         | `region_code`          | string  | `"MD"`        |
-| `region.name`         | `region_name`          | string  | `"Maryland"`  |
-| `confidence`          | `confidence`           | string  | `"high"`      |
-| `foreground`          | `foreground`           | boolean | `true`        |
-
-### entered_dma
-
-| Radar Event Attribute | Cordial Event Property | Type    | Example Value |
-| --------------------- | ---------------------- | ------- | ------------- |
-| `region.code`         | `region_code`          | string  | `"26"`        |
-| `region.name`         | `region_name`          | string  | `"Baltimore"` |
-| `confidence`          | `confidence`           | string  | `"high"`      |
-| `foreground`          | `foreground`           | boolean | `true`        |
-
-### exited_dma
-
-| Radar Event Attribute | Cordial Event Property | Type    | Example Value |
-| --------------------- | ---------------------- | ------- | ------------- |
-| `region.code`         | `region_code`          | string  | `"26"`        |
-| `region.name`         | `region_name`          | string  | `"Baltimore"` |
-| `confidence`          | `confidence`           | string  | `"high"`      |
-| `foreground`          | `foreground`           | boolean | `true`        |
-
-### started_trip
-
-| Radar Event Attribute                | Cordial Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### updated_trip
-
-| Radar Event Attribute                | Cordial Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### approaching_trip_destination
-
-| Radar Event Attribute                | Cordial Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### arrived_at_trip_destination
-
-| Radar Event Attribute                | Cordial Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### stopped_trip
-
-| Radar Event Attribute                | Cordial Event Property                  | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### entered_beacon
-
-| Radar Event Attribute    | Cordial Event Property       | Type    | Example Value                |
-| ------------------------ | ---------------------------- | ------- | ---------------------------- |
-| `beacon._id`             | `beacon_id`                  | string  | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`     | `radar_beacon_description`   | string  | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`             | `radar_beacon_tag`           | string  | `"drive-thru"`               |
-| `beacon.externalId`      | `radar_beacon_external_id`   | string  | `"123"`                      |
-| `beacon.metadata[{key}]` | `radar_beacon_metadata{key}` | type    | `{value}`                    |
-| `confidence`             | `confidence`                 | string  | `"high"`                     |
-| `foreground`             | `foreground`                 | boolean | `true`                       |
-
-### exited_beacon
-
-| Radar Event Attribute    | Cordial Event Property       | Type             | Example Value                |
-| ------------------------ | ---------------------------- | ---------------- | ---------------------------- |
-| `beacon._id`             | `beacon_id`                  | string           | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`     | `radar_beacon_description`   | string           | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`             | `radar_beacon_tag`           | string           | `"drive-thru"`               |
-| `beacon.externalId`      | `radar_beacon_external_id`   | string           | `"123"`                      |
-| `beacon.metadata[{key}]` | `radar_beacon_metadata{key}` | type             | `{value}`                    |
-| `confidence`             | `confidence`                 | string           | `"high"`                     |
-| `duration`               | `radar_duration`             | number (minutes) | `1.42`                       |
-| `foreground`             | `foreground`                 | boolean          | `true`                       |
-
+Both environments share one async API endpoint and one secondary key setting.

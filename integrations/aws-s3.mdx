@@ -1,134 +1,149 @@
 ---
 title: "AWS S3"
-description: "Stream Radar events and location data to an AWS S3 bucket for analysis in your own data systems."
+description: "Export Radar events and locations to your AWS S3 bucket as Parquet files, and tell that export apart from syncing geofences from a CSV in S3."
 ---
 
 <Info>
-  The AWS S3 integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The AWS S3 export is available on the [Enterprise plan](https://radar.com/pricing) and must be enabled for your project. Contact your Radar account team.
 </Info>
 
-Radar can stream both events and locations to [AWS S3](https://aws.amazon.com/s3/).
+Radar delivers your project's events and locations to your S3 bucket as Parquet files. This export is unrelated to [geofence sync](#sync-geofences-from-a-csv-in-s3), where Radar reads a geofence CSV from your bucket.
 
-Use the AWS S3 integration to make Radar data available in a simple object storage format within your own systems, making your locations and events data more easily accessible by your engineers and data scientists.
+## Prerequisites
 
-By having all of your event and location data in S3, you can integrate your location data with other analysis tools like AWS Athena or Snowflake. Files are delivered via an [AWS Kinesis Data Firehose](https://aws.amazon.com/kinesis/data-firehose/) as snappy-compressed parquet files. Each `/dt=YYYY-MM-DD/` folder will have multiple files in it. This format should be consumable out-of-the-box with Apache Spark, AWS Athena, or other data engineering tools. This can enable you to build custom dashboard visualizations of data like foot traffic, trip duration, or dwell time in a location.
+- The AWS values for the bucket policy, from your Radar account team. The dashboard has no control for this export.
+- Permission in AWS to create an S3 bucket and edit its bucket policy.
 
 ## Configuration
 
-Contact your customer success manager to enable this feature.
-
-The AWS S3 integration uses an [AWS Kinesis Data Firehose](https://aws.amazon.com/kinesis/data-firehose/) to stream new Radar locations and events. The AWS Kinesis Data Firehose flushes data to your S3 bucket after 10 minutes or 128 MB of data, whichever happens first. Additionally, [AWS KMS](https://aws.amazon.com/kms/) can be used [to encrypt Kinesis data streams server-side](https://docs.aws.amazon.com/streams/latest/dev/server-side-encryption.html).
-
-![Aws S3 Diagram Pn](/images/aws-s3-diagram.png)
+An Amazon Data Firehose delivery stream in Radar's AWS account writes new events and locations to your bucket through cross-account delivery, starting when Radar enables the export.
 
 ### Create a bucket
 
-Create an S3 bucket for Radar to deliver data to, for example, `s3://com.example.bucket/`. Data will be delivered to `s3://com.example.bucket/radar/events/project=$PROJECT/dt=YYYY-MM-DD/X.parquet.snappy`. Provide the name of the bucket to your customer success manager.
+Create an S3 bucket, for example `s3://com.example.bucket/`, and send the bucket name to your Radar account team. Radar delivers event files under this path, where `$PROJECT` is your Radar project ID:
+
+```text
+s3://com.example.bucket/radar/events/project=$PROJECT/dt=YYYY-MM-DD/X.parquet.snappy
+```
 
 ### Create an AWS Cross-Account IAM policy
 
-Create an IAM Policy that allows Radar to deliver data to this bucket. To do this, implement step 2 in the [Cross-Account Delivery to an Amazon S3 Destination IAM Policy documentation](https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html#cross-account-delivery-s3). Radar will implement steps 1 and 3. Contact your Customer Support Manager to obtain the values for the `accountA-id` and `iam-role-name` values to use in the IAM Policy.
+1. Ask your Radar account team for the `accountA-id` and `iam-role-name` values for your export.
+2. Follow step 2 of AWS's [cross-account delivery to an Amazon S3 destination](https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html#cross-account-delivery-s3) instructions to attach a bucket policy that grants that role access. Radar performs steps 1 and 3.
+3. Tell your account team that the policy is in place.
 
-### Location Schema
+## Schema
 
-| Name                            | Type            | Description                                                                      |
-| ------------------------------- | --------------- | -------------------------------------------------------------------------------- |
-| `locationid`                    | `string`        | Unique ID of the location                                                        |
-| `userid`                        | `string`        | Radar ID of user                                                                 |
-| `userexternalid`                | `string`        | External ID of user                                                              |
-| `usermetadata`                  | `string`        | Metadata of the user                                                             |
-| `organization`                  | `string`        | Radar ID of the org                                                              |
-| `locationaccuracy`              | `double`        | The accuracy reported by the device in meters                                    |
-| `updatedat`                     | `string`        | Location update time                                                             |
-| `devicetype`                    | `string`        | The type of device                                                               |
-| `live`                          | `boolean`       | Live/test mode                                                                   |
-| `foreground`                    | `boolean`       | Did the user send up the location in foreground or background                    |
-| `stopped`                       | `boolean`       | Did the user stop                                                                |
-| `sdkversion`                    | `string`        | The Radar SDK version                                                            |
-| `floorlevel`                    | `double`        | The floor level as reported by the device                                        |
-| `altitude`                      | `double`        | The altitude level as reported by the device                                     |
-| `verticalaccuracy`              | `double`        | The altitude accuracy as reported by the device                                  |
-| `latitude`                      | `double`        | The latitude of the location                                                     |
-| `longitude`                     | `double`        | The longitude of the location                                                    |
-| `timezoneoffset`                | `int`           | The timezone offset of the user                                                  |
-| `source`                        | `string`        | The sdk source they generated the location                                       |
-| `events`                        | `array<string>` | A list of events associated with this location                                   |
-| `sessionid`                     | `string`        | The session id created by the SDK                                                |
-| `appstandbybucket`              | `int`           | The App Standby Bucket as reported by the OS                                     |
-| `locationauthorization`         | `string`        | What type of location authorization was granted? (e.g. foreground or background) |
-| `locationaccuracyauthorization` | `string`        | How precise is the location granted? (e.g. precise location vs coarse location)  |
-| `devicemake`                    | `string`        | The make of the device                                                           |
-| `devicemodel`                   | `string`        | The device model                                                                 |
-| `deviceos`                      | `string`        | The OS of the device                                                             |
-| `metadata`                      | `string`        | Metadata such as tracking options used by the device                             |
-| `project`                       | `string`        | Partition key. The Radar Project ID publishing locations                         |
-| `dt`                            | `string`        | Partition key. The day of location delivery, formatted as YYYY-MM-DD             |
+Files are Snappy-compressed Parquet with Hive-style `project=` and `dt=` partitions, which Amazon Athena, Apache Spark, and your warehouse's S3 ingestion can read. Column names are Radar's field names, lowercased. Join to your own user tables on `userexternalid`. Metadata columns hold stringified JSON.
 
-### Event Schema
+| Field | Type | Dataset | Description |
+| --- | --- | --- | --- |
+| `project` | `string` | Both | Partition key. The Radar project ID. |
+| `dt` | `string` | Both | Partition key. The day of delivery, formatted as `YYYY-MM-DD`. |
+| `organization` | `string` | Both | Radar ID of the organization. |
+| `live` | `boolean` | Both | `true` for the Live environment, `false` for Test. |
+| `userexternalid` | `string` | Both | Your `userId` for the user. |
+| `usermetadata` | `string` | Both | Metadata of the user. |
+| `latitude` | `double` | Both | Latitude. |
+| `longitude` | `double` | Both | Longitude. |
+| `locationaccuracy` | `double` | Both | Accuracy reported by the device, in meters. |
+| `foreground` | `boolean` | Both | Whether it came from the foreground or the background. |
+| `stopped` | `boolean` | Both | Whether the user was stopped. |
+| `timezoneoffset` | `int` | Both | Time zone offset of the user. |
+| `locationauthorization` | `string` | Both | Location authorization granted, for example foreground or background. |
+| `locationaccuracyauthorization` | `string` | Both | Location precision granted, for example precise or approximate. |
+| `devicetype` | `string` | Both | Device type. |
+| `devicemake` | `string` | Both | Device make. |
+| `devicemodel` | `string` | Both | Device model. |
+| `deviceos` | `string` | Both | Device OS. |
+| `sdkversion` | `string` | Both | Radar SDK version. |
+| `locationid` | `string` | Locations | Unique ID of the location. |
+| `userid` | `string` | Locations | Radar ID of the user. |
+| `updatedat` | `string` | Locations | Location update time. |
+| `floorlevel` | `double` | Locations | Floor level reported by the device. |
+| `altitude` | `double` | Locations | Altitude reported by the device. |
+| `verticalaccuracy` | `double` | Locations | Altitude accuracy reported by the device. |
+| `source` | `string` | Locations | SDK source that generated the location. |
+| `events` | `array<string>` | Locations | Events associated with this location. |
+| `sessionid` | `string` | Locations | Session ID created by the SDK. |
+| `appstandbybucket` | `int` | Locations | App Standby Bucket reported by the OS. |
+| `metadata` | `string` | Locations | Metadata such as the tracking options used by the device. |
+| `_id` | `string` | Events | Radar ID of the event. |
+| `type` | `string` | Events | Event type. |
+| `createdat` | `timestamp` | Events | Creation time of the event from the Radar SDK. |
+| `actualcreatedat` | `timestamp` | Events | Creation time of the event on the server. |
+| `user` | `string` | Events | Radar ID of the user. |
+| `confidence` | `int` | Events | Event confidence. |
+| `duration` | `double` | Events | Length of the geofence entry. |
+| `replayed` | `boolean` | Events | Whether the event comes from a location update that the SDK stored and sent later. |
+| `traveling` | `string` | Events | Whether the user is traveling. |
+| `geofence` | `string` | Events | Radar ID of the [geofence](/fundamentals/context-types#geofences). |
+| `geofencedescription` | `string` | Events | Geofence description. |
+| `geofencetag` | `string` | Events | Geofence tag. |
+| `geofenceexternalid` | `string` | Events | Your external ID for the geofence. |
+| `place` | `string` | Events | Radar ID of the [place](/fundamentals/context-types#places). |
+| `placename` | `string` | Events | Place name. |
+| `placecategories` | `string` | Events | Place categories. |
+| `placechainname` | `string` | Events | Place chain name. |
+| `placechainslug` | `string` | Events | Place chain slug. |
+| `placegroup` | `string` | Events | Place group. |
+| `alternateplaces` | `array<string>` | Events | Alternate candidate places. |
+| `placecandidates` | `array<string>` | Events | Alternate candidate places, with extra metadata. |
+| `region` | `string` | Events | Radar ID of the [region](/fundamentals/context-types#regions). |
+| `countryregion` | `string` | Events | Radar ID of the country. |
+| `countryregionname` | `string` | Events | Country name. |
+| `countryregioncode` | `string` | Events | Country code. |
+| `stateregion` | `string` | Events | Radar ID of the state. |
+| `stateregionname` | `string` | Events | State name. |
+| `stateregioncode` | `string` | Events | State code. |
+| `dmaregion` | `string` | Events | Radar ID of the DMA. |
+| `dmaregionname` | `string` | Events | DMA name. |
+| `dmaregioncode` | `string` | Events | DMA code. |
+| `postalcoderegion` | `string` | Events | Radar ID of the postal code. |
+| `postalcoderegioncode` | `string` | Events | Postal code. |
+| `trip` | `string` | Events | Radar ID of the trip. |
+| `tripexternalid` | `string` | Events | Your external ID for the trip. |
+| `tripdestinationgeofencetag` | `string` | Events | Geofence tag of the trip destination. |
+| `tripdestinationgeofenceexternalid` | `string` | Events | Your geofence external ID for the trip destination. |
+| `beacon` | `string` | Events | Radar ID of the beacon. |
+| `beacontag` | `string` | Events | Beacon tag. |
+| `beaconexternalid` | `string` | Events | Your external ID for the beacon. |
+| `beacontype` | `string` | Events | Beacon type. |
+| `beaconmajor` | `string` | Events | Beacon major value. |
+| `beaconminor` | `string` | Events | Beacon minor value. |
+| `beaconuuid` | `string` | Events | Beacon UUID. |
 
-| Name                                | Type            | Description                                                                      |
-| ----------------------------------- | --------------- | -------------------------------------------------------------------------------- |
-| `_id`                               | `string`        | Radar ID of the event                                                            |
-| `createdat`                         | `timestamp`     | Event creation time of the event from the Radar SDK                              |
-| `actualcreatedat`                   | `timestamp`     | Event creation time on the server                                                |
-| `organization`                      | `string`        | The Radar organization ID                                                        |
-| `live`                              | `boolean`       | Live/test mode                                                                   |
-| `locationaccuracy`                  | `double`        | The accuracy reported by the device in meters                                    |
-| `confidence`                        | `int`           | Event confidence                                                                 |
-| `place`                             | `string`        | The Radar ID of a place                                                          |
-| `placecategories`                   | `string`        | The categories of the place                                                      |
-| `placechainname`                    | `string`        | The chain name of the place                                                      |
-| `placechainslug`                    | `string`        | The chain slug of the place                                                      |
-| `placegroup`                        | `string`        | The group of the place                                                           |
-| `placename`                         | `string`        | The name of the place                                                            |
-| `alternateplaces`                   | `array<string>` | Alternate candidate places where the user entered                                |
-| `placecandidates`                   | `array<string>` | Alternate candidate places where the user entered with extra metadata            |
-| `duration`                          | `double`        | The length of the geofence entry                                                 |
-| `longitude`                         | `double`        | The longitude of the event                                                       |
-| `latitude`                          | `double`        | The latitude of the event                                                        |
-| `user`                              | `string`        | The Radar ID of the user                                                         |
-| `geofence`                          | `string`        | The Radar ID of the geofence                                                     |
-| `geofencedescription`               | `string`        | The description of the geofence                                                  |
-| `geofencetag`                       | `string`        | The tag of the geofence                                                          |
-| `geofenceexternalid`                | `string`        | The customer-provided ID of the geofence                                         |
-| `region`                            | `string`        | The Radar ID of the region                                                       |
-| `countryregionname`                 | `string`        | The name of the country                                                          |
-| `countryregioncode`                 | `string`        | The ISO code of the country                                                      |
-| `countryregion`                     | `string`        | The Radar ID of the country                                                      |
-| `dmaregion`                         | `string`        | The Radar ID of the DMA                                                          |
-| `dmaregionname`                     | `string`        | The name of the DMA                                                              |
-| `dmaregioncode`                     | `string`        | The ISO code of the DMA                                                          |
-| `stateregion`                       | `string`        | The Radar ID of the state                                                        |
-| `stateregionname`                   | `string`        | The name of the state                                                            |
-| `stateregioncode`                   | `string`        | The ISO code of the state                                                        |
-| `postalcoderegion`                  | `string`        | The Radar ID of the postal code                                                  |
-| `postalcoderegioncode`              | `string`        | The postal cod                                                                   |
-| `replayed`                          | `boolean`       | Did the SDK send this up in an event of a retry from a failed request            |
-| `type`                              | `string`        | The event type                                                                   |
-| `timezoneoffset`                    | `int`           | The timezone offset of the user                                                  |
-| `trip`                              | `string`        | The Radar ID of the trip                                                         |
-| `beacon`                            | `string`        | The Radar ID of the beacon                                                       |
-| `foreground`                        | `boolean`       | Did the user send up the event in foreground or background                       |
-| `locationaccuracyauthorization`     | `string`        | How precise is the location granted? (e.g. precise location vs coarse location)  |
-| `locationauthorization`             | `string`        | What type of location authorization was granted? (e.g. foreground or background) |
-| `devicetype`                        | `string`        | The type of device                                                               |
-| `devicemake`                        | `string`        | The make of the device                                                           |
-| `devicemodel`                       | `string`        | The device model                                                                 |
-| `deviceos`                          | `string`        | The OS of the device                                                             |
-| `sdkversion`                        | `string`        | The Radar SDK version                                                            |
-| `stopped`                           | `boolean`       | Did the user stop                                                                |
-| `beacontag`                         | `string`        | The tag of the beacon                                                            |
-| `beaconexternalid`                  | `string`        | The customer-specified ID of the beacon                                          |
-| `beacontype`                        | `string`        | The type of beacon                                                               |
-| `beaconmajor`                       | `string`        | The major version of the beacon                                                  |
-| \`beaconminor                       | `string`        | The minor version of the beacon                                                  |
-| `beaconuuid`                        | `string`        | The UUID of the beacon                                                           |
-| `tripexternalid`                    | `string`        | The user-specified ID of the trip                                                |
-| `tripdestinationgeofencetag`        | `string`        | The geofence tag of the trip destination                                         |
-| `tripdestinationgeofenceexternalid` | `string`        | The customer-specified geofence ID of the trip destination                       |
-| `userexternalid`                    | `string`        | The user externalId specified by the customer                                    |
-| `usermetadata`                      | `string`        | User metadata as stringified JSON                                                |
-| `traveling`                         | `string`        | Whether a user is traveling or not                                               |
-| `project`                           | `string`        | Partition key. The Radar Project ID publishing events                            |
-| `dt`                                | `string`        | Partition key. The day of event delivery, formatted as YYYY-MM-DD                |
+## Test the integration
 
+After your account team confirms that delivery is on, generate an event in the project, wait at least 10 minutes, then list the day's folder:
+
+```bash
+aws s3 ls "s3://com.example.bucket/radar/events/project=YOUR_PROJECT_ID/dt=2026-06-12/"
+```
+
+The command lists one or more `.parquet.snappy` objects. In Amazon Athena, with a table over the `radar/events/` prefix and its partitions loaded, this query returns the event:
+
+```sql
+SELECT _id, type, userexternalid, geofenceexternalid, createdat
+FROM radar_events
+WHERE dt = '2026-06-12'
+  AND live = false
+ORDER BY createdat DESC
+LIMIT 10;
+```
+
+Delivery errors aren't visible in your AWS account or in the integration logs. If no files arrive, check the bucket name, the `accountA-id` and `iam-role-name` in the bucket policy, and any bucket setting that rejects cross-account writes, such as a required customer-managed KMS key. Then contact your account team.
+
+## Limitations
+
+- The export is batched: the stream flushes a file after 10 minutes or 128 MB of data, whichever comes first. To react to an event as it happens, use [webhooks](/integrations/webhooks).
+- `dt` is the delivery day, not the day the event occurred. Use `createdat`, `actualcreatedat`, or `updatedat` for time-based analysis.
+- The export has no [filters](/integrations/integrations#filters). Filter on columns such as `type`, `live`, or `geofencetag` when you query.
+- Deduplicate on `_id` (events) and `locationid` (locations) if you need one row per record.
+- Radar doesn't provide a warehouse connector.
+
+## Sync geofences from a CSV in S3
+
+Geofence sync imports geofences into Radar: you put a geofence CSV in a private S3 bucket and Radar reads it on a schedule. It doesn't use the export. Configure it on the [Integrations](https://dashboard.radar.com/integrations) page, in the **Geofence sync** section: select **AWS S3** for **Protocol**, then enter the bucket **Region**, the **Bucket** name, the **Live CSV object key** and **Test CSV object key**, and the **Access key ID** and **Secret access key** of an IAM user that has `GetObject` permission for those objects.
+
+For the CSV format and the sync schedule, see [Detect geofence events and place visits](/geofencing/geofences-and-places).

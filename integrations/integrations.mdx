@@ -1,98 +1,132 @@
 ---
-title: "Integrations"
-description: "Overview of Radar's server-side integrations for sending events to other systems, syncing geofences, and sharing trip ETAs."
+title: "Integrations overview"
+sidebarTitle: "Overview"
+description: "Choose a Radar integration to send events and user state to your own systems, analytics and messaging platforms, order systems, or an AI assistant."
 ---
 
-Radar supports a number of server-side integrations. _Event integrations_ like webhooks, mParticle, and Braze allow you to send events from Radar to other systems. _Geofence integrations_ like geofence sync and Yext allow you to sync geofences from other systems to Radar. Finally, _trip integrations_ allow you to [start and stop trips](/geofencing/trips) and send live ETAs to other platforms.
+Pick the integration that matches where your Radar data needs to go. The event integrations share the [filters](#filters), [delivery behavior](#delivery-behavior), and [troubleshooting](#troubleshoot-delivery) described at the end of this page.
 
-## **Event integrations**
+- **Event integrations**: When Radar generates an event, such as a geofence entry or a trip update, its servers forward the event and the current user state to the destinations you enable. Webhooks, the analytics platforms, and the messaging platforms work this way.
+- **Data export**: AWS S3 receives events and locations in bulk.
+- **Operational and AI integrations**: Olo for order firing, and the MCP server for querying Radar data from an AI assistant.
 
-<CardGroup cols={3}>
-  <Card title="Webhooks" href="/integrations/webhooks" img="/images/integrations/webhooks.png">
-    
-  </Card>
-  <Card title="Braze" href="/integrations/braze" img="/images/integrations/braze.png">
-    
-  </Card>
-  <Card title="Airship" href="/integrations/airship" img="/images/integrations/airship.png">
-    
-  </Card>
-  <Card title="OneSignal" href="/integrations/onesignal" img="/images/integrations/onesignal.png">
-    
-  </Card>
-  <Card title="mParticle" href="/integrations/mparticle" img="/images/integrations/mparticle.png">
-    
-  </Card>
-  <Card title="Segment" href="/integrations/segment" img="/images/integrations/segment.png">
-    
-  </Card>
-  <Card title="Branch" href="/integrations/branch" img="/images/integrations/branch.png">
-    
-  </Card>
-  <Card title="Lytics" href="/integrations/lytics" img="/images/integrations/lytics.png">
-    
-  </Card>
-  <Card title="Iterable" href="/integrations/iterable" img="/images/integrations/iterable.png">
-    
-  </Card>
-  <Card title="Leanplum" href="/integrations/leanplum" img="/images/integrations/leanplum.png">
-    
-  </Card>
-  <Card title="Salesforce" href="/integrations/salesforce" img="/images/integrations/salesforce.png">
-    
-  </Card>
-  <Card title="Amplitude" href="/integrations/amplitude" img="/images/integrations/amplitude.png">
-    
-  </Card>
-  <Card title="Mixpanel" href="/integrations/mixpanel" img="/images/integrations/mixpanel.png">
-    
-  </Card>
-  <Card title="Amazon Pinpoint" href="/integrations/aws-pinpoint" img="/images/integrations/amazonpinpoint.png">
-    
-  </Card>
-  <Card title="Attentive" href="/integrations/attentive" img="/images/integrations/attentive.png">
-    
-  </Card>
-  <Card title="Cordial" href="/integrations/cordial" img="/images/integrations/cordial.png">
-    
-  </Card>
-
-  <Card title="MoEngage" href="/integrations/moengage" img="/images/integrations/moengage.png">
-
-</Card>
-  
-</CardGroup>
-
-### **Filters**
-
-Click _Show Advanced_ on the [Integrations page](https://dashboard.radar.com/integrations) under an integration to show advanced filters.
-
-To filter event types sent to an integration, select or unselect event types under _Event Type Allowlist_.
-
-To filter keys from the request body sent to an integration, add keys, comma-separated, to _Request Key Blocklist_. For example, to skip sending `radar_geofence_ids` to the Segment `identify` call and to skip sending `geofence_id` to the Segment `track` call, add `radar_geofence_ids,geofence_id` to _Request Key Blocklist_.
-
-To filter events sent to an integration based upon a [Geofence](/geofencing/geofences) tag, add tags, comma-separated to _Geofence Tag Blocklist_. For example, to skip sending all events to the Amplitude integration for geofences tagged `gas-station` and `cafe`, add `gas-station,cafe` to _Geofence Tag Blocklist_.
-
-## **Geofence integrations**
-
-_Geofence integrations_ allow you to sync geofences from other systems to Radar.
+## General
 
 <CardGroup cols={3}>
-  <Card title="Yext" href="/integrations/yext" img="/images/integrations/yext.png">
-    
-  </Card>
-  <Card title="Brandify" href="/integrations/brandify" img="/images/integrations/brandify.png">
-    
-  </Card>
-  <Card title="Census" href="/integrations/census" img="/images/integrations/census.png">
-    
+  <Card title="Webhooks" icon="webhook" href="/integrations/webhooks">
+    Send events and user state to any HTTP endpoint you control.
   </Card>
 </CardGroup>
 
-## **Trip integrations**
+Webhooks are also the route to any system that has no native integration listed here: receive the request on your backend and forward it. Or receive events in your app from the [Radar SDK](/sdk/sdk) and pass them to the other platform's SDK.
+
+## Data and analytics
 
 <CardGroup cols={3}>
-  <Card title="Olo" href="/integrations/olo" img="/images/integrations/olo.png">
-    
+  <Card title="AWS S3" icon="database" href="/integrations/aws-s3">
+    Export events and locations as Parquet files to your S3 bucket.
+  </Card>
+  <Card title="Amplitude" icon="chart-line" href="/integrations/amplitude">
+    Send events and user properties to Amplitude.
+  </Card>
+  <Card title="Branch" icon="code-branch" href="/integrations/branch">
+    Send events to Branch as custom events.
+  </Card>
+  <Card title="Mixpanel" icon="chart-simple" href="/integrations/mixpanel">
+    Send events and user profile properties to Mixpanel.
+  </Card>
+  <Card title="Segment" icon="arrows-split-up-and-left" href="/integrations/segment">
+    Send `identify` and `track` calls to a Segment source.
+  </Card>
+  <Card title="mParticle" icon="diagram-project" href="/integrations/mparticle">
+    Send events and user attributes to mParticle input feeds, or install Radar as a kit.
   </Card>
 </CardGroup>
+
+To load geofences into Radar from a CSV in S3 on a schedule, see [Sync geofences from a CSV in S3](/integrations/aws-s3#sync-geofences-from-a-csv-in-s3).
+
+## Messaging
+
+<CardGroup cols={3}>
+  <Card title="Airship" icon="paper-plane" href="/integrations/airship">
+    Trigger and personalize Airship messages with Radar events.
+  </Card>
+  <Card title="Braze" icon="message" href="/integrations/braze">
+    Send events and user attributes to Braze.
+  </Card>
+  <Card title="Cordial" icon="envelope" href="/integrations/cordial">
+    Send events and contact attributes to Cordial.
+  </Card>
+  <Card title="Iterable" icon="envelope-open-text" href="/integrations/iterable">
+    Send events and user fields to Iterable.
+  </Card>
+  <Card title="MoEngage" icon="bell" href="/integrations/moengage">
+    Send events and user attributes to MoEngage.
+  </Card>
+  <Card title="Salesforce Marketing Cloud" icon="cloud" href="/integrations/salesforce">
+    Send events to Salesforce Marketing Cloud.
+  </Card>
+</CardGroup>
+
+## Operations
+
+<CardGroup cols={3}>
+  <Card title="Olo pickup and order firing" icon="bag-shopping" href="/integrations/olo">
+    Start trips from Olo orders and fire orders to the kitchen as customers approach.
+  </Card>
+</CardGroup>
+
+## MCP / AI
+
+<CardGroup cols={3}>
+  <Card title="MCP server" icon="robot" href="/integrations/mcp">
+    Query your Radar data from Claude, ChatGPT, or another MCP client.
+  </Card>
+</CardGroup>
+
+## Filters
+
+Click **Show advanced** in an integration's section on the [Integrations](https://dashboard.radar.com/integrations) page to show its filters. For webhooks, the same fields are in the **New webhook** and **Edit webhook** dialogs.
+
+| Field | Effect |
+| --- | --- |
+| **Event type allowlist** | When you select one or more event types, Radar sends only those types. With nothing selected, Radar sends every event type. |
+| **Request key blocklist** | Removes the listed keys from the request body, at any depth. Enter keys comma-separated. For example, `radar_geofence_ids,geofence_id` removes `radar_geofence_ids` from the Segment `identify` call and `geofence_id` from the Segment `track` call. |
+| **Geofence tag blocklist** | Skips events for geofences that have one of the listed tags. Enter tags comma-separated. For example, `gas-station,cafe` skips every event for geofences tagged `gas-station` or `cafe`. |
+
+A filtered event is skipped for that integration only. Other integrations still receive it, and the event still appears in the dashboard and the [Events API](/api/events).
+
+You can't rename events or properties. Use the request key blocklist to drop the ones you don't want.
+
+## Delivery behavior
+
+This applies to webhooks and to the analytics and messaging integrations. Each integration page lists its own exceptions.
+
+- **Setup**: Each integration has its own section on the Integrations page, with an **Enabled** selector, credential fields, and a **Save** button. Settings belong to the project that is selected in the dashboard. Many native integrations require the [Enterprise plan](https://radar.com/pricing).
+- **Trigger**: Radar generates events when it processes a location update, a trip change, or another server-side state change. Each delivery carries the events from one update with the user's state after that update, including the [context types](/fundamentals/context-types) that are turned on for your project. A location update that generates no event produces no delivery, and events generated before you enabled the integration aren't sent.
+- **Timing**: Radar sends events from its servers shortly after it generates them. The destination's own processing time applies after that.
+- **Attempts**: Radar sends each request once. It doesn't retry a request that the destination rejects or that times out. Webhooks and the analytics integrations wait up to 5 seconds for a response, and [webhooks](/integrations/webhooks#retries) retry only when retries are enabled for your project. Find failures in the integration logs, and backfill from the [Events API](/api/events).
+- **Environments**: Most integrations take separate Test and Live credentials. Events from the Test environment use the Test credential, and events from the Live environment use the Live credential. If the credential for an environment is empty, Radar skips events from that environment and logs the reason. See [Set up organizations, projects, accounts, and authentication](/fundamentals/authentication-and-access).
+- **Payload**: Geofence geometry is removed before delivery.
+
+## Troubleshoot delivery
+
+Each integration's section has a **View integration logs** button. The logs list one row per delivery attempt with the **Timestamp**, **Integration**, **Request**, and **Response**, and you can filter by date range, response, and integration.
+
+Check these first:
+
+| What you see | Likely cause | What to do |
+| --- | --- | --- |
+| No rows | No events were generated in that environment, or the integration isn't saved as enabled. | Check the Events page for the environment and the **Enabled** setting. |
+| A `4xx` response | The destination rejected the request. | Read the response body in the log, and check that the credential belongs to the intended destination and environment. |
+| A success response, but nothing on the expected user | The identifiers differ between Radar and the destination. | Compare the identifiers in the logged request with the user in the destination. |
+
+Skipped events have a response of `skipped` and one of these reasons:
+
+| Reason | Meaning |
+| --- | --- |
+| `Integration disabled.` | **Enabled** is **No**, or the webhook is disabled. |
+| `Integration key(s) missing.` | No credential is saved for the event's environment or device type. |
+| `Identifier missing.` | The user has no identifier that the destination requires. The integration page says which one. |
+| `Event type ... is not allowed.` | The event type isn't selected in **Event type allowlist**. |
+| `Geofence tag '...' is blocklisted.` | The geofence's tag is in **Geofence tag blocklist**. |

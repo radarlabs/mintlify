@@ -1,80 +1,146 @@
 ---
-title: "Overview"
-description: "Overview of Radar's Maps Platform: geocoding, search, routing, and base map APIs as a cost-effective alternative to Google Maps and Mapbox."
+title: "Maps overview and quickstart"
+sidebarTitle: "Overview and quickstart"
+description: "Make your first geocoding request, display a map, and find the guide for maps, store locators, addresses, search, and routing."
 ---
 
-Radar Maps Platform is a cost-effective solution for geocoding APIs, search APIs, routing APIs, and base maps.
+import { RadarMapDemo } from '/snippets/radar-demos.jsx';
 
-Together with our [Geofencing Platform](/geofencing/overview), Radar provides full-stack location infrastructure for any product or service. We power location-based experiences for [enterprises and startups](https://radar.com/customers) across hundreds of millions of devices worldwide.
+Radar gives you base maps, geocoding, address autocomplete and validation, search, and routing behind one publishable key. By the end of this page, you will have made one geocoding request and rendered one map.
 
-## Features
+<RadarMapDemo iframeSrc="https://maps-demo.radar.com/map" />
 
-<CardGroup cols={2}>
-  <Card title="Geocoding APIs" icon={<svg
-xmlns="http://www.w3.org/2000/svg"
-width={32}
-height={32}
-viewBox="0 0 36 36"
-fill="none"
-{...props}
->
-<rect width={36} height={36} fill="#00C3D9" rx={18} />
-<path fill="#fff" d="M15.5 11.75h5V13h-5z" />
-<path
-fill="#fff"
-fillRule="evenodd"
-d="M18.287 9.25c3.315.164 5.963 3.086 5.963 6.665v.285c0 3.94-4.998 9.62-5.521 10.2-.206.23-.524.35-.729.35-.205 0-.523-.12-.729-.35-.513-.58-5.521-6.26-5.521-10.2v-.285c0-3.579 2.637-6.5 5.963-6.665h.574ZM18 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
-clipRule="evenodd"
-/>
-</svg>} href="/maps/geocoding">
-    Forward, reverse, and IP geocoding APIs
+## Quickstart
+
+<Steps>
+  <Step title="Get a publishable key">
+    Copy your Test publishable key (`prj_test_pk_...`) from the dashboard. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code. The web SDK refuses to initialize with one.
+  </Step>
+  <Step title="Make a request">
+    Forward geocode an address. Pass the publishable key in the `Authorization` header.
+
+    ```bash
+    curl "https://api.radar.io/v1/geocode/forward?query=20+jay+st+brooklyn+ny" \
+      -H "Authorization: prj_test_pk_..."
+    ```
+
+    A successful response has `meta.code` of `200` and an `addresses` array. Each address carries coordinates, structured fields, a `formattedAddress`, and a `confidence` value.
+
+    ```json
+    {
+      "meta": {
+        "code": 200
+      },
+      "addresses": [
+        {
+          "latitude": 40.7041,
+          "longitude": -73.9867,
+          "countryCode": "US",
+          "stateCode": "NY",
+          "city": "Brooklyn",
+          "postalCode": "11201",
+          "number": "20",
+          "street": "Jay St",
+          "layer": "address",
+          "confidence": "exact",
+          "formattedAddress": "20 Jay St, Brooklyn, New York, NY 11201 USA"
+        }
+      ]
+    }
+    ```
+
+    If you get `401`, the key is missing or wrong. See [Authentication, errors, and rate limits](/api/fundamentals).
+  </Step>
+  <Step title="Display a map">
+    Save this page as an HTML file, replace the key, and open it in a browser. It renders a Radar map centered on the address you geocoded, adds one marker, and shows a message if the map fails to load.
+
+    ```html JavaScript
+    <!DOCTYPE html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link href="https://js.radar.com/maps/v1.2.0/radar-maps.css" rel="stylesheet">
+        <script src="https://js.radar.com/v5.3.0/radar.min.js"></script>
+        <script src="https://js.radar.com/maps/v1.2.0/radar-maps.min.js"></script>
+      </head>
+
+      <body>
+        <p id="map-status" role="status">Loading map...</p>
+        <div id="map" style="width: 100%; height: 500px;"></div>
+
+        <script>
+          const statusEl = document.getElementById('map-status');
+          let loaded = false;
+
+          try {
+            Radar.initialize('prj_test_pk_...');
+
+            const map = Radar.ui.map({
+              container: 'map',
+              style: 'radar-default-v1',
+              center: [-73.9867, 40.7041], // [longitude, latitude]
+              zoom: 14,
+            });
+
+            map.on('load', () => {
+              loaded = true;
+              statusEl.hidden = true;
+
+              Radar.ui.marker({ popup: { text: '20 Jay St' } })
+                .setLngLat([-73.9867, 40.7041])
+                .addTo(map);
+            });
+
+            map.on('error', (event) => {
+              console.error('Map error', event.error);
+              if (!loaded) {
+                statusEl.textContent = 'The map could not load. Refresh the page to try again.';
+              }
+            });
+          } catch (err) {
+            // Thrown when the key is missing or is a secret key, or when the plugin did not load.
+            console.error(err);
+            statusEl.textContent = 'The map could not load.';
+          }
+        </script>
+      </body>
+    </html>
+    ```
+
+    You see a street map of Brooklyn with one marker, zoom buttons, and the Radar logo. Select the marker to open its popup. If the page is blank, check that the container has a width and a height and that the stylesheet loaded. For React, iOS, Android, and React Native, see [Display maps](/maps/maps).
+  </Step>
+</Steps>
+
+## What Maps includes
+
+| Capability | What it does | Guide | Reference |
+| --- | --- | --- | --- |
+| Map display | Interactive vector maps on the web and in native apps, plus static map images. | [Display maps](/maps/maps) | [Maps API](/api/maps), [Web SDK](/sdk/web) |
+| Address tools | Autocomplete as a user types, forward and reverse geocoding, IP geocoding, and address validation. | [Autocomplete, geocode, and validate addresses](/maps/addresses) | [Geocoding API](/api/geocoding), [Autocomplete API](/api/search#autocomplete) |
+| Search | Find your own locations (geofences) or places near a point. | [Build store locators](/maps/store-locators) | [Search geofences](/api/search#search-geofences), [Search places](/api/search#search-places) |
+| Routing | Distance and duration, matrices, directions, route matching, and route optimization. | [Build store locators](/maps/store-locators#show-route-distance-and-travel-time) | [Routing API](/api/routing) |
+
+Radar map data comes from [OpenStreetMap](https://www.openstreetmap.org). The interactive map component is built on [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/), so MapLibre options, events, and plugins work with it.
+
+## Guides
+
+<CardGroup cols={3}>
+  <Card title="Display maps" icon="map" href="/maps/maps">
+    Render an interactive map with markers, popups, shapes, and custom styles, or generate a static map image.
   </Card>
-  <Card title="Search APIs" icon={<svg
-xmlns="http://www.w3.org/2000/svg"
-width={32}
-height={32}
-viewBox="0 0 36 36"
-fill="none"
-{...props}
->
-<rect width={36} height={36} fill="#00C3D9" rx={18} />
-<path
-fill="#fff"
-d="m25.226 23.897-2.24-2.24-.675-.676a6.484 6.484 0 0 0 1.312-3.919A6.57 6.57 0 0 0 17.06 10.5a6.57 6.57 0 0 0-6.561 6.563 6.57 6.57 0 0 0 6.561 6.562c1.472 0 2.831-.497 3.919-1.313l1.574 1.575 1.34 1.341a.905.905 0 0 0 .666.272.96.96 0 0 0 .666-.272.934.934 0 0 0 0-1.322v-.01Zm-12.851-6.834c0-2.588 2.1-4.688 4.686-4.688a4.689 4.689 0 0 1 0 9.375 4.689 4.689 0 0 1-4.686-4.688Z"
-/>
-</svg>} href="/maps/search">
-    Autocomplete, address validation, and place search APIs
+  <Card title="Build store locators" icon="store" href="/maps/store-locators">
+    Search your locations near an address or the user's position and show a matching list and map.
   </Card>
-  <Card title="Routing APIs" icon={<svg
-xmlns="http://www.w3.org/2000/svg"
-width={32}
-height={32}
-viewBox="0 0 36 36"
-fill="none"
-{...props}
->
-<rect width={36} height={36} fill="#00C3D9" rx={18} />
-<path
-fill="#fff"
-d="M24.001 10.5c.507 0 .922.421.922.937v9.378a.932.932 0 0 1-.922.937H13.115v2.812a.932.932 0 0 1-.922.936H12a.932.932 0 0 1-.922-.936V11.437c0-.515.415-.937.922-.937h12.002Z"
-/>
-</svg>} href="/maps/routing">
-    Distance, matrix, and route matching APIs
-  </Card>
-  <Card title="Maps" icon={<svg
-xmlns="http://www.w3.org/2000/svg"
-width={32}
-height={32}
-viewBox="0 0 36 36"
-fill="none"
-{...props}
->
-<rect width={36} height={36} fill="#00C3D9" rx={18} />
-<path
-fill="#fff"
-d="m24.188 10.583-4.313 1.69-3.375-1.69c-.188-.094-.469-.094-.75 0l-4.688 1.878c-.374.094-.562.47-.562.845v11.266a.924.924 0 0 0 1.313.845l4.312-1.69 3.375 1.69c.281.093.469.093.75 0l4.688-1.784c.375-.094.562-.47.562-.845v-11.36a.924.924 0 0 0-1.313-.845Zm-7.125 2.347 1.875.94v9.2l-1.875-.94v-9.2Zm-4.688 1.033 2.813-1.127v9.2l-2.813 1.127v-9.2Zm11.25 8.168-2.813 1.032v-9.2l2.813-1.127v9.295Z"
-/>
-</svg>} href="/maps/maps">
-    A cost-effective alternative to Google Maps and Mapbox
+  <Card title="Autocomplete, geocode, and validate addresses" icon="location-dot" href="/maps/addresses">
+    Build an address entry flow, then geocode, reverse geocode, IP geocode, or validate.
   </Card>
 </CardGroup>
+
+## Migrate to Radar
+
+For a web page built on the Google Maps JavaScript API, replace the Google Maps script tag with the Radar [Migration SDK](/maps/migration-sdk) script tag, and existing `google.maps` calls are served by Radar. The Migration SDK is a compatibility layer, so test every map interaction, control, and overlay after the swap.
+
+Google web services (geocoding, places, routes) aren't covered by the Migration SDK. Port each call to the matching operation in the [Geocoding API](/api/geocoding), [Autocomplete API](/api/search), or [Routing API](/api/routing).
+
+There's no migration SDK for Mapbox, MapLibre, or Leaflet. Point your existing map at a Radar style URL, or move to the Radar web SDK. See [Compatibility](/maps/maps#compatibility).

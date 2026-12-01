@@ -1,76 +1,199 @@
 ---
-title: "Olo"
-description: "Track customer pickups for Olo orders with Radar, fire orders based on live location, and send arrival alerts to Olo Expo."
+title: "Olo pickup and order firing"
+sidebarTitle: "Olo"
+description: "Connect Olo orders to Radar trips, fire orders to the kitchen based on customer location, and send arrival updates to Olo Expo."
 ---
 
 <Info>
-  The Olo integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The Olo integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
-Radar can track customer pickups for orders placed through [Olo](https://www.olo.com). The integration includes optional capabilities to [fire orders](/integrations/olo#order-firing) based on live location updates and send approaching and arrival alerts to [Olo Expo](/integrations/olo#expo-notifications).
+An order placed through [Olo](https://www.olo.com) creates a Radar trip, your app starts that trip, and Radar tells Olo to fire the order to the kitchen when the customer is the right number of minutes away. If no location arrives, Radar fires the order at a backup time instead.
+
+For the trip lifecycle in your app, see [Track pickups](/geofencing/trips#track-pickups).
+
+## Prerequisites
+
+- A Radar project on the Enterprise plan with trip tracking enabled, and the Radar SDK in your app with at least [foreground location permission](/fundamentals/location-permissions).
+- Access to the Olo Dashboard with two-factor authentication and at least Brand Manager permission, which the **Development Tools** section requires.
+- Your Olo brand ID for each environment. Radar matches incoming webhooks to your project and environment by brand ID.
+- For order firing: an Olo API client ID and secret key for each environment.
 
 ## Configuration
 
-Configure an Olo webhook to deliver order events to `https://api.radar.io/webhooks/olo` via the _Development Tools_ section of the Olo Dashboard (requires two-factor authentication and at least Brand Manager permission). Under the _Order Events_ section, enable _Order Placed_ and _Order Cancelled_. If leveraging [Olo Expo](/integrations/olo#expo-notifications), enable the _Order Picked Up_ event as well.
+<Steps>
+  <Step title="Send Olo order webhooks to Radar">
+    In the Olo Dashboard, open **Development Tools** and add a webhook that delivers to `https://api.radar.io/webhooks/olo`. Under **Order Events**, select **Order Placed** and **Order Cancelled**, and **Order Picked Up** if you use [Olo Expo](#expo-notifications). Radar reads the event type (`OrderPlaced`, `OrderCancelled`, or `OrderPickedUp`) from the `X-Olo-Event-Type` header.
+  </Step>
+  <Step title="Let Radar fire orders in Olo">
+    In **Partner Management**, add Radar with a **Partnership Type** of **Customer Arrival** and select the stores where Radar fires orders. Allow manual fire for each of those stores.
 
-Once the webhook is setup, your Radar account team will setup the configuration on the [Integrations page](https://dashboard.radar.com/integrations). Applicable Olo _Handoff modes_, a destination geofence tag (e.g., `restaurant`), and custom field mappings from the Olo webhook body to Radar trip metadata will be set.
+    An order that Radar fires must set a `timeWanted` for advance orders, or set the external reference to any value that starts with `radar_`, for example `radar_h87y12rgb`. Radar reads it from the webhook body as `externalReference`.
+  </Step>
+  <Step title="Configure the Olo settings in Radar">
+    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Olo** section. Each environment has its own group of settings, and every label starts with the environment name, for example **Live brand ID** and **Test brand ID**. The table lists each setting once, without the environment name. Click **Save**. The page confirms with `Updated integration.`
 
-Finally, on the Radar [Geofences page](https://dashboard.radar.com/geofencing/geofences), [import geofences](/geofencing/geofences#csv-import) for your restaurants. Use the tag from the Olo integration configuration for the geofence `tag` attribute.
+    | Setting | What to enter |
+    | --- | --- |
+    | **Brand ID** | The Olo brand ID for that environment. A webhook whose `brandId` matches a configured brand ID creates trips with a `pending` status in the applicable environment. |
+    | **Destination geofence tag** | The tag shared by your store geofences, for example `store`. |
+    | **Trip metadata mapping** | Optional. Pairs of an Olo webhook field path, such as `customer.firstName`, and the Radar trip metadata key to copy it to. Mapped metadata appears in the dashboard, the [Trips API](/api/trips), and trip events, so map only the fields your store team or messaging needs. |
+    | **Handoff modes** | The Olo handoff modes to track, for example `curbside` and `pickup`. If empty, Radar handles every handoff mode. If set, Radar ignores webhooks for other modes and doesn't fire their orders. |
+    | **enable order firing**, **client ID**, **secret key** | Turns on order firing, with the Olo API credentials that Radar signs its requests with. Live trips fire against Olo's production ordering API, and Test trips against Olo's sandbox ordering API. |
+    | **Scheduled order earliest fire time (minutes)** | When set, Radar doesn't fire an order on approach or arrival earlier than this many minutes before `scheduledArrivalAt`. |
+    | **Auto-calculate trip scheduled arrival time** | Sets `scheduledArrivalAt` for ASAP orders. See [Order firing](#order-firing). |
+    | **Backup fire delay (minutes)** | Shown when the previous setting is on. The dashboard default is 10. |
+    | **Auto-calculate trip approaching threshold** | Sets `approachingThreshold` for ASAP orders. |
+    | **allow multiple orders per trip** | Adds a customer's second order to their existing trip when both go to the same destination and their expected arrival times are within one hour of each other. |
+  </Step>
+  <Step title="Create store geofences">
+    Create one [geofence](/geofencing/geofences-and-places) per store. Set its `tag` to the destination geofence tag, and its `externalId` to the value Olo sends as `storeNumber` for that store. If no geofence matches, Radar still creates the trip, but can't calculate an ETA or detect arrival.
+  </Step>
+</Steps>
 
-![Olo Webhook Configuration Pn](/images/integrations/olo/olo_webhook_configuration.png)
+## Identity and field mapping
 
-Radar will automatically create trips when new orders are placed, as well as complete or cancel trips when orders are completed or cancelled in Olo. Call `Radar.startTrip(tripOptions, trackingOptions)` with `tripOptions.externalId` set to the Olo order ID to start the Radar trip and enable tracking.
+Radar builds each trip from the Olo **Order Placed** webhook body. The trip has status `pending` until your app starts it. If your app already started a trip with the same `externalId`, Radar adds the Olo fields to that trip.
 
-The mapping below will be used between the Olo webhook and a Radar trip:
+| Olo webhook field | Radar trip field | Notes |
+| --- | --- | --- |
+| `orderIdString` | `externalId` | The order ID. Your app must pass the same value to `Radar.startTrip()`. |
+| `id` | `metadata.oloOrderGuid` | The order GUID, a different value from the order ID. Radar uses it to fire the order and to update Olo Expo. |
+| `deliveryMethod` | `metadata.oloHandoffMode` | The handoff mode, for example `curbside`. Radar sends it back to Olo when it fires the order. |
+| `storeNumber` | `destinationGeofenceExternalId` | Matched with the destination geofence tag. |
+| `brandId` | Project and environment | Not stored on the trip. |
+| `timePlaced`, `timeReady` | `approachingThreshold`, `scheduledArrivalAt` | Only for ASAP orders, when the matching auto-calculate setting is on. |
+| `timeWanted` | None | Its presence marks the order as scheduled. |
 
-| Olo webhook field          | Radar trip attribute         |
-| -------------------------- | ---------------------------- |
-| `orderId`                  | Trip external id             |
-| `storeNumber`              | Trip destination             |
-| `timeReady` - `timePlaced` | Trip approaching threshold\* |
-| `timeReady`                | Trip scheduled arrival at\*  |
+Olo sends `timePlaced`, `timeReady`, and `timeWanted` as strings in the store's local time, formatted `YYYYMMDD hh:mm`.
 
-\*_Requires enabling the associated auto-calculate order firing setting_
+## Start the trip in your app
 
-Assuming locations permissions have been granted and location tracking has been started in your app, Radar will calculate live ETAs to the restaurant and generate `user.updated_trip`, `user.approaching_trip_destination`, and `user.arrived_at_trip_destination` events. Learn more about [Trip Tracking](/geofencing/trips).
+Call `Radar.startTrip()` after the order is placed and you have confirmed location permission. Include `oloOrderGuid` and `oloHandoffMode` in trip metadata, so Radar can still fire the order if the webhook is delayed or missing.
+
+<CodeGroup>
+
+```swift Swift
+import RadarSDK
+
+// Initialize the SDK first: /sdk/ios
+func startPickupTrip(orderId: String, orderGuid: String, handoffMode: String,
+                     storeNumber: String, scheduledPickupTime: Date?) {
+    let tripOptions = RadarTripOptions(
+        externalId: orderId,
+        destinationGeofenceTag: "store",
+        destinationGeofenceExternalId: storeNumber,
+        scheduledArrivalAt: scheduledPickupTime // nil for ASAP orders with auto-calculation on
+    )
+    tripOptions.mode = .car
+    tripOptions.metadata = [
+        "oloOrderGuid": orderGuid,
+        "oloHandoffMode": handoffMode
+    ]
+
+    Radar.startTrip(options: tripOptions, trackingOptions: RadarTrackingOptions.presetContinuous) { status, trip, events in
+        if status == .success {
+            // Show the "on the way" state in your UI.
+        } else {
+            // Retry, or fall back as described under "No-location fallback".
+        }
+    }
+}
+```
+
+```kotlin Kotlin
+import io.radar.sdk.Radar
+import io.radar.sdk.RadarTrackingOptions
+import io.radar.sdk.RadarTripOptions
+import org.json.JSONObject
+import java.util.Date
+
+// Initialize the SDK first: /sdk/android
+fun startPickupTrip(orderId: String, orderGuid: String, handoffMode: String,
+                    storeNumber: String, scheduledPickupTime: Date?) {
+    val tripOptions = RadarTripOptions(
+        externalId = orderId,
+        metadata = JSONObject()
+            .put("oloOrderGuid", orderGuid)
+            .put("oloHandoffMode", handoffMode),
+        destinationGeofenceTag = "store",
+        destinationGeofenceExternalId = storeNumber,
+        mode = Radar.RadarRouteMode.CAR,
+        scheduledArrivalAt = scheduledPickupTime // null for ASAP orders with auto-calculation on
+    )
+
+    Radar.startTrip(tripOptions, RadarTrackingOptions.CONTINUOUS) { status, trip, events ->
+        if (status == Radar.RadarStatus.SUCCESS) {
+            // Show the "on the way" state in your UI.
+        } else {
+            // Retry, or fall back as described under "No-location fallback".
+        }
+    }
+}
+```
+
+</CodeGroup>
 
 ## Order firing
 
-Radar can fire orders in Olo based on customer location rather than a preset time to ensure food preparation time aligns with customer arrival.
+Radar fires an order only when order firing is on for the environment, the trip has `scheduledArrivalAt`, and the order has a GUID and a handoff mode. Each order fires once, on the first of these:
 
-Orders in Olo will need to set a `timewanted` for advance orders, or alternatively, set the `externalRef` to any value that starts with `radar_` (i.e. `radar_h87y12rgb`).
+- **Approaching**: a location update puts the trip ETA below the approaching threshold.
+- **Arrived**: a location update is inside the destination geofence, including on a trip that starts there.
+- **Backup fire time**: the current time passes `scheduledArrivalAt` minus the approaching threshold. This doesn't depend on location. Radar checks on a recurring schedule, so expect the fire shortly after that time.
 
-Additionally, configure Radar with a _Partnership Type_ of _Customer Arrival_ via the _Partner Management_ section of the Olo Dashboard. Select stores in the configuration where order firing will be enabled. Upon completion, reach out to your Radar account team to complete the order firing integration.
+| | ASAP order | Scheduled order |
+| --- | --- | --- |
+| How Radar tells them apart | `timeWanted` is absent from the webhook. | `timeWanted` is present. |
+| `scheduledArrivalAt` | With auto-calculation on, the current time plus the minutes between `timePlaced` and `timeReady`. Radar then moves it to match the ETA, until the ETA has slipped past the first ETA by the backup fire delay. Otherwise set it yourself. | Never auto-calculated. Set it to the scheduled pickup time with `Radar.startTrip()`, `Radar.updateTrip()`, or the [Trips API](/api/trips). |
+| `approachingThreshold` | With auto-calculation on, the minutes between `timePlaced` and `timeReady`. | Never auto-calculated. Radar uses the trip, store, or project value. |
+| Main risk | A very late customer. | A customer near the store when ordering. Set the earliest fire time, or start the trip when the customer says they are on the way. |
 
-When starting a trip for an order, include the `oloOrderGuid` and `oloHandoffMode` in trip metadata.
+A `scheduledArrivalAt` you set replaces the auto-calculated one. When the trip has no `approachingThreshold`, Radar uses the destination geofence's `tripApproachingThreshold`, set with the [Geofences API](/api/geofences), then **Approaching threshold (minutes)** in [Trips Settings](https://dashboard.radar.com/settings#trips-settings).
 
-The trip's approaching threshold and scheduled arrival at attributes are used to determine the order firing time. When an active trip ETA drops below the approaching threshold, Radar generates a `user.approaching_trip_destination` event and Radar will fire the order. If the trip is started inside the destination geofence, Radar will fire the order immediately. In the event the `scheduledArrivalAt` set on the trip is reached before the approaching threshold is crossed, the order will automatically fire. See below for how to configure these two parameters.
+### No-location fallback
 
-### Scheduled arrival at
+If location permission is denied, place the order so that Olo fires it on its own schedule, not as a manual-fire order. If `Radar.startTrip()` keeps failing, set `scheduledArrivalAt` on the pending trip from your backend with the [Trips API](/api/trips), and confirm with your Radar account team that pending trips fire at the backup fire time for your project.
 
-A `scheduledArrivalAt` datetime is required as a fallback in the event location sharing is disabled or the device is experiencing connectivity issues.
+## Cancellation and completion
 
-You can enable auto-calculation of the `scheduledArrivalAt`, which is initially set to the `timeReady` value from the Olo Order Placed webhook and then continues to update based on each trip ETA calculation. This includes a backup fire delay setting which is a maximum number of minutes to push back the initial scheduled arrival at. This can be configured in [Trips Settings](https://dashboard.radar.com/settings#trips-settings).
-
-As an alternative to Radar's automatic calculation, manually set the `scheduledArrivalAt` either via `Radar.startTrip()` in the app, `Radar.updateTrip()` in the app or the [Trips API](/api#trips) server-side. Setting this manually will override use of Radar's auto-calculated `scheduledArrivalAt` setting.
-
-### Approaching threshold
-
-In the Radar [Trips Settings](https://dashboard.radar.com/settings#trips-settings), set the _Approaching threshold (minutes)_ value as the default number of minutes away from arriving that the order should automatically be fired to Olo.
-
-You can enable Radar to auto-calculate the approaching threshold for ASAP orders, which is initially set to the time difference between `timeReady` and `timePlaced` from the Olo Order Placed webhook.
-
-As an alternative to Radar's automatic calculation, set the approaching threshold either at the store level via the `tripApproachingThreshold` property in the [geofences API](/api#geofences) or at the order level via `Radar.updateTrip()` in the app or [Trips API](/api#trips) server-side.
-
-### Multiple order support
-
-Sometimes, multiple orders are placed to the same store. To ensure that all orders receive real-time ETAs and are processed simultaneously, Radar automatically combines additional orders into an existing trip if they are headed to the same destination and the expected arrival time is within an hour. For scheduled orders, the `scheduledArrivalAt` parameter included with `Radar.startTrip()` is used to verify the timing. If this parameter is not provided, we assume the order is an ASAP order and use the current time instead.
+Olo's `OrderCancelled` webhook cancels a trip that is still pending or in progress and, with Expo updates on, `OrderPickedUp` completes it. `Radar.cancelTrip()` and `Radar.completeTrip()` change the Radar trip only, and don't cancel or close the order in Olo.
 
 ## Expo notifications
 
-Radar is a Customer Arrival Olo partner and can automatically provide _Approaching_ and _Arrival_ status updates to Olo Expo based on Radar trip tracking [events](/geofencing/trips#trip-events). This keeps in-store teams up-to-date with real-time status updates on tracked mobile orders. Additionally, if your team utilizes the _Picked Up_ button in Olo Expo, this will automatically complete the Radar trip and capture completion time for trip duration and wait time analytics.
+With **enable Expo updates** on and Radar added as a **Customer Arrival** partner, Radar sends **Approaching** and **Arrival** status updates to Olo Expo for orders whose GUID it knows. The **Picked Up** button in Olo Expo completes the Radar trip.
 
-Configure Radar as a Customer Arrival Partnership Type via the Partner Management section of the Olo Dashboard if this was not completed to enable order firing. Select stores in the configuration where order firing will be enabled. Upon completion, reach out to your Radar account team to complete the order firing integration.
+## Test the integration
 
-Finally, on the [Integrations page](https://dashboard.radar.com/integrations) under _Olo_, you will need to set _Expo updates enabled_ to _Yes_, and save your integration settings.
+In the Test environment, with the Olo sandbox:
 
+1. Place an ASAP order for a store that has a Radar geofence. Click **View integration logs** in the **Olo** section of the Integrations page. A row shows event type `OrderPlaced` and your order ID in **External ID**.
+2. On the Trips page, find the trip with that external ID and status `pending`.
+3. Start the trip from a test build of your app. The status changes to `started` and the trip shows an ETA.
+4. Simulate the route to the store. When the ETA drops below the approaching threshold, the status changes to `approaching`. Confirm in Olo that the order fired.
+
+Then place a second ASAP order, start the trip, turn off location, and confirm that the order fires at the backup fire time.
+
+## Troubleshoot delivery
+
+| Symptom | Likely cause |
+| --- | --- |
+| No row in the Olo integration logs | The webhook URL or event selection is wrong, or the order's brand ID isn't the one configured in Radar. |
+| A log row but no trip | The integration isn't enabled, the handoff mode is filtered out, or the brand ID is assigned to the other environment. |
+| The trip has no ETA | No geofence has the destination tag and an `externalId` equal to the order's `storeNumber`. |
+| The trip stays `pending` | `Radar.startTrip()` wasn't called, failed, or used an `externalId` that differs from the Olo order ID. |
+| The trip is `approaching` or `arrived` but the order didn't fire | `scheduledArrivalAt` isn't set, order firing is off, the order GUID or handoff mode is missing, the earliest fire time hasn't been reached, or Olo rejected the request. The trip log on the trip's page records Olo's response to each fire attempt. |
+
+## Operational edge cases
+
+| Scenario | Guidance |
+| --- | --- |
+| Restaurant closing time | Olo can't fire an order to a closed restaurant. For ASAP orders placed close to closing time, place a normal order that Olo fires itself. |
+| Menu changeover | If an order could fire after the kitchen has switched menus, for example from breakfast to lunch, place a normal order that Olo fires itself. |
+| The customer is much later than expected | With auto-calculation on, Radar stops moving `scheduledArrivalAt` once the delay reaches the backup fire delay, and the order fires at the resulting backup fire time. |
+
+## Limitations
+
+- Radar needs `scheduledArrivalAt` to fire an order. A trip without it never fires, even when the customer arrives.
+- Auto-calculation of `scheduledArrivalAt` and `approachingThreshold` applies to ASAP orders only.
+- If Olo rejects a fire request, Radar tries again on later triggers, up to a limited number of attempts.

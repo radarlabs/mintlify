@@ -1,158 +1,430 @@
 ---
-title: "Beacons"
-description: "Detect nearby Bluetooth beacons with Radar for indoor, curbside, and drive-thru use cases that need accuracy down to a few meters."
+title: "Track indoor location with beacons"
+sidebarTitle: "Indoor location with beacons"
+description: "Register Bluetooth beacons with Radar, range them from the iOS and Android SDKs, and use the beacons in range to detect presence in indoor areas where GPS isn't precise enough."
 ---
 
-<Info>
-  Beacons is available on the [Enterprise plan](https://radar.com/pricing).
-</Info>
+By the end of this guide, your app will be able to tell which of your registered Bluetooth beacons a device is near, and Radar will generate an event when the device comes into range of a beacon and when it leaves. A detection means the device is within radio range of that beacon: it is proximity, not an indoor coordinate.
 
-With Beacons, you can detect nearby Bluetooth beacons. Use Beacons for indoor or drive-thru use cases.
+## Complete example
 
-Beacons are like hardware-enabled micro-geofences, accurate down to a few meters. For example, you might create a store-level [geofence](/geofencing/geofences) and monitor beacons installed at the entrance, in the drive-thru, on registers, on tables, in aisles, or in parking spaces at each store.
+The app initializes, identifies the user, requests permission, ranges beacons in a `trackOnce()` call, and reads the beacons in range from the result and from entry and exit events.
 
-<img
-  src="/images/illustrations/beacons-illustration.png"
-  alt="Beacon illustration"
-  style={{ width:"40%" }}
-/>
+<CodeGroup>
 
-Beacons provides the following user context:
+```swift Swift
+import CoreLocation
+import RadarSDK
+import UIKit
+
+@main
+class AppDelegate: UIResponder, UIApplicationDelegate, RadarDelegate {
+    private let locationManager = CLLocationManager()
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        Radar.initialize(publishableKey: "prj_test_pk_...")
+        Radar.setUserId("user-123")
+        Radar.setDelegate(self)
+        return true
+    }
+
+    // Call when the user reaches the indoor feature. Ranging needs location access.
+    func requestLocationPermission() {
+        locationManager.requestWhenInUseAuthorization()
+    }
+
+    // Call where indoor presence matters, for example when a store-mode screen opens.
+    func checkNearbyBeacons() {
+        Radar.trackOnce(desiredAccuracy: .high, beacons: true) { status, location, events, user in
+            guard status == .success, let user = user else {
+                // No result. Show the geofence-level experience.
+                print("trackOnce failed: \(Radar.stringForStatus(status))")
+                return
+            }
+
+            let beacons = user.beacons ?? []
+            if beacons.contains(where: { $0.tag == "store-register" }) {
+                print("At a register")
+            } else {
+                print("No register beacon in range")
+            }
+        }
+    }
+
+    func didReceiveEvents(_ events: [RadarEvent], user: RadarUser?) {
+        for event in events {
+            switch event.type {
+            case .userEnteredBeacon:
+                print("Entered beacon \(event.beacon?.externalId ?? "")")
+            case .userExitedBeacon:
+                print("Exited beacon \(event.beacon?.externalId ?? "")")
+            default:
+                break
+            }
+        }
+    }
+
+    func didFail(status: RadarStatus) {
+        print("Radar request failed: \(Radar.stringForStatus(status))")
+    }
+}
+```
+
+```kotlin Kotlin
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import android.location.Location
+import android.os.Build
+import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import io.radar.sdk.Radar
+import io.radar.sdk.RadarReceiver
+import io.radar.sdk.RadarTrackingOptions
+import io.radar.sdk.model.RadarEvent
+import io.radar.sdk.model.RadarUser
+
+class MyApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Radar.initialize(this, "prj_test_pk_...")
+        Radar.setUserId("user-123")
+        Radar.setReceiver(BeaconReceiver())
+    }
+}
+
+class MainActivity : AppCompatActivity() {
+    private val permissionRequest = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.all { it }) checkNearbyBeacons()
+    }
+
+    // Call when the user reaches the indoor feature. Ranging needs precise
+    // location and, on Android 12 and later, Bluetooth access.
+    fun requestBeaconPermissions() {
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            permissions += Manifest.permission.BLUETOOTH_SCAN
+            permissions += Manifest.permission.BLUETOOTH_CONNECT
+        }
+        permissionRequest.launch(permissions.toTypedArray())
+    }
+
+    // Call where indoor presence matters, for example when a store-mode screen opens.
+    fun checkNearbyBeacons() {
+        Radar.trackOnce(
+            RadarTrackingOptions.RadarTrackingOptionsDesiredAccuracy.HIGH,
+            true
+        ) { status, location, events, user ->
+            if (status != Radar.RadarStatus.SUCCESS || user == null) {
+                // No result. Show the geofence-level experience.
+                Log.w("Beacons", "trackOnce failed: $status")
+                return@trackOnce
+            }
+
+            val beacons = user.beacons ?: emptyArray()
+            if (beacons.any { it.tag == "store-register" }) {
+                Log.d("Beacons", "At a register")
+            } else {
+                Log.d("Beacons", "No register beacon in range")
+            }
+        }
+    }
+}
+
+class BeaconReceiver : RadarReceiver() {
+    override fun onEventsReceived(context: Context, events: Array<RadarEvent>, user: RadarUser?) {
+        for (event in events) {
+            when (event.type) {
+                RadarEvent.RadarEventType.USER_ENTERED_BEACON ->
+                    Log.d("Beacons", "Entered beacon ${event.beacon?.externalId}")
+                RadarEvent.RadarEventType.USER_EXITED_BEACON ->
+                    Log.d("Beacons", "Exited beacon ${event.beacon?.externalId}")
+                else -> Unit
+            }
+        }
+    }
+
+    override fun onError(context: Context, status: Radar.RadarStatus) {
+        Log.w("Beacons", "Radar request failed: $status")
+    }
+
+    override fun onLocationUpdated(context: Context, location: Location, user: RadarUser) {}
+
+    override fun onClientLocationUpdated(
+        context: Context,
+        location: Location,
+        stopped: Boolean,
+        source: Radar.RadarLocationSource
+    ) {}
+
+    override fun onLog(context: Context, message: String) {}
+}
+```
+
+```javascript React Native
+import { PermissionsAndroid, Platform } from 'react-native';
+import Radar from 'react-native-radar';
+
+Radar.initialize('prj_test_pk_...');
+Radar.setUserId('user-123');
+
+Radar.onEventsReceived(({ events }) => {
+  for (const event of events) {
+    switch (event.type) {
+      case 'user.entered_beacon':
+        console.log(`Entered beacon ${event.beacon?.externalId}`);
+        break;
+      case 'user.exited_beacon':
+        console.log(`Exited beacon ${event.beacon?.externalId}`);
+        break;
+    }
+  }
+});
+
+Radar.onError((status) => {
+  console.warn('Radar request failed', status);
+});
+
+// Call when the user reaches the indoor feature. Ranging needs location
+// access and, on Android 12 and later, Bluetooth access.
+export async function requestBeaconPermissions() {
+  const location = await Radar.requestPermissions(false);
+  if (location !== 'GRANTED_FOREGROUND' && location !== 'GRANTED_BACKGROUND') {
+    return false;
+  }
+  if (Platform.OS === 'android' && Platform.Version >= 31) {
+    const grants = await PermissionsAndroid.requestMultiple([
+      PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+      PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+    ]);
+    return Object.values(grants).every((grant) => grant === PermissionsAndroid.RESULTS.GRANTED);
+  }
+  return true;
+}
+
+// Call where indoor presence matters, for example when a store-mode screen opens.
+export async function checkNearbyBeacons() {
+  try {
+    const { user } = await Radar.trackOnce({ desiredAccuracy: 'high', beacons: true });
+    const beacons = user?.beacons ?? [];
+    if (beacons.some((beacon) => beacon.tag === 'store-register')) {
+      console.log('At a register');
+    } else {
+      console.log('No register beacon in range');
+    }
+  } catch (err) {
+    // No result. Show the geofence-level experience.
+    console.warn('trackOnce failed', err.code);
+  }
+}
+```
+
+</CodeGroup>
+
+Your backend registers each beacon with a secret key before the app can detect it:
+
+<CodeGroup>
+
+```javascript Node.js
+// Node.js 18 or later
+async function registerBeacon() {
+  const response = await fetch(
+    'https://api.radar.io/v1/beacons/store-register/store-42-register-1',
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: process.env.RADAR_SECRET_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        description: 'Store 42 - Register 1',
+        type: 'ibeacon',
+        uuid: 'b9407f30-f5f8-466e-aff9-25556b57fe6d',
+        major: '100',
+        minor: '1',
+        coordinates: [-73.975384, 40.783747],
+        enabled: true,
+      }),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Beacon upsert failed with status ${response.status}`);
+  }
+  const { beacon } = await response.json();
+  console.log(`Registered beacon ${beacon._id}`);
+}
+```
+
+</CodeGroup>
+
+With beacons registered and ranging on, the user's context includes the beacons in range:
 
 ```json
 {
   "beacons": [
     {
+      "_id": "64f0a1b2c3d4e5f6a7b8cc01",
       "type": "ibeacon",
       "uuid": "b9407f30-f5f8-466e-aff9-25556b57fe6d",
       "major": "100",
       "minor": "1",
-      "description": "Store 123 - Register 1",
+      "description": "Store 42 - Register 1",
       "tag": "store-register",
-      "externalId": "123-1",
-      "enabled": true
-    },
-    {
-      "type": "eddystone",
-      "uid": "f7826da6bc5b71e0893e",
-      "instance": "4456384b726a",
-      "description": "Store 123 - Aisle A",
-      "tag": "store-aisle",
-      "externalId": "123-A",
+      "externalId": "store-42-register-1",
       "enabled": true
     }
   ]
 }
 ```
 
-Beacons also provides the following events:
+## Prerequisites
 
-- `user.entered_beacon`
-- `user.exited_beacon`
-
-You can receive events client-side via the [SDK](/sdk) or server-side via [event integrations](/integrations/integrations), including webhooks.
-
-## Quickstart
-
-First, [sign up](https://radar.com/signup) for Radar and get an API key.
-
-Then, [create beacons](#create-beacons).
-
-From there, [integrate the SDK](/sdk) and call `Radar.trackOnce()` with `beacons = true` or `Radar.startTracking()` with `trackingOptions.beacons = true`, depending on your use case. Radar will generate an entry event on the first location update within range of a beacon.
-
-## How it works
-
-Beacon detection works on iOS and Android in the foreground and in the background. After you import beacons, Radar will sync nearby beacons to the SDK on every location update.
-
-On iOS and Android, Radar can range any beacons compatible with [iBeacon](https://developer.apple.com/ibeacon/). On Android, the SDK can also range any beacons compatible with [Eddystone-UID](https://github.com/google/eddystone).
-
-Just like the Radar generates `user.entered_geofence` events after you import [geofences](/geofencing/geofences), Radar will generate `user.entered_beacon` events after you import beacons.
-
-To range beacons, the user must grant location permissions. On Android, the user must also grant the [required Bluetooth permissions](https://developer.android.com/about/versions/12/features/bluetooth-permissions#declare-new-permissions). If the user grants foreground location permissions, you can range nearby beacons in the foreground by calling `Radar.trackOnce(desiredAccuracy, beacons, completionHandler:)` with `beacons = true`. If the user grants background location permissions, you can monitor beacons in the background by calling `Radar.startTracking()` with `trackingOptions.beacons = true`. See the [SDK reference](/sdk) for more information.
-
-Beacon entry and exit events are sent to the SDK, to [webhooks](/integrations/webhooks), and to [integrations](/integrations/integrations) just like geofence entry and exit events.
-
-### Ranging by UUID only
-
-By default, Radar will sync nearby beacons to the SDK on every location update using the `coordinates` specified for each beacon. The SDK will then range nearby beacons based on `uuid`, `major`, and `minor` for iBeacon or `uid` and `instance` for Eddystone.
-
-Alternatively, the SDK can range beacons based on `uuid` or `uid` only, regardless of the `coordinates` specified for each beacon. To enable this, set _iBeacon UUIDs_ and/or `Eddystone UIDs` on the [Settings page](https://dashboard.radar.com/settings), under _Beacons_. On iOS, you must also enable the _Location updates_ [background mode](/sdk/ios#background-modes).
+- A Radar project with Beacons, which depends on your plan.
+- The [iOS](/sdk/ios), [Android](/sdk/android), or [React Native](/sdk/react-native) SDK, initialized, with the user identified. The web SDK doesn't range beacons. Ranging on Android needs Android 8.0 (API level 26) or later.
+- Beacon hardware that broadcasts iBeacon. Android can also range Eddystone-UID. iOS can't.
+- A physical device with Bluetooth. Simulators and emulators can't range beacons.
 
 ## Create beacons
 
-You can create beacons via the dashboard, CSV import, or through the API. You can create beacons in the Test environment for development and testing, and in the Live environment for production.
+Register each beacon so that the SDK knows to listen for it. A beacon is identified by a `tag` (a group, such as `store-register`) and an `externalId` (your ID for the unit), and is created separately in Test and Live. Creating a beacon with a `tag` and `externalId` that already exist updates it, which is how you replace a failed unit.
 
-Like [geofences](/geofencing/geofences), you also specify the metadata for beacons when you create them, including _tag_ (a group for the beacon, e.g., `store-register`), external ID (an external ID for the beacon that maps to your internal database, e.g., `123-1`), _description_ (a display name for the beacon, e.g., `Store 123 - Register 1`).
+Each beacon also needs the identifiers it broadcasts (`uuid`, `major`, and `minor` for `ibeacon`, or `uid` and `instance` for `eddystone`) and approximate `coordinates` as `[longitude,latitude]`. Radar uses the coordinates only to choose which beacons to send to a device: up to 10 within 1 kilometer of its location. Use the building's location.
 
-You also specify the identifiers used to range the beacon, including `uuid`, `major`, and `minor` for iBeacon or `uid` and `instance` for Eddystone, as well as an approximate latitude and longitude used to sync nearby beacons (within 1 kilometer) to the SDK.
+Configure each beacon with its vendor's tool first, and give each physical unit a unique combination of identifiers. The detection area is set at the beacon, by its transmit power and where you mount it, so start with low power and raise it.
 
-**Beacons should be uniquely referenced by tag and external ID, assigned by you when a beacon is created. To disable or rotate identifiers for a beacon, re-import the beacon with the same tag and external ID.**
+- **Dashboard**: On the [Beacons](https://dashboard.radar.com/geofencing/beacons) page, click **New**, enter the details, and click **Create**.
+- **CSV import**: On the Beacons page, click **Import** and select a CSV file with a header row. The columns are `description`, `tag`, `externalId`, `type`, `uuid`, `major`, `minor`, `uid`, `instance`, `coordinates`, `enabled`, and `metadata`.
+- **API**: Call [Upsert a beacon](/api/beacons#upsert-a-beacon) from your backend, as in the complete example.
 
-### Dashboard
+This CSV imports three iBeacon beacons and one Eddystone beacon:
 
-To create a beacon via the dashboard, go to the [Beacons page](https://dashboard.radar.com/geofencing/beacons) and click the _New_ button. Optionally search for an address or place, then enter a type, tag, external ID, UUID, major, minor, and optional metadata. Click _Create_ to create the beacon.
-
-### CSV import
-
-To import beacons via CSV import, go to the [Beacons page](https://dashboard.radar.com/geofencing/beacons) and click the _Import_ button. Then, select a CSV to upload.
-
-<Info>
-  Headers are required as the first row of the CSV.
-</Info>
-
-The CSV may have the following columns:
-
-- **`description`** (string, required): A display name for the beacon.
-- **`tag`** (string, optional): A group for the beacon.
-- **`externalId`** (string, optional): An external ID for the beacon that maps to your internal database.
-- **`type`** (string, required): The type of beacon, one of `ibeacon` (supported on iOS and Android) or `eddystone` (supported on Android only).
-- **`uuid`** (string, required for `ibeacon`): For iBeacons, the UUID of the beacon.
-- **`major`** (string, required for `ibeacon`): For iBeacons, the major ID of the beacon.
-- **`minor`** (string, required for `ibeacon`): For iBeacons, the minor ID of the beacon.
-- **`uid`** (string, required for `eddystone`): For Eddystone beacons, the UID of the beacon.
-- **`instance`** (string, required for `eddystone`): For Eddystone beacons, the instance ID of the beacon.
-- **`coordinates`** (array, required): The approximate location of the beacon, used to sync nearby beacons (within 1 kilometer) to the SDK. A JSON string in the format `[longitude,latitude]`. **Note that longitude comes before latitude, a GeoJSON convention.**
-- **`enabled`** (boolean, required): If true, the beacon will generate events. If false, the beacon will not generate events.
-- **`metadata`** (dictionary, optional): A set of custom key-value pairs for the beacon. A JSON string representing a dictionary with up to 16 keys and values of type string, boolean, or number.
-
-**If a beacon with the specified tag and external ID already exists, it will be updated. If not, it will be created.**
-
-For example, to import beacons installed on registers and in parking spaces at a store, you could use the following CSV:
-
-```csv
+```text
 description,tag,externalId,type,uuid,major,minor,uid,instance,coordinates,enabled,metadata
-"Store #123 - Register #1",store-register,123-1,ibeacon,"b9407f30-f5f8-466e-aff9-25556b57fe6d",100,1,,,"[-73.975384,40.783747]",true,{}
-"Store #123 - Register #2",store-register,123-2,ibeacon,"c9407f30-f5f8-466e-aff9-25556B57fe6d",100,2,,,"[-73.975384,40.783747]",true,{}
-"Store #123 - Parking Space #1",store-parking,123-1,ibeacon,"d9407f30-f5f8-466e-aff9-25556b57fe6d",101,1,,,"[-73.975363,40.783826]",true,{}
-"Store #123 - Parking Space #2",store-parking,123-2,ibeacon,"e9407f30-f5f8-466e-aff9-25556b57fe6d",101,2,,,"[-73.975363,40.783826]",true,"{""type"":""parking""}"
-"Store #123 - Aisle A",store-aisle,123-A,eddystone,,,,"f7826da6bc5b71e0893e","4456384b726a","[-73.974317,40.785541]",true,{}
-"Store #123 - Aisle B",store-aisle,123-B,eddystone,,,,"f7826da6bc5b71e0893e","4456384b726b","[-73.974317,40.785541]",true,{}
+"Store 42 - Register 1",store-register,store-42-register-1,ibeacon,"b9407f30-f5f8-466e-aff9-25556b57fe6d",100,1,,,"[-73.975384,40.783747]",true,{}
+"Store 42 - Register 2",store-register,store-42-register-2,ibeacon,"b9407f30-f5f8-466e-aff9-25556b57fe6d",100,2,,,"[-73.975384,40.783747]",true,{}
+"Store 42 - Parking 1",store-parking,store-42-parking-1,ibeacon,"b9407f30-f5f8-466e-aff9-25556b57fe6d",101,1,,,"[-73.975363,40.783826]",true,"{""zone"":""curbside""}"
+"Store 42 - Aisle A",store-aisle,store-42-aisle-a,eddystone,,,,"f7826da6bc5b71e0893e","4456384b726a","[-73.975384,40.783747]",true,{}
 ```
 
-**Again, note that longitude comes before latitude, a GeoJSON convention.**
+Then, in the **Beacons** section of the [Settings](https://dashboard.radar.com/settings) page, turn on `user.entered_beacon` and `user.exited_beacon` under **Event types**, in Test and in Live.
 
-You can find a history of past imports on the [Beacons import history page](https://dashboard.radar.com/geofencing/beacons/imports).
+If a site has more than 10 beacons that share a UUID, enter the UUID under **iBeacon UUIDs** in the same section. The SDK then ranges every beacon that broadcasts it, regardless of registered coordinates. On iOS, this also needs the **Location updates** background mode.
 
-### API
+## Request permissions
 
-You can also create beacons programmatically via the [API](/api). You can create a beacon via **POST** `/api/v1/beacons`, or upsert a beacon based on tag and external ID via **PUT** `/api/v1/beacons/:tag/:externalId`.
+Ranging needs location permission on both platforms: foreground access for `trackOnce()`, and background access for background monitoring. See [Understand foreground and background location permissions](/fundamentals/location-permissions). On Android, it needs precise location (`ACCESS_FINE_LOCATION`), because an approximate-only grant isn't enough, and these Bluetooth permissions in your manifest:
 
-For example, to upsert a beacon within a store via the [API](/api):
-
-```sh
-curl "https://api.radar.io/v1/beacons/drive-thru/store123-beacon-1" \
-    -H "Authorization: prj_live_sk_..." \
-    -X PUT \
-    -d "description=Store 123 - Register 1" \
-    -d "tag=store-register" \
-    -d "tag=123-1" \
-    -d "type=ibeacon" \
-    -d "uuid=b9407f30-f5f8-466e-aff9-25556b57fe6d" \
-    -d "major=100" \
-    -d "minor=1" \
-    -d "coordinates=[-73.975384,40.783747]" \
-    -d "enabled=true"
+```xml AndroidManifest.xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+</manifest>
 ```
 
-**Again, note that longitude comes before latitude, a GeoJSON convention.**
+If your app targets API level 31 or later, `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` are runtime permissions. Request them before you range.
 
+## Detect beacons in the foreground
+
+Call `trackOnce()` with `beacons` set to `true` and high desired accuracy at the point where indoor presence matters, for example when the user opens a store-mode screen. The SDK gets the device's location, asks Radar for registered beacons nearby, listens for them for up to about 5 seconds, and sends what it heard. The call takes a few seconds longer than a `trackOnce()` without beacons, so show a loading state.
+
+## Monitor beacons in the background
+
+To generate beacon events while the app isn't open, turn on `beacons` in your tracking options and start tracking after the user grants background location permission:
+
+<CodeGroup>
+
+```swift Swift
+let trackingOptions = RadarTrackingOptions.presetResponsive
+trackingOptions.beacons = true
+Radar.startTracking(trackingOptions: trackingOptions)
+```
+
+```kotlin Kotlin
+import io.radar.sdk.RadarTrackingOptions
+
+val trackingOptions = RadarTrackingOptions.RESPONSIVE.copy(beacons = true)
+Radar.startTracking(trackingOptions)
+```
+
+</CodeGroup>
+
+Background detection is opportunistic and can be delayed, like background location. Use foreground ranging when the user needs an immediate result.
+
+## Read the returned data
+
+`user.beacons` lists the registered, enabled beacons heard during the most recent update. Branch on `tag` and `externalId`. A device in range of several beacons gets all of them, so decide what overlap means for your feature. An empty list means no registered beacon was heard during that update. It doesn't prove that the user is away from every beacon.
+
+In the native SDKs, each beacon also has `rssi`, the signal strength. Use it to compare beacons while you tune. Don't convert it to a distance.
+
+| Event | When it fires |
+| --- | --- |
+| `user.entered_beacon` | A beacon is heard that wasn't in the user's previous state. |
+| `user.exited_beacon` | A beacon in the user's previous state is no longer heard. |
+
+Handle these in the same delegate or receiver as geofence events, and on your backend by [webhook](/integrations/webhooks). Use events for one-time triggers and `user.beacons` for what the user sees now.
+
+To include beacons in a verified location check, pass `beacons: true` to `Radar.trackVerified()`, and make the decision on your backend from the validated result. See [Verify location for compliance](/geo-compliance/verify-location).
+
+## Handle results and errors
+
+| Result | Meaning | What to do |
+| --- | --- | --- |
+| A Bluetooth error (`.errorBluetooth`, `ERROR_BLUETOOTH`) in `didFail(status:)` or `onError()` | Bluetooth is off or unavailable. | Ask the user to turn on Bluetooth, and fall back to the geofence-level experience. |
+| A permissions error in `onError()` on Android, while `trackOnce()` reports success | Bluetooth permission isn't granted. The update is sent without beacons. | Check the permission before you call. Don't read a result with no beacons as "not near a beacon". |
+| `trackOnce()` fails with a permissions status | Location permission is denied. | Show the default experience. |
+| An expected beacon is missing | It isn't broadcasting, its identifiers or environment don't match, it is disabled, or its registered coordinates are more than 1 kilometer from the device's reported location. | Confirm the broadcast with a Bluetooth scanner, then compare the identifiers, environment, and coordinates in Radar. |
+| An Eddystone beacon is missing on iOS | iOS ranges iBeacon only. | Use iBeacon hardware. |
+| A beacon is heard outside its intended area | Transmit power is too high. Beacons are often heard through walls and floors. | Lower the transmit power at the beacon, then walk the boundary with a test device. |
+| Alternating entry and exit events | The device is at the edge of the beacon's range. | Adjust power or placement. Don't trigger irreversible actions on a single exit event. |
+
+## Test the integration
+
+Test on a physical device, in the Test environment.
+
+- **Presence**: Stand next to a registered beacon and run the foreground check. `user.beacons` contains the beacon with your tag and external ID, and `user.entered_beacon` appears on the [Events](https://dashboard.radar.com/geofencing/events) page.
+- **Absence**: Move well out of range, or power the beacon off, and run the check again. `user.beacons` is empty, and `user.exited_beacon` appears on the Events page.
+
+See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
+
+## Production checklist
+
+- [ ] Every installed beacon is registered in Live with a unique `tag` and `externalId`, and the physical unit is labeled with the `externalId`.
+- [ ] Transmit power and placement were tuned on site, including checks through walls and on adjacent floors.
+- [ ] Beacon event types are turned on in Live.
+- [ ] Android manifest entries and runtime Bluetooth permission requests are in place.
+- [ ] The app has a defined behavior for no beacons, several beacons, Bluetooth off, and permission denied.
+- [ ] No business rule treats "no beacon detected" as proof of absence.
+
+## Build with an agent
+
+Copy this prompt into a coding agent that has access to your repository.
+
+```text
+Implement Radar beacon detection in this repository.
+Read https://docs.radar.com/geofencing/beacons.md, https://docs.radar.com/api/beacons.md,
+and the SDK reference for this app's platform (https://docs.radar.com/sdk/ios.md
+or https://docs.radar.com/sdk/android.md).
+Constraints: a detected beacon means the device is within radio range of it. Do
+not compute indoor coordinates from it. iOS ranges iBeacon only. On Android,
+add the Bluetooth manifest entries and request the runtime Bluetooth
+permissions before ranging. Do not invent methods, fields, or beacon types.
+Add tests for: one beacon in range, no beacon in range, two beacons in range,
+Bluetooth off, and location permission denied.
+Report changed files, test results, and the dashboard setup I still need to do.
+```
+
+## See also
+
+- [Beacons API](/api/beacons)
+- Beacon methods in the [iOS](/sdk/ios#beacons), [Android](/sdk/android#beacons), and [React Native](/sdk/react-native#beacons) SDK references
+- [Detect geofence events and place visits](/geofencing/geofences-and-places)
+- [Understand geofences, places, regions, beacons, and fraud context](/fundamentals/context-types)

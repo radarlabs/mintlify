@@ -1,358 +1,162 @@
 ---
 title: "Salesforce Marketing Cloud"
+sidebarTitle: "Salesforce"
 description: "Send Radar location events to Salesforce Marketing Cloud to trigger journeys in Journey Builder."
 ---
 
 <Info>
-  The Salesforce Marketing Cloud integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The Salesforce Marketing Cloud integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
+Radar sends each location event to a data extension in [Salesforce Marketing Cloud](https://www.salesforce.com/products/marketing-cloud/overview/) as an API event, where it can trigger a journey in Journey Builder. Radar sends events only. It doesn't write Radar user attributes to Salesforce contacts.
 
-Radar can send events to [Salesforce Marketing Cloud](https://www.salesforce.com/products/marketing-cloud/overview/) to trigger journeys in _Journey Builder_.
+## Prerequisites
 
-Use the Salesforce Marketing Cloud integration to send location-triggered messages to increase engagement and conversion.
+- A Radar project on the Enterprise plan that is [generating events](/geofencing/geofences-and-places).
+- A Salesforce Marketing Cloud account where you can create installed packages and edit the data model in Contact Builder.
+- The Marketing Cloud contact key for each user, available in your app.
 
 ## Configuration
 
-On the Salesforce Marketing Cloud _Setup_ menu, under _Installed Packages_, click _New_. Add an installed package with the name _Radar_. On the package details page, add an _API Integration_ component with the _Server-to-Server_ integration type and all permissions for the _Automation_, _Contacts_, _Cross Cloud Platform_, and _Data_ scopes. Copy your _Client ID_, _Client Secret_, _Authentication Base URI_, and _REST Base URI_.
+<Steps>
+  <Step title="Create an installed package in Salesforce Marketing Cloud">
+    In the Marketing Cloud **Setup** menu, open **Installed Packages** and click **New**. Enter `Radar` as the package name. Add an **API Integration** component with the **Server-to-Server** integration type, and grant all permissions for the **Automation**, **Contacts**, **Cross Cloud Platform**, and **Data** scopes. Copy the client ID, client secret, **Authentication Base URI**, and **REST Base URI**.
+  </Step>
+  <Step title="Enter the credentials in Radar">
+    On the [Integrations](https://dashboard.radar.com/integrations) page, select **Yes** for **Enabled** in the **Salesforce Marketing Cloud** section, enter these values, and click **Save**.
 
-Then, on the Radar [Integrations page](https://dashboard.radar.com/integrations#salesforce) under _Salesforce Marketing Cloud_, set _Enabled_ to _Yes_ and paste these values. When you click _Save_, Radar will create an event definition and data extension with the specified event definition key (`radar-event` by default). Whenever events are generated, Radar will send events to your Salesforce Marketing Cloud data extension to trigger journeys.
+    | Field | Value |
+    | --- | --- |
+    | **Client ID**, **Client secret** | From the installed package. |
+    | **Auth base URI** | The **Authentication Base URI**, exactly as Salesforce shows it, including the trailing slash. |
+    | **REST base URI** | The **REST Base URI**, exactly as Salesforce shows it, including the trailing slash. |
+    | **Event definition key** | Optional. The key for the event definition Radar creates. The default is `radar-event`. |
 
-In Salesforce Marketing Cloud's _Contact Builder_, under _Data Designer_, connect the Radar data extension to your data model by linking the Customer Data's _Contact Key_ field to the Radar Data Extension's _contactKey_ field in a one to many relationship.
+    If authentication fails, the save fails with a message that starts with `Error authenticating to Salesforce Marketing Cloud`. If it succeeds, Radar creates an API event definition named **Radar Event** and its data extension.
+  </Step>
+  <Step title="Link the data extension to your contacts">
+    In **Contact Builder**, open **Data Designer**. Link the **Contact Key** field of your customer data to the `contactKey` field of the Radar data extension, in a one-to-many relationship.
+  </Step>
+</Steps>
 
-To map a Radar user to a Salesforce Marketing Cloud contact, you must specify a custom mapping by setting Radar `metadata.salesforceContactKey`.
+## Identity mapping
+
+Radar doesn't use the Radar `userId` as the contact key. Set `salesforceContactKey` in Radar user metadata.
+
+| Radar value | Sent to Salesforce as | Required |
+| --- | --- | --- |
+| `metadata.salesforceContactKey` | `ContactKey` on the API event, and `contactKey` in the event data | Yes. Without it, Radar skips the event and logs `Identifier missing.` |
+| `userId` | `userUserId` in the event data | No |
+| `deviceId` | `userDeviceId` in the event data | No |
 
 <CodeGroup>
 
 ```swift Swift
+import RadarSDK
+
+// The Salesforce call depends on your Marketing Cloud SDK version.
 let contactKey = SFMCSdk.mp.contactKey()
 Radar.setMetadata(["salesforceContactKey": contactKey])
 ```
 
-
 ```kotlin Kotlin
+import io.radar.sdk.Radar
+import org.json.JSONObject
+
+// The Salesforce calls depend on your Marketing Cloud SDK version.
 SFMCSdk.requestSdk { sdk ->
     sdk.mp {
         val contactKey = it.moduleIdentity.profileId
-        Radar.setMetadata(JSONObject().put("salesforceContactKey",contactKey))
+        Radar.setMetadata(JSONObject().put("salesforceContactKey", contactKey))
     }
 }
 ```
 
 </CodeGroup>
 
-## Verify integration data delivery
-
-To test that the integration is configured correctly and can deliver data, use the [Simulator](https://dashboard.radar.com/geofencing/simulate) to generate events. Click _View_ on an event row and scroll down to the _Logs_ section on the details page to verify delivery. Perform a similar process via a test app build with Radar location tracking enabled by spoofing location or moving into the relevant boundary.
-
-![Salesforce Verify Integration Gi](/images/salesforce-verify-integration.gif)
-
-Additionally, check the Radar data extension in Salesforce's _Contact Builder_ to verify records are delivering.
-
-All integration delivery can be monitored via the integration's event logs by clicking _View event logs_ on the [Integrations page](https://dashboard.radar.com/integrations#salesforce).
-
-## Example use cases
-
-### Send a personalized push notification when a user arrives at a store
-
-1. Create [Geofences](/geofencing/geofences#create-geofences) in Radar with the geofence tag set to `store`. The geofence tag will be used to trigger messages for the subset of geofence entries where this tag is present.
-2. Create a Salesforce Journey triggered by an API Event from the Radar data extension. The Radar data extension will be filtered on `user.entered_geofence` as the `type` attribute and `store` as the `geofenceTag` attribute.
-
-![Salesforce Radar Triggered Message Pn](/images/salesforce-radar-triggered-message.png)
-
-### Message all users who have been nearby a store
-
-1. Create [Geofences](/geofencing/geofences#create-geofences) in Radar to represent nearby store boundaries with geofence tag set to `nearby-store`. The geofence tag will be used to target messages for the subset of geofences where this tag has been present on an event in the last 7 days.
-2. Create a Salesforce Mobile List filtered on the Radar data extension attributes of `type` equal to `user.entered_geofence`, `geofenceTag` equal to `nearby` and `createdAt` set to the last 7 days.
-3. Create a Salesforce MobilePush Message with audience targeting set to the Salesforce Mobile List created in the step above.
-
-![Salesforce Message All Users Pn](/images/salesforce-message-all-users.png)
+`Radar.setMetadata()` replaces the whole metadata object. Update it when the user logs out or changes.
 
 ## Event mapping
 
-### user.entered_geofence
+Every Radar event becomes one row in the Radar data extension, with the Radar event type in the `type` attribute. Other event types that pass your filters are sent with the common attributes only.
 
-| Radar Event Field      | Salesforce Event Attribute | Type                      | Example                      |
-| ---------------------- | -------------------------- | ------------------------- | ---------------------------- |
-| `type`                 | `type`                     | string                    | `"user.entered_geofence"`    |
-| `user.userId`          | `userUserId`               | string (max length 100)   | `"1"`                        |
-| `user.deviceId`        | `userDeviceId`             | string (max length 100)   | `"10974a2ee035770b9"`        |
-| `geofence._id`         | `geofenceId`               | string                    | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description` | `geofenceDescription`      | string (max length 100)   | `"Store #123"`               |
-| `geofence.tag`         | `geofenceTag`              | string (max length 100)   | `"store"`                    |
-| `geofence.externalId`  | `geofenceExternalId`       | string (max length 100)   | `"123"`                      |
-| `geofence.metadata`    | `geofenceMetadata`         | string (max length 4,000) | `'{"parking":false}'`        |
-| `confidence`           | `confidence`               | string                    | `"high"`                     |
-| `foreground`           | `foreground`               | boolean                   | `true`                       |
+| Radar event, sent unchanged as `type` | Context |
+| --- | --- |
+| `user.entered_geofence` | [Geofences](/fundamentals/context-types#geofences) |
+| `user.exited_geofence` | Geofences |
+| `user.dwelled_in_geofence` | Geofences |
+| `user.entered_place` | [Places](/fundamentals/context-types#places) |
+| `user.exited_place` | Places |
+| `user.nearby_place_chain` | Places |
+| `user.entered_region_country` | [Regions](/fundamentals/context-types#regions) |
+| `user.exited_region_country` | Regions |
+| `user.entered_region_state` | Regions |
+| `user.exited_region_state` | Regions |
+| `user.entered_region_dma` | Regions |
+| `user.exited_region_dma` | Regions |
+| `user.entered_region_postal_code` | Regions |
+| `user.exited_region_postal_code` | Regions |
+| `user.started_trip` | [Trips](/fundamentals/context-types#trips) |
+| `user.updated_trip` | Trips |
+| `user.approaching_trip_destination` | Trips |
+| `user.arrived_at_trip_destination` | Trips |
+| `user.stopped_trip` | Trips |
+| `user.entered_beacon` | [Beacons](/fundamentals/context-types#beacons) |
+| `user.exited_beacon` | Beacons |
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
+The data extension schema is fixed when you first save the integration. Text attributes have a maximum length of 100 characters, which a long `placeCategories` list can exceed. Metadata is one JSON string per object.
 
-| Radar Event Field | Salesforce Event Attribute | Type   | Example           |
-| ----------------- | -------------------------- | ------ | ----------------- |
-| `country.code`    | `countryCode`              | string | `"US"`            |
-| `country.name`    | `countryName`              | string | `"United States"` |
-| `state.code`      | `stateCode`                | string | `"MD"`            |
-| `state.name`      | `stateName`                | string | `"Maryland"`      |
-| `dma.code`        | `dmaCode`                  | string | `"26"`            |
-| `dma.name`        | `dmaName`                  | string | `"Baltimore"`     |
-| `postalCode.code` | `postalCode`               | string | `"21014"`         |
+| Radar event field | Salesforce event attribute | Type | Example value | Sent on |
+| --- | --- | --- | --- | --- |
+| `metadata.salesforceContactKey` | `contactKey` | string | `"contact-123"` | All |
+| `_id` | `id` | string, primary key | `"5b2c0906f5874b001aecfd90"` | All |
+| `type` | `type` | string | `"user.entered_geofence"` | All |
+| `createdAt` | `createdAt` | date | `"2026-06-22T15:23:39.000Z"` | All |
+| `user.userId` | `userUserId` | string | `"user-123"` | All |
+| `user.deviceId` | `userDeviceId` | string | `"10974a2ee035770b9"` | All |
+| `foreground` | `foreground` | boolean | `true` | All |
+| `replayed` | `replayed` | boolean, sent only when `true` | `true` | All |
+| `country.code` | `countryCode` | string | `"US"` | With region context |
+| `country.name` | `countryName` | string | `"United States"` | With region context |
+| `state.code` | `stateCode` | string | `"MD"` | With region context |
+| `state.name` | `stateName` | string | `"Maryland"` | With region context |
+| `dma.code` | `dmaCode` | string | `"26"` | With region context |
+| `dma.name` | `dmaName` | string | `"Baltimore"` | With region context |
+| `postalCode.code` | `postalCode` | string | `"21014"` | With region context |
+| `geofence._id` | `geofenceId` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence events |
+| `geofence.description` | `geofenceDescription` | string | `"Store #42"` | Geofence events |
+| `geofence.tag` | `geofenceTag` | string | `"store"` | Geofence events |
+| `geofence.externalId` | `geofenceExternalId` | string | `"store-42"` | Geofence events |
+| `geofence.metadata` | `geofenceMetadata` | JSON string (max length 4,000) | `'{"parking":false}'` | Geofence events |
+| `duration` | `duration` | number (minutes, rounded to a whole number) | `42` | `user.exited_geofence`, `user.dwelled_in_geofence` (time in the geofence so far), `user.exited_place`, `user.exited_beacon` |
+| `place._id` | `placeId` | string | `"59302bcf8f27e8a156bd4f91"` | `user.entered_place`, `user.exited_place` |
+| `place.name` | `placeName` | string | `"Example Coffee"` | `user.entered_place`, `user.exited_place` |
+| `place.chain.slug` | `placeChainSlug` | string | `"example-coffee"` | `user.entered_place`, `user.exited_place` |
+| `place.chain.name` | `placeChainName` | string | `"Example Coffee"` | `user.entered_place`, `user.exited_place` |
+| `place.chain.metadata` | `placeChainMetadata` | JSON string (max length 4,000) | `'{"loyalty":true}'` | `user.entered_place`, `user.exited_place` |
+| `place.categories` | `placeCategories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | `user.entered_place`, `user.exited_place` |
+| `region.code` | `regionCode` | string | `"US"`, `"MD"`, `"26"` | Region events |
+| `region.name` | `regionName` | string | `"United States"`, `"Maryland"`, `"Baltimore"` | Region events |
+| `trip.externalId` | `tripExternalId` | string | `"order-299"` | Trip events |
+| `trip.metadata` | `tripMetadata` | JSON string (max length 4,000) | `'{"Car Model":"Green Honda Civic"}'` | Trip events |
+| `trip.destinationGeofenceTag` | `tripDestinationGeofenceTag` | string | `"store"` | Trip events |
+| `trip.destinationGeofenceExternalId` | `tripDestinationGeofenceExternalId` | string | `"store-42"` | Trip events |
+| `beacon._id` | `beaconId` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon events |
+| `beacon.description` | `beaconDescription` | string | `"Store #42 - Drive-Thru"` | Beacon events |
+| `beacon.tag` | `beaconTag` | string | `"drive-thru"` | Beacon events |
+| `beacon.externalId` | `beaconExternalId` | string | `"123"` | Beacon events |
+| `beacon.metadata` | `beaconMetadata` | JSON string (max length 4,000) | `'{"type":"parking"}'` | Beacon events |
+| `confidence` | `confidence` | string | `"high"` | Geofence, region, trip, and beacon events, `user.entered_place`, `user.exited_place` |
 
-### user.exited_geofence
+For example, to send a push when a user arrives at a store, create a journey whose entry source is the Radar API event, filtered on `type` equal to `user.entered_geofence` and `geofenceTag` equal to `store`.
 
-| Radar Event Field      | Salesforce Event Attribute | Type                      | Example                      |
-| ---------------------- | -------------------------- | ------------------------- | ---------------------------- |
-| `type`                 | `type`                     | string                    | `"user.exited_geofence"`     |
-| `user.userId`          | `userUserId`               | string (max length 100)   | `"1"`                        |
-| `user.deviceId`        | `userDeviceId`             | string (max length 100)   | `"10974a2ee035770b9"`        |
-| `geofence._id`         | `geofenceId`               | string                    | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description` | `geofenceDescription`      | string (max length 100)   | `"Store #123"`               |
-| `geofence.tag`         | `geofenceTag`              | string (max length 100)   | `"store"`                    |
-| `geofence.externalId`  | `geofenceExternalId`       | string (max length 100)   | `"123"`                      |
-| `geofence.metadata`    | `geofenceMetadata`         | string (max length 4,000) | `'{"parking":false}'`        |
-| `confidence`           | `confidence`               | string                    | `"high"`                     |
-| `duration`             | `duration`                 | number (minutes)          | ``` 42.1``foreground ```     |
-| `foreground`           | `foreground`               | boolean                   | `true`                       |
+To limit what Radar sends, see [Filters](/integrations/integrations#filters). Don't add `contactKey`, `id`, or `type` to the request key blocklist.
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
+Radar requests an access token from your authentication base URI, then posts each event separately to `interaction/v1/events` on your REST base URI. If the token request fails, no events from that batch are sent. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
-| Radar Event Field | Salesforce Event Attribute | Type   | Example           |
-| ----------------- | -------------------------- | ------ | ----------------- |
-| `country.code`    | `countryCode`              | string | `"US"`            |
-| `country.name`    | `countryName`              | string | `"United States"` |
-| `state.code`      | `stateCode`                | string | `"MD"`            |
-| `state.name`      | `stateName`                | string | `"Maryland"`      |
-| `dma.code`        | `dmaCode`                  | string | `"26"`            |
-| `dma.name`        | `dmaName`                  | string | `"Baltimore"`     |
-| `postalCode.code` | `postalCode`               | string | `"21014"`         |
+## Test the integration
 
-### user.dwelled_in_geofence
+Set `salesforceContactKey` to the key of a contact that exists in Marketing Cloud, move that user into a geofence with the [Simulator](https://dashboard.radar.com/geofencing/simulate), then click **View** on the new event on the **Events** page. Its **Logs** section shows a request to `interaction/v1/events` with a `2xx` response, and the Radar data extension in **Contact Builder** shows a new row with your contact key and the event `type`. If not, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery). If the token request to `v2/token` fails, check the client ID and secret, and that the auth base URI ends with a slash.
 
-| Radar Event Field      | Salesforce Event Attribute | Type                      | Example                      |
-| ---------------------- | -------------------------- | ------------------------- | ---------------------------- |
-| `type`                 | `type`                     | string                    | `"user.exited_geofence"`     |
-| `user.userId`          | `userUserId`               | string (max length 100)   | `"1"`                        |
-| `user.deviceId`        | `userDeviceId`             | string (max length 100)   | `"10974a2ee035770b9"`        |
-| `geofence._id`         | `geofenceId`               | string                    | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description` | `geofenceDescription`      | string (max length 100)   | `"Store #123"`               |
-| `geofence.tag`         | `geofenceTag`              | string (max length 100)   | `"store"`                    |
-| `geofence.externalId`  | `geofenceExternalId`       | string (max length 100)   | `"123"`                      |
-| `geofence.metadata`    | `geofenceMetadata`         | string (max length 4,000) | `'{"parking":false}'`        |
-| `confidence`           | `confidence`               | string                    | `"high"`                     |
-| `duration`             | `duration`                 | number (minutes)          | `5`                          |
-| `foreground`           | `foreground`               | boolean                   | `true`                       |
+## Limitations
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Salesforce Event Attribute | Type   | Example           |
-| ----------------- | -------------------------- | ------ | ----------------- |
-| `country.code`    | `countryCode`              | string | `"US"`            |
-| `country.name`    | `countryName`              | string | `"United States"` |
-| `state.code`      | `stateCode`                | string | `"MD"`            |
-| `state.name`      | `stateName`                | string | `"Maryland"`      |
-| `dma.code`        | `dmaCode`                  | string | `"26"`            |
-| `dma.name`        | `dmaName`                  | string | `"Baltimore"`     |
-| `postalCode.code` | `postalCode`               | string | `"21014"`         |
-
-### user.entered_place
-
-| Radar Event Field      | Salesforce Event Attribute | Type                      | Example                            |
-| ---------------------- | -------------------------- | ------------------------- | ---------------------------------- |
-| `type`                 | `type`                     | string                    | `"user.entered_place"`             |
-| `user.userId`          | `userUserId`               | string (max length 100)   | `"1"`                              |
-| `user.deviceId`        | `userDeviceId`             | string (max length 100)   | `"10974a2ee035770b9"`              |
-| `place._id`            | `placeId`                  | string                    | `"59302bcf8f27e8a156bd4f91"`       |
-| `place.name`           | `placeName`                | string                    | `"Starbucks"`                      |
-| `place.chain.slug`     | `placeChainSlug`           | string                    | `"starbucks"`                      |
-| `place.chain.name`     | `placeChainName`           | string                    | `"Starbucks"`                      |
-| `place.chain.metadata` | `placeChainMetadata`       | string (max length 4,000) | `'{"parking":false}'`              |
-| `place.categories`     | `placeCategories`          | string (comma-separated)  | `"food-beverage,cafe,coffee-shop"` |
-| `confidence`           | `confidence`               | string                    | `"high"`                           |
-| `foreground`           | `foreground`               | boolean                   | `true`                             |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Salesforce Event Attribute | Type   | Example           |
-| ----------------- | -------------------------- | ------ | ----------------- |
-| `country.code`    | `countryCode`              | string | `"US"`            |
-| `country.name`    | `countryName`              | string | `"United States"` |
-| `state.code`      | `stateCode`                | string | `"MD"`            |
-| `state.name`      | `stateName`                | string | `"Maryland"`      |
-| `dma.code`        | `dmaCode`                  | string | `"26"`            |
-| `dma.name`        | `dmaName`                  | string | `"Baltimore"`     |
-| `postalCode.code` | `postalCode`               | string | `"21014"`         |
-
-### user.exited_place
-
-| Radar Event Field      | Salesforce Event Attribute | Type                      | Example                            |
-| ---------------------- | -------------------------- | ------------------------- | ---------------------------------- |
-| `type`                 | `type`                     | string                    | `"user.exited_place"`              |
-| `user.userId`          | `userUserId`               | string (max length 100)   | `"1"`                              |
-| `user.deviceId`        | `userDeviceId`             | string (max length 100)   | `"10974a2ee035770b9"`              |
-| `place._id`            | `placeId`                  | string                    | `"59302bcf8f27e8a156bd4f91"`       |
-| `place.name`           | `placeName`                | string                    | `"Starbucks"`                      |
-| `place.chain.slug`     | `placeChainSlug`           | string                    | `"starbucks"`                      |
-| `place.chain.name`     | `placeChainName`           | string                    | `"Starbucks"`                      |
-| `place.chain.metadata` | `placeChainMetadata`       | string (max length 4,000) | `'{"parking":false}'`              |
-| `place.categories`     | `placeCategories`          | string (comma-separated)  | `"food-beverage,cafe,coffee-shop"` |
-| `confidence`           | `confidence`               | string                    | `"high"`                           |
-| `duration`             | `duration`                 | number (minutes)          | `42.1`                             |
-| `foreground`           | `foreground`               | boolean                   | `true`                             |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Salesforce Event Attribute | Type   | Example           |
-| ----------------- | -------------------------- | ------ | ----------------- |
-| `country.code`    | `countryCode`              | string | `"US"`            |
-| `country.name`    | `countryName`              | string | `"United States"` |
-| `state.code`      | `stateCode`                | string | `"MD"`            |
-| `state.name`      | `stateName`                | string | `"Maryland"`      |
-| `dma.code`        | `dmaCode`                  | string | `"26"`            |
-| `dma.name`        | `dmaName`                  | string | `"Baltimore"`     |
-| `postalCode.code` | `postalCode`               | string | `"21014"`         |
-
-### user.entered_region_country
-
-| Radar Event Field | Salesforce Event Attribute | Type    | Example Value                   |
-| ----------------- | -------------------------- | ------- | ------------------------------- |
-| `type`            | `type`                     | string  | `"user.entered_region_country"` |
-| `user.userId`     | `userUserId`               | string  | `"1"`                           |
-| `user.deviceId`   | `userDeviceId`             | string  | `"10974a2ee035770b9"`           |
-| `region.code`     | `regionCode`               | string  | `"US"`                          |
-| `region.name`     | `regionName`               | string  | `"United States"`               |
-| `confidence`      | `confidence`               | string  | `"high"`                        |
-| `foreground`      | `foreground`               | boolean | `true`                          |
-
-### user.exited_region_country
-
-| Radar Event Field | Salesforce Event Attribute | Type    | Example Value                  |
-| ----------------- | -------------------------- | ------- | ------------------------------ |
-| `type`            | `type`                     | string  | `"user.exited_region_country"` |
-| `user.userId`     | `userUserId`               | string  | `"1"`                          |
-| `user.deviceId`   | `userDeviceId`             | string  | `"10974a2ee035770b9"`          |
-| `region.code`     | `regionCode`               | string  | `"US"`                         |
-| `region.name`     | `regionName`               | string  | `"United States"`              |
-| `confidence`      | `confidence`               | string  | `"high"`                       |
-| `foreground`      | `foreground`               | boolean | `true`                         |
-
-### user.entered_region_state
-
-| Radar Event Field | Salesforce Event Attribute | Type    | Example Value                 |
-| ----------------- | -------------------------- | ------- | ----------------------------- |
-| `type`            | `type`                     | string  | `"user.entered_region_state"` |
-| `user.userId`     | `userUserId`               | string  | `"1"`                         |
-| `user.deviceId`   | `userDeviceId`             | string  | `"10974a2ee035770b9"`         |
-| `region.code`     | `regionCode`               | string  | `"MD"`                        |
-| `region.name`     | `regionName`               | string  | `"Maryland"`                  |
-| `confidence`      | `confidence`               | string  | `"high"`                      |
-| `foreground`      | `foreground`               | boolean | `true`                        |
-
-### user.exited_region_state
-
-| Radar Event Field | Salesforce Event Attribute | Type    | Example Value                |
-| ----------------- | -------------------------- | ------- | ---------------------------- |
-| `type`            | `type`                     | string  | `"user.exited_region_state"` |
-| `user.userId`     | `userUserId`               | string  | `"1"`                        |
-| `user.deviceId`   | `userDeviceId`             | string  | `"10974a2ee035770b9"`        |
-| `region.code`     | `regionCode`               | string  | `"MD"`                       |
-| `region.name`     | `regionName`               | string  | `"Maryland"`                 |
-| `confidence`      | `confidence`               | string  | `"high"`                     |
-| `foreground`      | `foreground`               | boolean | `true`                       |
-
-### user.entered_region_dma
-
-| Radar Event Field | Salesforce Event Attribute | Type    | Example Value               |
-| ----------------- | -------------------------- | ------- | --------------------------- |
-| `type`            | `type`                     | string  | `"user.entered_region_dma"` |
-| `user.userId`     | `userUserId`               | string  | `"1"`                       |
-| `user.deviceId`   | `userDeviceId`             | string  | `"10974a2ee035770b9"`       |
-| `region.code`     | `regionCode`               | string  | `"26"`                      |
-| `region.name`     | `regionName`               | string  | `"Baltimore"`               |
-| `confidence`      | `confidence`               | string  | `"high"`                    |
-| `foreground`      | `foreground`               | boolean | `true`                      |
-
-### user.exited_region_dma
-
-| Radar Event Field | Salesforce Event Attribute | Type    | Example Value              |
-| ----------------- | -------------------------- | ------- | -------------------------- |
-| `type`            | `type`                     | string  | `"user.exited_region_dma"` |
-| `user.userId`     | `userUserId`               | string  | `"1"`                      |
-| `user.deviceId`   | `userDeviceId`             | string  | `"10974a2ee035770b9"`      |
-| `region.code`     | `regionCode`               | string  | `"26"`                     |
-| `region.name`     | `regionName`               | string  | `"Baltimore"`              |
-| `confidence`      | `confidence`               | string  | `"high"`                   |
-| `foreground`      | `foreground`               | boolean | `true`                     |
-
-### user.started_trip
-
-| Radar Event Attribute                | Salesforce Event Attribute          | Type                      | Example Value                         |
-| ------------------------------------ | ----------------------------------- | ------------------------- | ------------------------------------- |
-| `trip.externalId`                    | `tripExternalId`                    | string (max length 100)   | `"299"`                               |
-| `trip.metadata`                      | `tripMetadata`                      | string (max length 4,000) | `'{"Car Model":"Green Honda Civic"}'` |
-| `trip.destinationGeofenceTag`        | `tripDestinationGeofenceTag`        | string (max length 100)   | `"store"`                             |
-| `trip.destinationGeofenceExternalId` | `tripDestinationGeofenceExternalId` | string (max length 100)   | `"123"`                               |
-| `foreground`                         | `foreground`                        | boolean                   | `true`                                |
-
-### user.updated_trip
-
-| Radar Event Attribute                | Salesforce Event Attribute          | Type                      | Example Value                         |
-| ------------------------------------ | ----------------------------------- | ------------------------- | ------------------------------------- |
-| `trip.externalId`                    | `tripExternalId`                    | string (max length 100)   | `"299"`                               |
-| `trip.metadata`                      | `tripMetadata`                      | string (max length 4,000) | `'{"Car Model":"Green Honda Civic"}'` |
-| `trip.destinationGeofenceTag`        | `tripDestinationGeofenceTag`        | string (max length 100)   | `"store"`                             |
-| `trip.destinationGeofenceExternalId` | `tripDestinationGeofenceExternalId` | string (max length 100)   | `"123"`                               |
-| `foreground`                         | `foreground`                        | boolean                   | `true`                                |
-
-### user.approaching_trip_destination
-
-| Radar Event Attribute                | Salesforce Event Attribute          | Type                      | Example Value                         |
-| ------------------------------------ | ----------------------------------- | ------------------------- | ------------------------------------- |
-| `trip.externalId`                    | `tripExternalId`                    | string (max length 100)   | `"299"`                               |
-| `trip.metadata`                      | `tripMetadata`                      | string (max length 4,000) | `'{"Car Model":"Green Honda Civic"}'` |
-| `trip.destinationGeofenceTag`        | `tripDestinationGeofenceTag`        | string (max length 100)   | `"store"`                             |
-| `trip.destinationGeofenceExternalId` | `tripDestinationGeofenceExternalId` | string (max length 100)   | `"123"`                               |
-| `foreground`                         | `foreground`                        | boolean                   | `true`                                |
-
-### user.arrived_at_trip_destination
-
-| Radar Event Attribute                | Salesforce Event Attribute          | Type                      | Example Value                         |
-| ------------------------------------ | ----------------------------------- | ------------------------- | ------------------------------------- |
-| `trip.externalId`                    | `tripExternalId`                    | string (max length 100)   | `"299"`                               |
-| `trip.metadata`                      | `tripMetadata`                      | string (max length 4,000) | `'{"Car Model":"Green Honda Civic"}'` |
-| `trip.destinationGeofenceTag`        | `tripDestinationGeofenceTag`        | string (max length 100)   | `"store"`                             |
-| `trip.destinationGeofenceExternalId` | `tripDestinationGeofenceExternalId` | string (max length 100)   | `"123"`                               |
-| `foreground`                         | `foreground`                        | boolean                   | `true`                                |
-
-### user.stopped_trip
-
-| Radar Event Attribute                | Salesforce Event Attribute          | Type                      | Example Value                         |
-| ------------------------------------ | ----------------------------------- | ------------------------- | ------------------------------------- |
-| `trip.externalId`                    | `tripExternalId`                    | string (max length 100)   | `"299"`                               |
-| `trip.metadata`                      | `tripMetadata`                      | string (max length 4,000) | `'{"Car Model":"Green Honda Civic"}'` |
-| `trip.destinationGeofenceTag`        | `tripDestinationGeofenceTag`        | string (max length 100)   | `"store"`                             |
-| `trip.destinationGeofenceExternalId` | `tripDestinationGeofenceExternalId` | string (max length 100)   | `"123"`                               |
-| `foreground`                         | `foreground`                        | boolean                   | `true`                                |
-
-### user.entered_beacon
-
-| Radar Event Attribute | Salesforce Event Attribute | Type                      | Example Value                |
-| --------------------- | -------------------------- | ------------------------- | ---------------------------- |
-| `beacon._id`          | `beaconId`                 | string                    | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`  | `beaconDescription`        | string (max length 100)   | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`          | `beaconTag`                | string (max length 100)   | `"drive-thru"`               |
-| `beacon.externalId`   | `beaconExternalId`         | string (max length 100)   | `"123"`                      |
-| `beacon.metadata`     | `beaconMetadata`           | string (max length 4,000) | `'{"type":"parking"}'`       |
-| `confidence`          | `confidence`               | string                    | `"high"`                     |
-| `foreground`          | `foreground`               | boolean                   | `true`                       |
-
-### user.exited_beacon
-
-| Radar Event Attribute | Salesforce Event Attribute | Type                      | Example Value                |
-| --------------------- | -------------------------- | ------------------------- | ---------------------------- |
-| `beacon._id`          | `beaconId`                 | string                    | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`  | `beaconDescription`        | string (max length 100)   | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`          | `beaconTag`                | string (max length 100)   | `"drive-thru"`               |
-| `beacon.externalId`   | `beaconExternalId`         | string (max length 100)   | `"123"`                      |
-| `beacon.metadata`     | `beaconMetadata`           | string (max length 4,000) | `'{"type":"parking"}'`       |
-| `confidence`          | `confidence`               | string                    | `"high"`                     |
-| `duration`            | `duration`                 | number (minutes)          | `1.42`                       |
-| `foreground`          | `foreground`               | boolean                   | `true`                       |
-
+One set of credentials and one event definition key serve both the Test and Live environments.

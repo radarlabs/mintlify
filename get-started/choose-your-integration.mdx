@@ -1,0 +1,26 @@
+---
+title: "Choose your integration"
+description: "Find the right guide, SDK, and API for what you're building."
+---
+
+Pick one implementation guide before you write code. Radar returns three kinds of result, from different calls:
+
+- **Location tracking**: `Radar.trackOnce()`, `Radar.startTracking()`, or `Radar.startTrip()` returns the user's geofences, place, and trip, plus events. It needs location permission. It is built for experiences, and isn't evidence for an access decision.
+- **Verified location**: `Radar.trackVerified()` returns a signed geolocation token with `passed` and failure reasons. It needs the fraud plugin and foreground location permission.
+- **Device and network risk**: `Radar.revealRisk()` returns `risk.level`, `risk.reasons`, and a signed token. It needs the fraud plugin and doesn't request location.
+
+## Find your guide
+
+| What you want to do | Platforms | What you get back | Guide |
+| --- | --- | --- | --- |
+| Allow sportsbook, casino, fantasy, sweepstakes, or predictions play only in permitted jurisdictions | iOS, Android, React Native, web, macOS, Windows | Signed geolocation token | [Verify location for compliance](/geo-compliance/verify-location) |
+| Assess logins, registrations, promotion redemptions, payments, and withdrawals, and verify location when risk calls for it | iOS, Android, React Native, web | Risk assessment with a signed token, then a signed geolocation token | [Assess risk and verify location](/fraud/assess-risk) |
+| Confirm a user is at a store or workplace, or near an address | iOS, Android, React Native, web | Signed geolocation token | [Assess risk and verify location](/fraud/assess-risk#verify-that-the-user-is-at-a-place-or-an-address) |
+| Know when a user enters, dwells in, or leaves a store or venue | iOS, Android, web | `user.geofences`, `user.place`, and events | [Detect geofence events and place visits](/geofencing/geofences-and-places) |
+| Track a customer, driver, or worker to a destination | iOS, Android, React Native | Trip status, ETA, and arrival events | [Track pickups, deliveries, and workers](/geofencing/trips) |
+| Detect presence indoors, where GPS isn't precise enough | iOS, Android, React Native | `user.beacons` and beacon events | [Track indoor location with beacons](/geofencing/beacons) |
+| Show an interactive or static map | Web, iOS, Android, React Native, Flutter | A rendered map | [Display maps](/maps/maps) |
+| Let visitors find your nearest store, branch, or ATM | Web, iOS, Android | Nearby locations with distances | [Build store locators](/maps/store-locators) |
+| Complete, geocode, and validate addresses | Web, iOS, Android, React Native, your backend | Addresses with coordinates, and a validation result | [Autocomplete, geocode, and validate addresses](/maps/addresses) |
+
+Every guide needs a Radar project and its API keys. To create them, see [Set up organizations, projects, accounts, and authentication](/fundamentals/authentication-and-access). For what each SDK supports, see [SDK overview and compatibility](/sdk/sdk).

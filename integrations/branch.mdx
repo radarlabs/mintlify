@@ -1,310 +1,133 @@
 ---
 title: "Branch"
-description: "Send Radar location events to Branch to attribute offline actions to online campaigns."
+description: "Send Radar events to Branch as custom events, map Radar devices to Branch identifiers, and verify that events arrive."
 ---
 
 <Info>
-  The Branch integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The Branch integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
-Radar can send events to [Branch](https://branch.io).
+Radar's servers send each Radar event to Branch as a custom event on the matching device, so that you can attribute offline actions, such as store visits, to the campaigns that Branch tracks.
 
-Use the Branch integration to attribute offline actions to online campaigns and measure the ROI of location-based features.
+## Prerequisites
+
+- A Radar project that generates events.
+- A Branch app and its Branch key.
+- The Branch SDK in the same app or site as the Radar SDK, so that Branch already knows the devices that Radar reports.
 
 ## Configuration
 
-On the Branch _Account Settings_ page under _Profile_, copy your Branch key.
+1. In Branch, open **Account Settings**, select **Profile**, and copy your Branch key. Branch provides a live key and a test key.
+2. On the [Integrations](https://dashboard.radar.com/integrations) page, find the **Branch** section, select **Yes** for **Enabled**, enter the keys in **Live branch key** and **Test branch key**, and click **Save**.
 
-Then, on the Radar [Integrations page](https://dashboard.radar.com/integrations) under _Branch_, set _Enabled_ to _Yes_ and paste your key. Note that you can set separate keys for the _Test_ and _Live_ environments.
+## Identity mapping
 
-Whenever events are generated, Radar will send custom events to Branch.
+Branch matches events to devices, not to your user IDs. Radar doesn't send the Radar `userId`. It sends these identifiers in the `user_data` of each event:
 
-## User mapping
+| Radar user field | Branch `user_data` field | Sent when |
+| --- | --- | --- |
+| `deviceType` | `os` | The device type is `iOS`, `Android`, or `Web`. |
+| `deviceId` | `idfv` | The device type is iOS. |
+| `deviceId` | `android_id` | The device type is Android. |
+| Advertising ID | `idfa` (iOS) or `aaid` (Android) | Radar has an advertising ID for the device and the user hasn't opted out. |
+| `metadata.branchFingerprintId` | `browser_fingerprint_id` | The device type is Web. |
+| `ip` | `ip` | Radar has an IP address for the user. |
+| `locationAuthorization` | `radar_location_authorization` | Always. `"(null)"` when unknown. |
+| `locationAccuracyAuthorization` | `radar_location_accuracy_authorization` | Always. `"(null)"` when unknown. |
 
-Radar `deviceId` maps to `idfv` for iOS devices and `android_id` for Android devices in Branch. For web devices, set Radar `metadata.branchFingerprintId` to the Branch Browser Fingerprint Id.
+iOS and Android need no extra code. On the web, pass the Branch browser fingerprint ID to Radar after both SDKs are initialized:
 
 ```javascript
-branch.getBrowserFingerprintId(function(err, data) {
-    Radar.setMetadata({ 'branchFingerprintId': data });
+// Assumes the Branch web SDK and the Radar web SDK are already initialized.
+branch.getBrowserFingerprintId(function (err, fingerprintId) {
+  if (err || !fingerprintId) {
+    return;
+  }
+  Radar.setMetadata({ branchFingerprintId: fingerprintId });
 });
 ```
 
+Until `metadata.branchFingerprintId` is set, Radar skips events from web users and logs `Identifier missing.` The same applies to any user whose device type isn't iOS, Android, or Web.
+
 ## Event mapping
 
-| Radar Event                         | Context Type                       | Branch Event                   |
-| ----------------------------------- | ---------------------------------- | ------------------------------ |
-| `user.entered_geofence`             | [Geofences](/geofencing/geofences) | `entered_geofence`             |
-| `user.exited_geofence`              | [Geofences](/geofencing/geofences) | `exited_geofence`              |
-| `user.dwelled_in_geofence`          | [Geofences](/geofencing/geofences) | `dwelled_in_geofence`          |
-| `user.entered_place`                | [Places](/geofencing/places)       | `entered_place`                |
-| `user.exited_place`                 | [Places](/geofencing/places)       | `exited_place`                 |
-| `user.entered_region_country`       | [Regions](/geofencing/regions)     | `entered_country`              |
-| `user.exited_region_country`        | [Regions](/geofencing/regions)     | `exited_country`               |
-| `user.entered_region_state`         | [Regions](/geofencing/regions)     | `entered_state`                |
-| `user.exited_region_state`          | [Regions](/geofencing/regions)     | `exited_state`                 |
-| `user.entered_region_dma`           | [Regions](/geofencing/regions)     | `entered_dma`                  |
-| `user.exited_region_dma`            | [Regions](/geofencing/regions)     | `exited_dma`                   |
-| `user.started_trip`                 | [Trip Tracking](/geofencing/trips) | `started_trip`                 |
-| `user.updated_trip`                 | [Trip Tracking](/geofencing/trips) | `updated_trip`                 |
-| `user.approaching_trip_destination` | [Trip Tracking](/geofencing/trips) | `approaching_trip_destination` |
-| `user.arrived_at_trip_destination`  | [Trip Tracking](/geofencing/trips) | `arrived_at_trip_destination`  |
-| `user.stopped_trip`                 | [Trip Tracking](/geofencing/trips) | `stopped_trip`                 |
-| `user.entered_beacon`               | [Beacons](/geofencing/beacons)     | `entered_beacon`               |
-| `user.exited_beacon`                | [Beacons](/geofencing/beacons)     | `exited_beacon`                |
+The Branch event name is the Radar event type without the `user.` prefix. Radar also forwards event types that aren't in this table. To keep them out, use **Event type allowlist**.
 
-### entered_geofence
+| Radar event | Branch event | Context |
+| --- | --- | --- |
+| `user.entered_geofence` | `entered_geofence` | [Geofences](/fundamentals/context-types#geofences) |
+| `user.exited_geofence` | `exited_geofence` | Geofences |
+| `user.dwelled_in_geofence` | `dwelled_in_geofence` | Geofences |
+| `user.entered_place` | `entered_place` | [Places](/fundamentals/context-types#places) |
+| `user.exited_place` | `exited_place` | Places |
+| `user.entered_region_country` | `entered_region_country` | [Regions](/fundamentals/context-types#regions) |
+| `user.exited_region_country` | `exited_region_country` | Regions |
+| `user.entered_region_state` | `entered_region_state` | Regions |
+| `user.exited_region_state` | `exited_region_state` | Regions |
+| `user.entered_region_dma` | `entered_region_dma` | Regions |
+| `user.exited_region_dma` | `exited_region_dma` | Regions |
+| `user.entered_region_postal_code` | `entered_region_postal_code` | Regions |
+| `user.exited_region_postal_code` | `exited_region_postal_code` | Regions |
+| `user.started_trip` | `started_trip` | [Trips](/fundamentals/context-types#trips) |
+| `user.updated_trip` | `updated_trip` | Trips |
+| `user.approaching_trip_destination` | `approaching_trip_destination` | Trips |
+| `user.arrived_at_trip_destination` | `arrived_at_trip_destination` | Trips |
+| `user.stopped_trip` | `stopped_trip` | Trips |
+| `user.entered_beacon` | `entered_beacon` | [Beacons](/fundamentals/context-types#beacons) |
+| `user.exited_beacon` | `exited_beacon` | Beacons |
 
-| Radar Event Field          | Branch Event Property     | Type    | Example Value                |
-| -------------------------- | ------------------------- | ------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string  | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string  | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string  | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string  | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type    | `{value}`                    |
-| `confidence`               | `confidence`              | string  | `"high"`                     |
-| `foreground`               | `foreground`              | boolean | `true`                       |
+Radar sends this custom data. A key is omitted when the Radar field has no value.
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
+| Radar event field | Branch custom data key | Type | Example value | Events |
+| --- | --- | --- | --- | --- |
+| `foreground` | `foreground` | boolean | | All |
+| `replayed` | `replayed` | boolean, sent only when `true` | | All |
+| `confidence` | `confidence` | string: `"none"`, `"low"`, `"medium"`, or `"high"` | `"high"` | All |
+| `duration` | `duration` | string (minutes, rounded to 2 decimals) | `"42.1"`, or `"1.42"` on a beacon exit | Every `exited_` event and `dwelled_in_geofence` |
+| `geofence._id` | `geofence_id` | string | `"5b2c0906f5874b001aecfd8e"` | Geofence |
+| `geofence.description` | `geofence_description` | string | `"Store #42"` | Geofence |
+| `geofence.tag` | `geofence_tag` | string | `"store"` | Geofence |
+| `geofence.externalId` | `geofence_external_id` | string | `"store-42"` | Geofence |
+| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type of the value | `{value}` | Geofence |
+| `place._id` | `place_id` | string | `"59302bcf8f27e8a156bd4f91"` | Place |
+| `place.name` | `place_name` | string | `"Example Coffee"` | Place |
+| `place.chain.slug` | `place_chain_slug` | string | `"example-coffee"` | Place |
+| `place.chain.name` | `place_chain_name` | string | `"Example Coffee"` | Place |
+| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type of the value | `{value}` | Place |
+| `place.categories` | `place_categories` | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` | Place |
+| `country.code` | `country_code` | string | `"US"` | Geofence and place events with region context |
+| `country.name` | `country_name` | string | `"United States"` | Geofence and place events with region context |
+| `state.code` | `state_code` | string | `"MD"` | Geofence and place events with region context |
+| `state.name` | `state_name` | string | `"Maryland"` | Geofence and place events with region context |
+| `dma.code` | `dma_code` | string | `"26"` | Geofence and place events with region context |
+| `dma.name` | `dma_name` | string | `"Baltimore"` | Geofence and place events with region context |
+| `postalCode.code` | `postal_code` | string | `"21014"` | Geofence and place events with region context |
+| `region.code` | `region_code` | string | `"US"` (country), `"MD"` (state), `"26"` (DMA), `"21014"` (postal code) | Region |
+| `region.name` | `region_name` | string | `"United States"`, `"Maryland"`, `"Baltimore"`, `"21014"` | Region |
+| `trip.externalId` | `trip_external_id` | string | `"order-299"` | Trip |
+| `trip.metadata[{key}]` | `trip_metadata_{key}` | type of the value | `{value}` | Trip |
+| `trip.destinationGeofenceTag` | `trip_destination_geofence_tag` | string | `"store"` | Trip |
+| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string | `"store-42"` | Trip |
+| `beacon._id` | `beacon_id` | string | `"5b2c0906f5874b001aecfd8f"` | Beacon |
+| `beacon.description` | `beacon_description` | string | `"Store #42 drive-thru"` | Beacon |
+| `beacon.tag` | `beacon_tag` | string | `"drive-thru"` | Beacon |
+| `beacon.externalId` | `beacon_external_id` | string | `"store-42-drive-thru"` | Beacon |
+| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type of the value | `{value}` | Beacon |
 
-| Radar Event Field | Branch Event Property | Type   | Example Value     |
-| ----------------- | --------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`        | string | `"US"`            |
-| `country.name`    | `country_name`        | string | `"United States"` |
-| `state.code`      | `state_code`          | string | `"MD"`            |
-| `state.name`      | `state_name`          | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`            | string | `"26"`            |
-| `dma.name`        | `dma_name`            | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`         | string | `"21014"`         |
+Besides the shared [filters](/integrations/integrations#filters), Branch has **Chain blocklist**, which skips place events for the listed chain slugs and logs `Chain '...' is blocklisted.`
 
-### exited_geofence
+Radar sends one request per event to Branch's HTTP API for custom events. Events from one update are sent in parallel, so Branch can receive them in any order. See [Delivery behavior](/integrations/integrations#delivery-behavior).
 
-| Radar Event Field          | Branch Event Property     | Type             | Example Value                |
-| -------------------------- | ------------------------- | ---------------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string           | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string           | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string           | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string           | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type             | `{value}`                    |
-| `confidence`               | `confidence`              | string           | `"high"`                     |
-| `duration`                 | `duration`                | number (minutes) | `42.1`                       |
-| `foreground`               | `foreground`              | boolean          | `true`                       |
+## Test the integration
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
+Create a geofence in the Radar Test environment. Run a test build of your app that has the Branch SDK with the Branch test key and the Radar SDK with your Test publishable key, and enter the geofence or simulate a location inside it.
 
-| Radar Event Field | Branch Event Property | Type   | Example Value     |
-| ----------------- | --------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`        | string | `"US"`            |
-| `country.name`    | `country_name`        | string | `"United States"` |
-| `state.code`      | `state_code`          | string | `"MD"`            |
-| `state.name`      | `state_name`          | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`            | string | `"26"`            |
-| `dma.name`        | `dma_name`            | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`         | string | `"21014"`         |
+In the **Branch** section, **View integration logs** shows the request with a success response and the Branch key redacted. In the request, `name` is `entered_geofence` and `user_data` has the `idfv` or `android_id` of your test device. In Branch's test environment, the `entered_geofence` custom event has your geofence's `geofence_external_id` in its custom data.
 
-### dwelled_in_geofence
+You can also generate the event with the [Track API](/api/tracking) by sending `deviceType=iOS` or `deviceType=Android`. Branch attributes the event only if the `deviceId` you send is an identifier that Branch has already seen. For skipped and rejected requests, see [Troubleshoot delivery](/integrations/integrations#troubleshoot-delivery).
 
-| Radar Event Field          | Branch Event Property     | Type             | Example Value                |
-| -------------------------- | ------------------------- | ---------------- | ---------------------------- |
-| `geofence._id`             | `geofence_id`             | string           | `"5b2c0906f5874b001aecfd8e"` |
-| `geofence.description`     | `geofence_description`    | string           | `"Store #123"`               |
-| `geofence.tag`             | `geofence_tag`            | string           | `"store"`                    |
-| `geofence.externalId`      | `geofence_external_id`    | string           | `"123"`                      |
-| `geofence.metadata[{key}]` | `geofence_metadata_{key}` | type             | `{value}`                    |
-| `confidence`               | `confidence`              | string           | `"high"`                     |
-| `duration`                 | `duration`                | number (minutes) | `5`                          |
-| `foreground`               | `foreground`              | boolean          | `true`                       |
+## Limitations
 
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Branch Event Property | Type   | Example Value     |
-| ----------------- | --------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`        | string | `"US"`            |
-| `country.name`    | `country_name`        | string | `"United States"` |
-| `state.code`      | `state_code`          | string | `"MD"`            |
-| `state.name`      | `state_name`          | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`            | string | `"26"`            |
-| `dma.name`        | `dma_name`            | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`         | string | `"21014"`         |
-
-### entered_place
-
-| Radar Event Field             | Branch Event Property        | Type                     | Example Value                      |
-| ----------------------------- | ---------------------------- | ------------------------ | ---------------------------------- |
-| `place._id`                   | `place_id`                   | string                   | `"59302bcf8f27e8a156bd4f91"`       |
-| `place.name`                  | `place_name`                 | string                   | `"Starbucks"`                      |
-| `place.chain.slug`            | `place_chain_id`             | string                   | `"starbucks"`                      |
-| `place.chain.name`            | `place_chain_name`           | string                   | `"Starbucks"`                      |
-| `place.chain.externalId`      | `place_chain_external_id`    | string                   | `"123"`                            |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type                     | `{value}`                          |
-| `place.categories`            | `place_categories`           | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` |
-| `confidence`                  | `confidence`                 | string                   | `"high"`                           |
-| `foreground`                  | `foreground`                 | boolean                  | `true`                             |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Branch Event Property | Type   | Example Value     |
-| ----------------- | --------------------- | ------ | ----------------- |
-| `country.code`    | `country_code`        | string | `"US"`            |
-| `country.name`    | `country_name`        | string | `"United States"` |
-| `state.code`      | `state_code`          | string | `"MD"`            |
-| `state.name`      | `state_name`          | string | `"Maryland"`      |
-| `dma.code`        | `dma_code`            | string | `"26"`            |
-| `dma.name`        | `dma_name`            | string | `"Baltimore"`     |
-| `postalCode.code` | `postal_code`         | string | `"21014"`         |
-
-### exited_place
-
-| Radar Event Field             | Branch Event Property        | Type                     | Example Value                      |
-| ----------------------------- | ---------------------------- | ------------------------ | ---------------------------------- |
-| `place._id`                   | `place_id`                   | string                   | `"59302bcf8f27e8a156bd4f91"`       |
-| `place.name`                  | `place_name`                 | string                   | `"Starbucks"`                      |
-| `place.chain.slug`            | `place_chain_id`             | string                   | `"starbucks"`                      |
-| `place.chain.name`            | `place_chain_name`           | string                   | `"Starbucks"`                      |
-| `place.chain.externalId`      | `place_chain_external_id`    | string                   | `"123"`                            |
-| `place.chain.metadata[{key}]` | `place_chain_metadata_{key}` | type                     | `{value}`                          |
-| `place.categories`            | `place_categories`           | string (comma-separated) | `"food-beverage,cafe,coffee-shop"` |
-| `confidence`                  | `confidence`                 | string                   | `"high"`                           |
-| `duration`                    | `duration`                   | number (minutes)         | `42.1`                             |
-| `foreground`                  | `foreground`                 | boolean                  | `true`                             |
-
-If [Regions](/geofencing/regions) is enabled, Radar will also send the following attributes:
-
-| Radar Event Field | Branch Event Property | Type   | Example Value               |
-| ----------------- | --------------------- | ------ | --------------------------- |
-| `country.code`    | `country_code`        | string | `"US"`                      |
-| `country.name`    | `country_name`        | string | `"United States"`(/regions) |
-| `state.code`      | `state_code`          | string | `"MD"`                      |
-| `state.name`      | `state_name`          | string | `"Maryland"`                |
-| `dma.code`        | `dma_code`            | string | `"26"`                      |
-| `dma.name`        | `dma_name`            | string | `"Baltimore"`               |
-| `postalCode.code` | `postal_code`         | string | `"21014"`                   |
-
-### entered_country
-
-| Radar Event Attribute | Branch Event Property | Type    | Example Value     |
-| --------------------- | --------------------- | ------- | ----------------- |
-| `region.code`         | `region_code`         | string  | `"US"`            |
-| `region.name`         | `region_name`         | string  | `"United States"` |
-| `confidence`          | `confidence`          | string  | `"high"`          |
-| `foreground`          | `foreground`          | boolean | `true`            |
-
-### exited_country
-
-| Radar Event Attribute | Branch Event Property | Type    | Example Value     |
-| --------------------- | --------------------- | ------- | ----------------- |
-| `region.code`         | `region_code`         | string  | `"US"`            |
-| `region.name`         | `region_name`         | string  | `"United States"` |
-| `confidence`          | `confidence`          | string  | `"high"`          |
-| `foreground`          | `foreground`          | boolean | `true`            |
-
-### entered_state
-
-| Radar Event Attribute | Branch Event Property | Type    | Example Value |
-| --------------------- | --------------------- | ------- | ------------- |
-| `region.code`         | `region_code`         | string  | `"MD"`        |
-| `region.name`         | `region_name`         | string  | `"Maryland"`  |
-| `confidence`          | `confidence`          | string  | `"high"`      |
-| `foreground`          | `foreground`          | boolean | `true`        |
-
-### exited_state
-
-| Radar Event Attribute | Branch Event Property | Type    | Example Value |
-| --------------------- | --------------------- | ------- | ------------- |
-| `region.code`         | `region_code`         | string  | `"MD"`        |
-| `region.name`         | `region_name`         | string  | `"Maryland"`  |
-| `confidence`          | `confidence`          | string  | `"high"`      |
-| `foreground`          | `foreground`          | boolean | `true`        |
-
-### entered_dma
-
-| Radar Event Attribute | Branch Event Property | Type    | Example Value |
-| --------------------- | --------------------- | ------- | ------------- |
-| `region.code`         | `region_code`         | string  | `"26"`        |
-| `region.name`         | `region_name`         | string  | `"Baltimore"` |
-| `confidence`          | `confidence`          | string  | `"high"`      |
-| `foreground`          | `foreground`          | boolean | `true`        |
-
-### exited_dma
-
-| Radar Event Attribute | Branch Event Property | Type    | Example Value |
-| --------------------- | --------------------- | ------- | ------------- |
-| `region.code`         | `region_code`         | string  | `"26"`        |
-| `region.name`         | `region_name`         | string  | `"Baltimore"` |
-| `confidence`          | `confidence`          | string  | `"high"`      |
-| `foreground`          | `foreground`          | boolean | `true`        |
-
-### started_trip
-
-| Radar Event Attribute                | Branch Event Property                   | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### updated_trip
-
-| Radar Event Attribute                | Branch Event Property                   | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### approaching_trip_destination
-
-| Radar Event Attribute                | Branch Event Property                   | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### arrived_at_trip_destination
-
-| Radar Event Attribute                | Branch Event Property                   | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### stopped_trip
-
-| Radar Event Attribute                | Branch Event Property                   | Type    | Example Value |
-| ------------------------------------ | --------------------------------------- | ------- | ------------- |
-| `trip.externalId`                    | `trip_external_id`                      | string  | `"299"`       |
-| `trip.metadata[{key}]`               | `trip_metadata_{key}`                   | type    | `{value}`     |
-| `trip.destinationGeofenceTag`        | `trip_destination_geofence_tag`         | string  | `"store"`     |
-| `trip.destinationGeofenceExternalId` | `trip_destination_geofence_external_id` | string  | `"123"`       |
-| `foreground`                         | `foreground`                            | boolean | `true`        |
-
-### entered_beacon
-
-| Radar Event Attribute    | Branch Event Property   | Type    | Example Value                |
-| ------------------------ | ----------------------- | ------- | ---------------------------- |
-| `beacon._id`             | `beacon_id`             | string  | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`     | `beacon_description`    | string  | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`             | `beacon_tag`            | string  | `"drive-thru"`               |
-| `beacon.externalId`      | `beacon_external_id`    | string  | `"123"`                      |
-| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type    | `{value}`                    |
-| `confidence`             | `confidence`            | string  | `"high"`                     |
-| `foreground`             | `foreground`            | boolean | `true`                       |
-
-### exited_beacon
-
-| Radar Event Attribute    | Branch Event Property   | Type             | Example Value                |
-| ------------------------ | ----------------------- | ---------------- | ---------------------------- |
-| `beacon._id`             | `beacon_id`             | string           | `"5b2c0906f5874b001aecfd8f"` |
-| `beacon.description`     | `beacon_description`    | string           | `"Store #123 - Drive-Thru"`  |
-| `beacon.tag`             | `beacon_tag`            | string           | `"drive-thru"`               |
-| `beacon.externalId`      | `beacon_external_id`    | string           | `"123"`                      |
-| `beacon.metadata[{key}]` | `beacon_metadata_{key}` | type             | `{value}`                    |
-| `confidence`             | `confidence`            | string           | `"high"`                     |
-| `duration`               | `duration`              | number (minutes) | `1.42`                       |
-| `foreground`             | `foreground`            | boolean          | `true`                       |
-
+- Radar sends events to Branch, not user properties. It doesn't create or update Branch user profiles beyond the device identifiers on each event.
+- Region context is included on geofence and place events only.
+- Radar doesn't send a deduplication ID to Branch.
