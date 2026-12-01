@@ -8,6 +8,34 @@ By the end of this guide, your app will run a permissionless device and network 
 
 To verify a specific store, workplace, or address, see [Verify that the user is at a place or an address](#verify-that-the-user-is-at-a-place-or-an-address). If an action always requires an allowed jurisdiction, see [Verify location for compliance](/geo-compliance/verify-location).
 
+```mermaid
+sequenceDiagram
+  participant Client as App or browser
+  participant Radar as Radar API
+  participant Backend as Your backend
+  Client->>Backend: Start sensitive action
+  Backend-->>Client: transactionId
+  Client->>Radar: Radar.revealRisk()
+  Radar-->>Client: Signed risk token (JWT)
+  Client->>Backend: Submit risk token
+  alt risk.level is none or low
+    Backend-->>Client: Authorize action
+  else medium, high, or missing token
+    Backend-->>Client: locationRequired
+    Client->>Radar: Radar.trackVerified(transactionId)
+    Radar-->>Client: Signed geolocation token (JWT)
+    Client->>Backend: Submit geolocation token
+    Backend-->>Client: Authorize if passed is true
+  end
+```
+
+## Prerequisites
+
+- Device and network risk assessment must be enabled for your project. Contact your Radar account team.
+- The Radar SDK and fraud plugin ([Fraud plugin setup](/sdk/fraud)): iOS SDK 3.38.0+, Android SDK 3.35.0+, `@radarlabs/plugin-fraud` 1.4.0+, or React Native SDK 4.36.0+.
+- A Test publishable key in client code and your JWT secret key on your backend. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- A stable, opaque account ID (never an email address or phone number).
+
 ## Complete example
 
 This is the full client flow for a withdrawal. `api` is your backend client (calling back on the main thread) and the `show*` functions update your UI.
@@ -410,26 +438,23 @@ def submit_location(txn_id):
 
 </CodeGroup>
 
-## Prerequisites
+## Implement risk assessment
 
-- Device and network risk assessment must be enabled for your project. Contact your Radar account team.
-- The Radar SDK and fraud plugin ([Fraud plugin setup](/sdk/fraud)): iOS SDK 3.38.0+, Android SDK 3.35.0+, `@radarlabs/plugin-fraud` 1.4.0+, or React Native SDK 4.36.0+.
-- A Test publishable key in client code and your JWT secret key on your backend. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
-- A stable, opaque account ID (never an email address or phone number).
+Run the permissionless risk check first and verify its token on your backend before deciding whether to authorize or escalate.
 
-## Create the transaction on your backend
+### Create the transaction on your backend
 
 For backend-authorized actions like payments or cashouts, create the transaction on an authenticated request before calling Radar (`POST /api/withdrawals`). Generate the `transactionId` server-side with a short expiry, and make state transitions compare-and-set so concurrent requests can't authorize twice.
 
 For logins, registrations, or redemptions without a transaction, send the risk token with that request as in the [quickstart](/fraud/overview#quickstart-assess-device-and-network-risk).
 
-## Assess risk on the client
+### Assess risk on the client
 
 Call `Radar.revealRisk()` when the action starts and send `token` (or `null` on failure) to your backend. The call needs no location permission and no user ID, so it works before an account exists.
 
 Call `Radar.setUserId()` once the user is authenticated or created, and always before `Radar.trackVerified()`. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
 
-## Verify the token and read the result on your backend
+### Verify the token and read the result on your backend
 
 Verify the `HS256` signature and `exp` with your JWT secret key before reading any field.
 
@@ -439,7 +464,11 @@ Verify the `HS256` signature and `exp` with your JWT secret key before reading a
 
 Because the risk token has no user ID, accept it only on an authenticated or registration request and record its `jti` once. Read `risk.level` (`none`, `low`, `medium`, `high`) and `risk.reasons` (see [Read the result](/fraud/overview#read-the-result)). In the example, `none` and `low` authorize directly; `medium`, `high`, or unknown risk (missing, invalid, expired, or reused token) escalates to a verified location check. See [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
 
-## Read the fields for your scenario
+## Escalate and adapt by scenario
+
+Map risk fields to your workflow, escalate elevated risk to a verified location check, or verify presence at a specific place or address.
+
+### Read the fields for your scenario
 
 | Scenario | When to call | What to read |
 | --- | --- | --- |
@@ -451,17 +480,17 @@ Because the risk token has no user ID, accept it only on an authenticated or reg
 
 Compare `device.deviceId` only against other risk assessments. Signals tied to a user ID or location (`user.fraud.usersForThisDevice`, `user.fraud.mocked`) come only from `Radar.trackVerified()`. Report confirmed outcomes with the [Labels API](/api/labels).
 
-## Request the verified location check
+### Request the verified location check
 
 Request foreground location permission only when escalating. Explain why location is needed first (see [location permissions](/fundamentals/location-permissions)).
 
 Call `Radar.trackVerified()` with your backend's `transactionId` and a fixed `reason` (such as `withdrawal`), reusing the same `transactionId` on retries. On web, pass `skipVerifyApp: true` to verify in the browser without Radar Verify. Send the returned token to your backend whether `passed` is `true` or `false`; on an error status, no token is issued.
 
-## Validate the token and authorize once
+### Validate the token and authorize once
 
 In `/location`, verify the JWT signature, `HS256` algorithm, and `exp`, then confirm `user.userId` matches the session, `transactionId` matches the transaction, `user.live` is `true` in production, and `passed` is `true`. Only then transition to `authorized` with compare-and-set and trigger the downstream action. See [Validate a token](/api/geolocation-tokens#validate-a-token) and [Encrypted responses](/api/geolocation-tokens#encrypted-responses).
 
-## Verify that the user is at a place or an address
+### Verify that the user is at a place or an address
 
 `passed` covers fraud and jurisdiction checks, not presence at a specific location. For clock-ins, in-store redemptions, or handoffs, check `passed` first, then check `user.geofences` or `user.expectedAddress` against your backend's own records:
 
@@ -508,7 +537,11 @@ function isAtExpectedAddress(payload, addressOnFile) {
 
 Reject the action if the user isn't at the expected place or address, even when `passed` is `true`.
 
-## Handle results and errors
+## Go to production
+
+Handle risk and location errors safely, verify both paths in Test, and complete the launch checklist.
+
+### Handle results and errors
 
 No client result authorizes an action.
 
@@ -523,7 +556,7 @@ No client result authorizes an action.
 | `passed` is `false` | Verified token failed fraud or jurisdiction checks. | Return `403` with `failureReasons`; let the user fix the cause and retry. |
 | Unknown reason string | Some reasons aren't published. | Record it without failing. |
 
-## Test the integration
+### Test the integration
 
 Run both cases in the Test environment with a Test publishable key:
 
@@ -532,7 +565,7 @@ Run both cases in the Test environment with a Test publishable key:
 
 See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
 
-## Production checklist
+### Production checklist
 
 - [ ] Your backend generates every `transactionId`.
 - [ ] Both tokens are verified on your backend with your JWT secret key and an `HS256` allowlist.
@@ -541,10 +574,11 @@ See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-
 - [ ] Authorization uses an atomic state change and never trusts client values.
 - [ ] Production builds use Live publishable keys and reject `user.live: false` tokens.
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Add a Radar risk assessment and a risk-triggered verified location check to one
 sensitive action in this repository. Ask me which action if it isn't obvious.
@@ -559,6 +593,7 @@ passed true. Authorize only on the backend, at most once. No secrets in clients.
 Add backend tests: low risk authorizes, high or missing risk requires location,
 a failed check and a token for another user or transaction don't authorize.
 ```
+</Accordion>
 
 ## See also
 

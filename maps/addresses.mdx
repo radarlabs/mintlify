@@ -10,6 +10,12 @@ By the end of this guide, you will have an address form that suggests addresses 
 
 <RadarAutocompleteDemo iframeSrc="https://maps-demo.radar.com/autocomplete" />
 
+## Prerequisites
+
+- A publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code.
+- **Web**: The examples use `radar-sdk-js` 5.3.0 and `@radarlabs/plugin-autocomplete` 1.2.0, which requires `radar-sdk-js` 5.3.0 or later. Geocoding and validation are part of the core SDK.
+- No location permission, unless you reverse geocode the user's current position.
+
 ## Complete example
 
 The JavaScript tab is the whole address form in one HTML page, and the other tabs make the same autocomplete and geocode calls in a native app.
@@ -442,13 +448,11 @@ export default function AddressForm({ onAccept }) {
 
 </CodeGroup>
 
-## Prerequisites
+## Build the address form
 
-- A publishable key. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key). Never put a secret key in client code.
-- **Web**: The examples use `radar-sdk-js` 5.3.0 and `@radarlabs/plugin-autocomplete` 1.2.0, which requires `radar-sdk-js` 5.3.0 or later. Geocoding and validation are part of the core SDK.
-- No location permission, unless you reverse geocode the user's current position.
+Understand what each address field means, mount the autocomplete component, populate structured inputs, and check hand-typed entries on submit.
 
-## Formatted address, geocoded coordinate, and validated address
+### Formatted address, geocoded coordinate, and validated address
 
 A Radar address result can carry three kinds of information. Don't treat one as another.
 
@@ -458,7 +462,7 @@ A Radar address result can carry three kinds of information. Don't treat one as 
 | Geocoded coordinate | `latitude`, `longitude`, `layer`, and, on forward geocode results, `confidence` | Where Radar places the result, and how precisely: `exact` is a known address location, `interpolated` is an estimate between known address points, and `fallback` is the center of a containing area such as a postal code or city. | That mail or a courier can reach it. |
 | Validated address | `result.verificationStatus` from the validate operation | Whether the structured input matched a known address record. | That a delivery will succeed. |
 
-## Add the autocomplete component
+### Add the autocomplete component
 
 Load the stylesheet, the core SDK, and the autocomplete plugin, in that order, as the JavaScript tab does. With npm, install the packages:
 
@@ -470,13 +474,13 @@ Then import `@radarlabs/plugin-autocomplete/dist/radar-autocomplete.css`, call `
 
 `Radar.ui.autocomplete()` renders a search input and a suggestions list into `container`, an element ID or element, and handles keyboard navigation and screen reader announcements. If you pass an existing `input` element, it attaches the list to that input. In a single-page app, create the component once per mount and call its `remove()` method on unmount.
 
-## Fill structured fields from the selection
+### Fill structured fields from the selection
 
 `onSelection` receives one address object. The example copies `number` and `street` (or `addressLabel`), `unit`, `city`, `stateCode`, `postalCode`, and `countryCode` into editable fields and keeps `latitude` and `longitude` with them. Every field except the coordinate can be absent, so read them defensively.
 
 Store the structured fields and the coordinate, not only `formattedAddress`. For every field, see [Address object](/api/geocoding#address-object).
 
-## Check a typed address on submit
+### Check a typed address on submit
 
 Autocomplete suggests an address. It doesn't decide which address is right. Keep the fields editable after a selection so the user can add a unit, fix a postal code, or enter an address Radar doesn't know, such as a new building. In the example, adding a unit keeps the selection, and editing any other field clears it.
 
@@ -490,7 +494,7 @@ When the address was typed or edited by hand, the example sends the combined fie
 
 Whether your product blocks submission when nothing matches is your decision. Enforce it on your backend as well, because anything sent from a browser can be changed by the user. This check confirms that the address resolves to a location. It isn't [address validation](#validate-an-address).
 
-## Tune the component
+### Tune the component
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -537,15 +541,19 @@ Each operation accepts a publishable key.
 
 `Radar.ipGeocode()` converts the requester's IP address to an estimated city, state, and country with no permission and no input. An IP locates a network, not a person, so use it only for user-editable defaults and never for regulated eligibility. See [IP geocode](/api/geocoding#ip-geocode).
 
-## Native apps
+### Native apps
 
 The iOS, Android, and React Native SDKs provide the same operations, and the React Native SDK exports an `Autocomplete` component. In a native text field, apply minimum input length and debounce yourself before calling `Radar.autocomplete()` or `RadarAutocompleteSession`. See [iOS SDK](/sdk/ios#geocoding), [Android SDK](/sdk/android#geocoding), and [React Native SDK](/sdk/react-native#maps-and-ui-kits).
 
-## Coverage
+### Coverage
 
 Coarse (city-level) geocoding, coarse autocomplete, and IP geocoding are rated great in every rated country, while fine (address-level) coverage varies by country. See the country-by-country table in [Geocoding API coverage](/api/geocoding#coverage).
 
-## Handle results and errors
+## Go to production
+
+Handle empty matches and API errors gracefully, verify selection and manual-entry paths in Test, and run through the launch checklist.
+
+### Handle results and errors
 
 The web SDK methods reject with a `RadarError`. Read its `status`. The component passes the same errors to `onError`.
 
@@ -560,14 +568,14 @@ The web SDK methods reject with a `RadarError`. Read its `status`. The component
 | `ERROR_RATE_LIMIT` | Too many requests. | Keep debounce and minimum length in place, and retry after a short wait. |
 | `ERROR_NETWORK` or another `RadarError` | The request failed. | Let the user retry and keep manual entry available. |
 
-## Test the integration
+### Test the integration
 
 - **Passing case**: Type the start of a real address, choose a suggestion, and confirm every field is filled. Select Continue. The address is accepted with no further request.
 - **Failing case**: Enter a street line of random letters and select Continue. The correction message appears and nothing is accepted.
 
 See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
-## Production checklist
+### Production checklist
 
 - [ ] The form uses the Live publishable key from configuration. No secret key is in client code.
 - [ ] Minimum input length and debounce are in place for every autocomplete input.
@@ -576,10 +584,11 @@ See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 - [ ] Your rule for unverified or unmatched addresses is enforced on the backend.
 - [ ] Your interface doesn't promise more than the result supports: "verified" isn't "deliverable".
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Add address autocomplete and address checking to this repository with Radar.
 
@@ -594,6 +603,7 @@ Constraints:
 Add tests for: selecting a suggestion fills every structured field; an ambiguous address
 shows choices; an address with no match shows a correction message and does not submit.
 ```
+</Accordion>
 
 ## See also
 

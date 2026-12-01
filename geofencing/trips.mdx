@@ -4,7 +4,21 @@ sidebarTitle: "Pickups, deliveries, and workers"
 description: "Start, update, and end Radar trips with live ETAs and arrival events for order pickups, deliveries, and on-shift workers."
 ---
 
-By the end of this guide, your app will start a trip when a journey begins, your backend will receive a live ETA and approaching and arrival events, and tracking will return to its earlier state when the journey ends. The guide follows an order pickup, then shows what changes for [deliveries](#track-deliveries) and [workers](#track-workers).
+By the end of this guide, your app will start a trip when a journey begins, your backend will receive a live ETA and approaching and arrival events, and tracking will return to its earlier state when the journey ends.
+
+| Use case | Tracked device | Destination | Jump to |
+| --- | --- | --- | --- |
+| Order pickup | Customer | Store geofence | [Track pickups](#track-pickups) |
+| Delivery | Driver | Customer geofence or multi-leg stops | [Track deliveries](#track-deliveries) |
+| Workforce | On-shift worker | Job site geofence | [Track workers](#track-workers) |
+
+## Prerequisites
+
+- A destination geofence for each place a trip can end. See [Create geofences](/geofencing/geofences-and-places#create-geofences).
+- Foreground location permission. A trip that uses the continuous preset doesn't need background permission. See [location permissions](/fundamentals/location-permissions).
+- On iOS, the **Location updates** and **Background fetch** background modes. On Android, the foreground service declared in your manifest. See the [iOS SDK](/sdk/ios#background-tracking-for-trips) and [Android SDK](/sdk/android#background-tracking-for-trips) references.
+- A stable ID for each journey, such as an order ID, and one for the user. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
+- An HTTPS endpoint for [webhooks](/integrations/webhooks), so that your backend receives trip events.
 
 ## Complete example
 
@@ -456,14 +470,6 @@ While a trip is active, the user's context includes `trip`, with `eta.duration` 
 }
 ```
 
-## Prerequisites
-
-- A destination geofence for each place a trip can end. See [Create geofences](/geofencing/geofences-and-places#create-geofences).
-- Foreground location permission. A trip that uses the continuous preset doesn't need background permission. See [location permissions](/fundamentals/location-permissions).
-- On iOS, the **Location updates** and **Background fetch** background modes. On Android, the foreground service declared in your manifest. See the [iOS SDK](/sdk/ios#background-tracking-for-trips) and [Android SDK](/sdk/android#background-tracking-for-trips) references.
-- A stable ID for each journey, such as an order ID, and one for the user. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
-- An HTTPS endpoint for [webhooks](/integrations/webhooks), so that your backend receives trip events.
-
 ## Track pickups
 
 Use the order ID as `externalId`, the store ID as `destinationGeofenceExternalId`, and `metadata` for handoff details such as a parking space. Under **Trips** on the [Settings](https://dashboard.radar.com/settings) page of the Radar dashboard, enable the trip event types you need, set **Approaching threshold (minutes)** to the store's lead time, and set **Expiration** to auto-close abandoned trips. Test and Live settings are separate.
@@ -756,11 +762,19 @@ export async function clockOut() {
 
 Because the SDK doesn't run code at a wall-clock time while stopped, tracking starts when the worker opens the app or clocks in. If you switch modes automatically from a low-frequency off-clock preset, disclose off-hours tracking and base payroll on explicit clock-in actions or geofence events rather than tracking switches.
 
-## Update a Live Activity from trip state
+## Extend trip tracking
+
+Surface live trip state on the iOS Lock Screen and Dynamic Island.
+
+### Update a Live Activity from trip state
 
 On iOS, manage Live Activities with ActivityKit from `didUpdateLocation(_:user:)`, reading `user.trip` on each update and ending the activity when `user.trip` is absent or `user.stopped_trip` arrives. Always set a `staleDate` in case the app is suspended or force-quit.
 
-## Handle results and errors
+## Go to production
+
+Handle trip errors and offline fallback paths, verify a full journey in Test, and run through the launch checklist.
+
+### Handle results and errors
 
 | Status or Code | Meaning | What to do |
 | --- | --- | --- |
@@ -773,14 +787,14 @@ On iOS, manage Live Activities with ActivityKit from `didUpdateLocation(_:user:)
 | `user.stopped_trip` with `status: "expired"` | Trip expired unclosed. | Close the journey in your backend. |
 | Trip stays `approaching` at destination | Geofence doesn't cover the stopping area. | Adjust geofence and support manual `updateTrip()`. |
 
-## Test the integration
+### Test the integration
 
 - **Passing case**: In Test, start a trip and run `Radar.mockTracking()` toward the destination. Confirm [Events](https://dashboard.radar.com/geofencing/events) logs `user.started_trip`, `user.updated_trip`, `user.approaching_trip_destination`, and `user.arrived_at_trip_destination`, and completing restores prior tracking.
 - **Failing case**: Start a trip, force-quit the app, confirm the fallback fires on schedule, and verify reopening restores the trip UI and tracking.
 
 Run one real journey on a physical device with a locked screen before launch. See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
-## Production checklist
+### Production checklist
 
 - [ ] Destination geofences, approaching threshold, and expiration are configured in Live.
 - [ ] Every exit path ends the trip: handoff, cancellation, reassignment, and sign-out.
@@ -789,10 +803,11 @@ Run one real journey on a physical device with a locked screen before launch. Se
 - [ ] A time-based fallback covers journeys without location updates.
 - [ ] iOS background modes and Android `RadarForegroundService` manifest entries are in place.
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Implement Radar trip tracking for [order pickup | delivery | worker shifts] here.
 Read https://docs.radar.com/geofencing/trips.md, https://docs.radar.com/api/trips.md,
@@ -805,6 +820,7 @@ Add tests for: start/approach/arrive/complete, cancel before arrival, startTrip
 failure, and relaunch during an active trip.
 Report changed files, test results, and remaining dashboard setup.
 ```
+</Accordion>
 
 ## See also
 

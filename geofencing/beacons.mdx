@@ -6,6 +6,13 @@ description: "Register Bluetooth beacons, range them from the iOS, Android, and 
 
 By the end of this guide, your app will be able to tell which of your registered Bluetooth beacons a device is near, and Radar will generate an event when the device comes into range of a beacon and when it leaves. A detection means the device is within radio range of that beacon: it is proximity, not an indoor coordinate.
 
+## Prerequisites
+
+- A Radar project with Beacons, which depends on your plan.
+- The [iOS](/sdk/ios), [Android](/sdk/android), or [React Native](/sdk/react-native) SDK, initialized, with the user identified. The web SDK doesn't range beacons. Ranging on Android needs Android 8.0 (API level 26) or later.
+- Beacon hardware that broadcasts iBeacon. Android can also range Eddystone-UID. iOS can't.
+- A physical device with Bluetooth. Simulators and emulators can't range beacons.
+
 ## Complete example
 
 The app initializes, identifies the user, requests permission, ranges beacons in a `trackOnce()` call, and reads the beacons in range from the result and from entry and exit events.
@@ -306,14 +313,11 @@ With beacons registered and ranging on, the user's context includes the beacons 
 }
 ```
 
-## Prerequisites
+## Set up beacon detection
 
-- A Radar project with Beacons, which depends on your plan.
-- The [iOS](/sdk/ios), [Android](/sdk/android), or [React Native](/sdk/react-native) SDK, initialized, with the user identified. The web SDK doesn't range beacons. Ranging on Android needs Android 8.0 (API level 26) or later.
-- Beacon hardware that broadcasts iBeacon. Android can also range Eddystone-UID. iOS can't.
-- A physical device with Bluetooth. Simulators and emulators can't range beacons.
+Register your beacons, request location and Bluetooth permissions, and range in the foreground or background.
 
-## Create beacons
+### Create beacons
 
 Register each beacon so that the SDK knows to listen for it. A beacon is identified by a `tag` (a group, such as `store-register`) and an `externalId` (your ID for the unit), and is created separately in Test and Live. Creating a beacon with a `tag` and `externalId` that already exist updates it, which is how you replace a failed unit.
 
@@ -339,7 +343,7 @@ Then, in the **Beacons** section of the [Settings](https://dashboard.radar.com/s
 
 If a site has more than 10 beacons that share a UUID, enter the UUID under **iBeacon UUIDs** in the same section. The SDK then ranges every beacon that broadcasts it, regardless of registered coordinates. On iOS, this also needs the **Location updates** background mode.
 
-## Request permissions
+### Request permissions
 
 Ranging needs location permission on both platforms: foreground access for `trackOnce()`, and background access for background monitoring. See [Understand foreground and background location permissions](/fundamentals/location-permissions). On Android, it needs precise location (`ACCESS_FINE_LOCATION`), because an approximate-only grant isn't enough, and these Bluetooth permissions in your manifest:
 
@@ -354,11 +358,11 @@ Ranging needs location permission on both platforms: foreground access for `trac
 
 If your app targets API level 31 or later, `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` are runtime permissions. Request them before you range.
 
-## Detect beacons in the foreground
+### Detect beacons in the foreground
 
 Call `trackOnce()` with `beacons` set to `true` and high desired accuracy at the point where indoor presence matters, for example when the user opens a store-mode screen. The SDK gets the device's location, asks Radar for registered beacons nearby, listens for them for up to about 5 seconds, and sends what it heard. The call takes a few seconds longer than a `trackOnce()` without beacons, so show a loading state.
 
-## Monitor beacons in the background
+### Monitor beacons in the background
 
 To generate beacon events while the app isn't open, turn on `beacons` in your tracking options and start tracking after the user grants background location permission:
 
@@ -390,7 +394,7 @@ Radar.startTrackingCustom({ ...presetResponsive, beacons: true });
 
 Background detection is opportunistic and can be delayed, like background location. Use foreground ranging when the user needs an immediate result.
 
-## Read the returned data
+### Read the returned data
 
 `user.beacons` lists the registered, enabled beacons heard during the most recent update. Branch on `tag` and `externalId`. A device in range of several beacons gets all of them, so decide what overlap means for your feature. An empty list means no registered beacon was heard during that update. It doesn't prove that the user is away from every beacon.
 
@@ -405,7 +409,11 @@ Handle these in the same delegate or receiver as geofence events, and on your ba
 
 To include beacons in a verified location check, pass `beacons: true` to `Radar.trackVerified()`, and make the decision on your backend from the validated result. See [Verify location for compliance](/geo-compliance/verify-location).
 
-## Handle results and errors
+## Go to production
+
+Handle Bluetooth and permission errors cleanly, verify ranging on physical hardware, and run through the launch checklist.
+
+### Handle results and errors
 
 | Result | Meaning | What to do |
 | --- | --- | --- |
@@ -417,7 +425,7 @@ To include beacons in a verified location check, pass `beacons: true` to `Radar.
 | A beacon is heard outside its intended area | Transmit power is too high. Beacons are often heard through walls and floors. | Lower the transmit power at the beacon, then walk the boundary with a test device. |
 | Alternating entry and exit events | The device is at the edge of the beacon's range. | Adjust power or placement. Don't trigger irreversible actions on a single exit event. |
 
-## Test the integration
+### Test the integration
 
 Test on a physical device, in the Test environment.
 
@@ -426,7 +434,7 @@ Test on a physical device, in the Test environment.
 
 See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 
-## Production checklist
+### Production checklist
 
 - [ ] Every installed beacon is registered in Live with a unique `tag` and `externalId`, and the physical unit is labeled with the `externalId`.
 - [ ] Transmit power and placement were tuned on site, including checks through walls and on adjacent floors.
@@ -435,10 +443,11 @@ See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
 - [ ] The app has a defined behavior for no beacons, several beacons, Bluetooth off, and permission denied.
 - [ ] No business rule treats "no beacon detected" as proof of absence.
 
-## Build with an agent
+### Build with an agent
 
 Copy this prompt into a coding agent that has access to your repository.
 
+<Accordion title="Copy agent prompt">
 ```text
 Implement Radar beacon detection in this repository.
 Read https://docs.radar.com/geofencing/beacons.md, https://docs.radar.com/api/beacons.md,
@@ -452,6 +461,7 @@ Add tests for: one beacon in range, no beacon in range, two beacons in range,
 Bluetooth off, and location permission denied.
 Report changed files, test results, and the dashboard setup I still need to do.
 ```
+</Accordion>
 
 ## See also
 
