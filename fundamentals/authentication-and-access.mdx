@@ -143,11 +143,11 @@ The SDK keeps the `userId` across app sessions. It appears as **External ID** in
 
 Call `Radar.setUserId()` with a stable, non-null ID whenever a user logs in. Don't pass a placeholder value, which can create duplicate Radar users. If a different user logs in on the same device, call `Radar.setUserId()` again with their stable ID.
 
-Don't clear the user ID at logout. Clearing it creates another user record, which can count as an additional tracked user.
+Don't clear the user ID at logout. Clearing it creates another user record, which can count as an additional monthly tracked user.
 
 ### How Radar counts users
 
-Radar creates a user record for each unique combination of `installId`, `deviceId`, and `userId`. A unique user record that sends one or more location events to Radar in a calendar month counts as a tracked user.
+Radar creates a user record for each unique combination of `installId`, `deviceId`, and `userId`. A unique user record that sends one or more location events to Radar in a calendar month counts as a monthly tracked user.
 
 ## Control what data Radar keeps
 
