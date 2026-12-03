@@ -80,7 +80,7 @@ Call `Radar.initialize()` from Dart. To run Dart code when iOS launches your app
    </manifest>
    ```
 
-The plugin declares the Radar Android SDK as an `api` dependency, so native code in your app can call `io.radar.sdk.Radar`. Call `Radar.initialize()` from Dart. The plugin delivers background updates to your Dart code; see [Receive events in the background](#receive-events-in-the-background).
+Call `Radar.initialize()` from Dart. The plugin delivers background updates to your Dart code; see [Receive events in the background](#receive-events-in-the-background).
 
 ## Integrate
 
@@ -559,7 +559,7 @@ final result = await Radar.ipGeocode();
 debugPrint('${result.address.countryCode}, proxy: ${result.proxy}');
 ```
 
-Validate an address from its street and number with `validateStreetAddress()`, or from a single-line label with `validateAddressLabel()`. Every argument except `unit` is required. Both return a `RadarValidateAddressResult` with `address` and `verificationStatus`.
+Validate an address from its street and number with `validateStreetAddress()`, or from a single-line label with `validateAddressLabel()`. Both return a `RadarValidateAddressResult` with `address` and `verificationStatus`.
 
 ```dart
 final result = await Radar.validateStreetAddress(
