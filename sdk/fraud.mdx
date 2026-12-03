@@ -18,7 +18,7 @@ Use a core SDK version and a plugin version from the same row. A missing or inco
 | Platform | Core SDK | Fraud plugin |
 | --- | --- | --- |
 | iOS | `RadarSDK` 3.44.0 to 3.46.x | `RadarSDKFraud` 1.6.x |
-| Android | `io.radar:sdk` 3.39.0 to 4.3.x | `io.radar:sdk-fraud` 1.3.x |
+| Android | `io.radar:sdk` 3.39.0 to 5.1.x | `io.radar:sdk-fraud` 1.3.x |
 | Web | `radar-sdk-js` 5.1.0 or later | `@radarlabs/plugin-fraud` 1.6.x |
 | React Native | `react-native-radar` 4.x | Bundled iOS plugin. Android plugin from the Android row. |
 
@@ -42,7 +42,7 @@ The Capacitor plugin (`capacitor-radar` 4.1.1) includes its own fraud plugins fo
 Add both packages with Swift Package Manager. In Xcode, add a package dependency for each repository URL, or declare them in `Package.swift`:
 
 ```swift Package.swift
-.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "3.46.0"..<"3.47.0"),
+.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "4.1.0"..<"4.2.0"),
 .package(url: "https://github.com/radarlabs/radar-sdk-ios-fraud-spm.git", "1.6.0"..<"1.7.0"),
 ```
 
@@ -146,7 +146,7 @@ Add the core SDK, the plugin, and the Play Integrity API to the `dependencies` s
 
 ```gradle build.gradle
 dependencies {
-  implementation 'io.radar:sdk:4.3.+'
+  implementation 'io.radar:sdk:5.1.+'
   implementation 'io.radar:sdk-fraud:1.3.1'
   implementation 'com.google.android.play:integrity:1.6.0'
 }
@@ -170,7 +170,7 @@ Radar.initialize(
 )
 ```
 
-Starting with Android SDK 4.2.0, `Radar.trackVerified()` retries against a secondary host when the primary host doesn't return a response from Radar. To turn this off, pass `trackVerifiedAutoFailover = false` in `RadarInitializeOptions`. In earlier versions, pass `trackVerifiedAutoFailover = true` to turn failover on.
+Starting with Android SDK 5.1.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar, and the `trackVerifiedAutoFailover` option is removed. In Android SDK 4.2.0 to 5.0.x, failover is on by default, and you can turn it off with `trackVerifiedAutoFailover = false` in `RadarInitializeOptions`. In earlier versions, pass `trackVerifiedAutoFailover = true` to turn failover on.
 
 ### Configure the Play Integrity API
 
