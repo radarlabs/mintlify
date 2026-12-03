@@ -44,7 +44,7 @@ flutter pub get
 
 ### iOS
 
-1. In `ios/Podfile`, set `platform :ios, '15.0'` or later, then run `pod install` from the `ios/` directory. The plugin bundles `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud`.
+1. The plugin requires iOS 15.0 or later. If `ios/Podfile` sets a `platform :ios` below `'15.0'`, raise it. The plugin bundles `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud`.
 
 2. Add location usage descriptions to `ios/Runner/Info.plist`. These strings appear in the permission prompts.
 
@@ -388,7 +388,7 @@ await Radar.mockTracking(
 );
 ```
 
-`interval` is from 1 to 60 seconds. `mockTracking()` returns once the simulation starts, and each step is delivered to the streams and the background handler.
+`interval` is from 1 to 60 seconds. `mockTracking()` returns once the simulation starts, and each step is delivered to `onLocation`, `onEvents`, and the background handler. Mock steps aren't delivered to `onClientLocation`.
 
 ### Trip tracking
 
