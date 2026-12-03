@@ -597,11 +597,11 @@ These clients can run a verified location check. The method column gives the for
 | Capacitor SDK | `Radar.trackVerified({ beacons, desiredAccuracy, reason, transactionId })` | Yes |
 | Mac SDK | `RadarVerify.trackVerified(publishableKey:userId:expectedCountryCode:expectedStateCode:product:reason:transactionId:metadata:)` | Yes |
 | Windows SDK | `Radar.TrackVerified(publishableKey, userId, expectedCountryCode, expectedStateCode, product, reason, transactionId, metadata)` | Yes |
-| Flutter SDK | `Radar.trackVerified({bool? beacons})` | No |
+| Flutter SDK | `Radar.trackVerified({beacons, desiredAccuracy, reason, transactionId})` | Yes |
 | Cordova SDK | `Radar.trackVerifiedToken(options?, callback)` | No |
 | .NET MAUI SDK | `Radar.TrackVerifiedToken(bool beacons = false)` | No |
 
-The Flutter, Cordova, and .NET MAUI SDKs expose earlier verified location methods that don't accept `reason` or `transactionId`. See the verified location section of the [Flutter SDK](/sdk/flutter#verified-location), [Cordova SDK](/sdk/cordova#verified-location), or [.NET MAUI SDK](/sdk/maui#verified-location) reference.
+The Cordova and .NET MAUI SDKs expose earlier verified location methods that don't accept `reason` or `transactionId`. See the verified location section of the [Cordova SDK](/sdk/cordova#verified-location) or [.NET MAUI SDK](/sdk/maui#verified-location) reference.
 
 The Capacitor SDK includes its own fraud plugins, as described in [Compatibility](#compatibility). The Mac and Windows SDKs are covered in [Desktop apps](#desktop-apps).
 

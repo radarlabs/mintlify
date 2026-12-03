@@ -155,9 +155,8 @@ import 'package:flutter_radar/flutter_radar.dart';
 
 // Call when the user continues from your foreground explanation.
 Future<bool> requestForeground() async {
-  await Radar.requestPermissions(false);
-  final status = await Radar.getPermissionsStatus();
-  return status == 'GRANTED_FOREGROUND' || status == 'GRANTED_BACKGROUND';
+  final status = await Radar.requestPermissions(false);
+  return status.isGranted;
 }
 ```
 

@@ -353,20 +353,19 @@ import 'package:flutter_radar/flutter_radar.dart';
 Future<void> setUpRadar() async {
   await Radar.initialize('prj_test_pk_...');
   await Radar.setUserId('user-123');
-  Radar.onEvents(onEvents);
+  Radar.onEvents.listen(onEvents);
 }
 
-void onEvents(Map res) {
-  for (final event in (res['events'] as List?) ?? []) {
-    switch (event['type']) {
-      case 'user.approaching_trip_destination':
-        debugPrint('Approaching, ${event['trip']?['eta']?['duration']} minutes away');
-        break;
-      case 'user.arrived_at_trip_destination':
-        debugPrint('Arrived for ${event['trip']?['externalId']}');
-        break;
-      case 'user.stopped_trip':
+void onEvents(RadarEventsUpdate update) {
+  for (final event in update.events) {
+    switch (event.type) {
+      case RadarEventType.userApproachingTripDestination:
+        debugPrint('Approaching, ${event.trip?.etaDuration?.inMinutes} minutes away');
+      case RadarEventType.userArrivedAtTripDestination:
+        debugPrint('Arrived for ${event.trip?.externalId}');
+      case RadarEventType.userStoppedTrip:
         debugPrint('Trip ended');
+      default:
         break;
     }
   }
@@ -379,37 +378,43 @@ Future<void> requestLocationPermission() async {
 
 // Call when the journey begins, for example when the customer taps "I'm on my way".
 Future<void> startPickupTrip(String orderId, String storeId) async {
-  final res = await Radar.startTrip(
-    tripOptions: {
-      'externalId': orderId,
-      'destinationGeofenceTag': 'store',
-      'destinationGeofenceExternalId': storeId,
-      'mode': 'car',
-    },
-    trackingOptions: Radar.presetContinuous,
-  );
-  if (res?['status'] != 'SUCCESS') {
+  try {
+    await Radar.startTrip(
+      tripOptions: RadarTripOptions(
+        externalId: orderId,
+        destinationGeofenceTag: 'store',
+        destinationGeofenceExternalId: storeId,
+        mode: RadarRouteMode.car,
+      ),
+      trackingOptions: RadarTrackingOptions.continuous,
+    );
+    debugPrint('Trip started for $orderId');
+  } on RadarException catch (e) {
     // No trip was created. Keep the order on its time-based path.
-    debugPrint('startTrip failed: ${res?['status'] ?? res?['error']}');
-    return;
+    debugPrint('startTrip failed: ${e.status}');
   }
-  debugPrint('Trip started for $orderId');
 }
 
 // Call at handoff. The SDK restores the tracking that was running before the trip.
 Future<void> completePickupTrip() async {
-  final res = await Radar.completeTrip();
-  if (res?['status'] != 'SUCCESS' && res?['status'] != 'ERROR_NOT_FOUND') {
-    // The trip is still active on the server. Retry.
-    debugPrint('completeTrip failed: ${res?['status'] ?? res?['error']}');
+  try {
+    await Radar.completeTrip();
+  } on RadarException catch (e) {
+    // Unless the status is errorNotFound, the trip is still active on the server. Retry.
+    if (e.status != RadarStatus.errorNotFound) {
+      debugPrint('completeTrip failed: ${e.status}');
+    }
   }
 }
 
 // Call when the order is canceled.
 Future<void> cancelPickupTrip() async {
-  final res = await Radar.cancelTrip();
-  if (res?['status'] != 'SUCCESS' && res?['status'] != 'ERROR_NOT_FOUND') {
-    debugPrint('cancelTrip failed: ${res?['status'] ?? res?['error']}');
+  try {
+    await Radar.cancelTrip();
+  } on RadarException catch (e) {
+    if (e.status != RadarStatus.errorNotFound) {
+      debugPrint('cancelTrip failed: ${e.status}');
+    }
   }
 }
 ```

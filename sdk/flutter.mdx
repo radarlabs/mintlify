@@ -3,37 +3,37 @@ title: "Flutter SDK"
 description: "Install, configure, and call the flutter_radar package, with native setup, version pairing, and feature availability for iOS and Android."
 ---
 
-By the end of this page, you will have `flutter_radar` installed, the native iOS and Android projects configured, and a reference for every method and listener the package exposes.
+By the end of this page, you will have `flutter_radar` installed, the native iOS and Android projects configured, and a reference for every method and stream the package exposes.
 
-This page documents `flutter_radar` 3.12.4, the latest stable release. The source is on [GitHub](https://github.com/radarlabs/flutter-radar) and the package is on [pub.dev](https://pub.dev/packages/flutter_radar).
+This page documents `flutter_radar` 4.0.0. The source is on [GitHub](https://github.com/radarlabs/flutter-radar) and the package is on [pub.dev](https://pub.dev/packages/flutter_radar). To upgrade from an earlier version, see the package's [migration guide](https://github.com/radarlabs/flutter-radar/blob/master/MIGRATION.MD).
 
 ## Versions and feature availability
 
-| Item | `flutter_radar` 3.12.4 |
+| Item | `flutter_radar` 4.0.0 |
 | --- | --- |
-| Dart SDK | 2.12.0 or later, below 4.0.0. |
-| Flutter | 1.20.0 or later. The plugin uses the v2 Android embedding. |
-| iOS SDK | `RadarSDK` 3.19.5, declared by the plugin's podspec. Minimum iOS 10.0. |
-| Android SDK | `io.radar:sdk:3.18.10`, declared by the plugin's Gradle file. |
+| Dart SDK | 3.7.0 or later, below 4.0.0. |
+| Flutter | 3.29.0 or later. |
+| iOS SDK | `RadarSDK` 4.0.0, `RadarSDKMotion` 4.0.0, and `RadarSDKFraud` 1.6.0, bundled in the plugin as XCFrameworks. Minimum iOS 15.0. |
+| Android SDK | `io.radar:sdk:5.0.0` and `io.radar:sdk-fraud:1.3.1`, declared by the plugin's Gradle file. Minimum API level 23. |
 
 | Feature | Available | Notes |
 | --- | --- | --- |
-| Foreground and background tracking | Yes | Presets, custom options, mock tracking, listeners. |
-| Trips | Yes | `startTrip()`, `updateTrip()`, `completeTrip()`, `cancelTrip()`. No multi-leg methods. |
-| Verified location (Geo-compliance and Fraud) | Partial | `trackVerified()`, `getVerifiedLocationToken()`, and `startTrackingVerified()` are exposed. See [Verified location](#verified-location). |
-| Beacons | Yes | `beacons` option on `trackOnce()`, `trackVerified()`, `startTrackingVerified()`, and tracking options. |
+| Foreground and background tracking | Yes | Presets, custom options, mock tracking, listener streams, and a background handler that runs when the app isn't. |
+| Trips | Yes | Includes multi-leg trips: `updateTripLeg()`, `updateCurrentTripLeg()`, and `reorderTripLegs()`. |
+| Verified location (Geo-compliance and Fraud) | Yes | `trackVerified()`, `getVerifiedLocationToken()`, `startTrackingVerified()`, and `revealRisk()`. See [Verified location](#verified-location). |
+| Beacons | Yes | `beacons` option on `trackOnce()`, `trackVerified()`, `startTrackingVerified()`, and tracking options, plus `startRangingBeacons()`. |
 | Maps and address UI | No | The package has no map or autocomplete widget. Use the geocoding and search methods with your own UI. |
-| In-app messages | No | Not exposed in 3.12.4. |
+| In-app messages | Yes | `showInAppMessage()`. See [In-app messages](#in-app-messages). |
 
-The package doesn't expose user tags, product, or initialization options. For how the wrappers compare, see [SDK overview and compatibility](/sdk/sdk).
+For how the wrappers compare, see [SDK overview and compatibility](/sdk/sdk).
 
 ## Install
 
 Add the package to your `pubspec.yaml` file:
 
 ```yaml
-dependencies: 
-  flutter_radar: ^3.12.4
+dependencies:
+  flutter_radar: ^4.0.0
 ```
 
 Then, update dependencies:
@@ -44,7 +44,7 @@ flutter pub get
 
 ### iOS
 
-1. In `ios/Podfile`, set `platform :ios, '10.0'` or later for your target, then run `pod install` from the `ios/` directory. The plugin's podspec brings in `RadarSDK`.
+1. The plugin requires iOS 15.0 or later. If `ios/Podfile` sets a `platform :ios` below `'15.0'`, raise it. The plugin bundles `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud`.
 
 2. Add location usage descriptions to `ios/Runner/Info.plist`. These strings appear in the permission prompts.
 
@@ -56,101 +56,31 @@ flutter pub get
 
 3. For background tracking with the responsive or continuous preset, open the Runner target in Xcode, select **Signing & Capabilities**, add **Background Modes**, and select **Location updates** and **Background fetch**. Your `Info.plist` then lists `location` and `fetch` under `UIBackgroundModes`.
 
-4. Initialize the SDK in `application:didFinishLaunchingWithOptions:` with your publishable key. Native initialization keeps the SDK ready when iOS relaunches the app in the background, before your Dart code runs.
-
-<CodeGroup>
-
-```swift Swift
-import UIKit
-import Flutter
-
-import RadarSDK
-
-@main
-@objc class AppDelegate: FlutterAppDelegate {
-  override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    Radar.initialize(publishableKey: "prj_test_pk_...")
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-}
-```
-
-```objc Objective-C
-#import "AppDelegate.h"
-#import "GeneratedPluginRegistrant.h"
-
-#import <RadarSDK/RadarSDK.h>
-
-@implementation AppDelegate
-
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-  [GeneratedPluginRegistrant registerWithRegistry:self];
-  [Radar initializeWithPublishableKey:@"prj_test_pk_..."];
-  return [super application:application didFinishLaunchingWithOptions:launchOptions];
-}
-
-@end
-```
-
-</CodeGroup>
+Call `Radar.initialize()` from Dart. To run Dart code when iOS launches your app in the background, register a background handler. See [Receive events in the background](#receive-events-in-the-background).
 
 ### Android
 
-1. Add the Radar Android SDK to the `dependencies` section of `android/app/build.gradle`. The plugin declares the SDK as an internal dependency, so your app module needs its own declaration to call `Radar` from native code. Keep the version in line with the one the plugin pins.
+1. In `android/app/build.gradle` or `android/app/build.gradle.kts`, set `minSdk` to 23 or later.
 
-   ```gradle
-   dependencies { 
-     implementation 'io.radar:sdk:3.18.+'
-   }
-   ```
+2. Add permissions to `android/app/src/main/AndroidManifest.xml` for the features you use. For background tracking without a foreground service, when you target API level 29 or later, add `ACCESS_BACKGROUND_LOCATION`. Add `android.permission.ACTIVITY_RECOGNITION` if you use motion activity detection. For the full permission list, see the [Android SDK reference](/sdk/android).
 
-   When you upgrade `flutter_radar`, update this line to match the Android SDK version the new plugin release pins. Each release lists it on the [releases page](https://github.com/radarlabs/flutter-radar/releases).
+3. If you use the continuous preset, set `foregroundServiceEnabled: true` in your tracking options, or turn on the foreground service in remote tracking options, declare the Radar foreground service and the `FOREGROUND_SERVICE_LOCATION` permission. Without them, the SDK logs an error and tracks without a foreground service, and Android may throttle background location.
 
-2. Initialize the SDK in `onCreate()` of your `Application` class with your publishable key, and reference the class in your manifest with `android:name=".MainApplication"` on the `application` element.
-
-<CodeGroup>
-
-```kotlin Kotlin
-import android.app.Application
-
-import io.radar.sdk.Radar
-
-class MainApplication : Application() {
-
-  override fun onCreate() {
-    super.onCreate()
-    Radar.initialize(this, "prj_test_pk_...")
-  }
-}
-```
-
-```java Java
-import android.app.Application;
-
-import io.radar.sdk.Radar;
-
-public class MainApplication extends Application {
-
-  @Override
-  public void onCreate() {
-    super.onCreate();
-    Radar.initialize(this, "prj_test_pk_...");
-  }
-}
-```
-
-</CodeGroup>
-
-3. Add permissions to `android/app/src/main/AndroidManifest.xml` for the features you use. For background tracking without a foreground service, when you target API level 29 or later, add `ACCESS_BACKGROUND_LOCATION`:
-
-   ```xml
-   <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+   ```xml AndroidManifest.xml
+   <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+       xmlns:tools="http://schemas.android.com/tools">
+       <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+       <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+       <application>
+           <service
+               android:name="io.radar.sdk.RadarForegroundService"
+               android:foregroundServiceType="location"
+               tools:targetApi="26" />
+       </application>
    </manifest>
    ```
 
-   Add `android.permission.ACTIVITY_RECOGNITION` if you use motion activity detection. For the full permission list, see the [Android SDK reference](/sdk/android).
+Call `Radar.initialize()` from Dart. The plugin delivers background updates to your Dart code; see [Receive events in the background](#receive-events-in-the-background).
 
 ## Integrate
 
@@ -162,14 +92,21 @@ Import the package:
 import 'package:flutter_radar/flutter_radar.dart';
 ```
 
-All methods are static methods on the `Radar` class and return a `Future`.
+All methods are static methods on the `Radar` class and return a `Future`. Listeners are broadcast `Stream`s on the same class, such as `Radar.onEvents`.
 
 ### Initialize
 
 Initialize the SDK with your publishable key when your app starts:
 
 ```dart
-await Radar.initialize('prj_test_pk_...');
+import 'package:flutter/widgets.dart';
+import 'package:flutter_radar/flutter_radar.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Radar.initialize('prj_test_pk_...');
+  runApp(const SizedBox());
+}
 ```
 
 Use your test publishable key (`prj_test_pk_...`) in development and your live publishable key (`prj_live_pk_...`) in production.
@@ -178,63 +115,73 @@ Use your test publishable key (`prj_test_pk_...`) in development and your live p
   Use publishable keys in client code. Never put a secret key in an app or web page.
 </Warning>
 
-`Radar.initialize()` takes one argument, the publishable key. It also connects the listener channel, so call it before you register listeners.
+Call `Radar.initialize()` before any other Radar method. It also connects the listener streams.
+
+`Radar.isInitialized()` returns `true` after initialization. `Radar.sdkVersion()` returns the version of the native Radar SDK, such as `4.0.0`.
 
 ### Identify user
 
-Identify the user with an ID, metadata, and a description:
+Until you identify the user, Radar identifies the user by device ID.
+
+| Method | Description |
+| --- | --- |
+| `Radar.setUserId(String userId)` | Sets a stable, unique ID for the user, shown as **External ID** in the dashboard. |
+| `Radar.getUserId()` | Returns the current user ID, or `null`. |
+| `Radar.setMetadata(Map<String, dynamic> metadata)` | Sets custom key-value pairs for the user. Up to 16 keys, with values of type string, boolean, or number. |
+| `Radar.getMetadata()` | Returns the current metadata, or `null`. |
+| `Radar.setDescription(String description)` | Sets an optional description for the user, displayed in the dashboard. |
+| `Radar.getDescription()` | Returns the current description, or `null`. |
+| `Radar.setUserLanguage(String? userLanguage)` | Sets the user's preferred language as a BCP 47 language tag, such as `"en"` or `"es-PR"`. Pass `null` to clear. |
+| `Radar.getUserLanguage()` | Returns the current user language, or `null`. |
+| `Radar.setProduct(String? product)` | Sets an optional product name, displayed in the dashboard and reports. Pass `null` to clear. |
+| `Radar.getProduct()` | Returns the current product, or `null`. |
+| `Radar.setAnonymousTrackingEnabled(bool enabled)` | When enabled, `trackOnce()` and `startTracking()` don't create user records on the server and don't send stable device IDs, user IDs, or user metadata. Disabled by default. |
+
+For example, to identify a user:
 
 ```dart
-Radar.setUserId('user-123');
-Radar.setMetadata({'tier': 'gold', 'orders': 12, 'optedIn': true});
-Radar.setDescription('Example user');
+await Radar.setUserId('user-123');
+await Radar.setMetadata({'tier': 'gold', 'orders': 12, 'optedIn': true});
+await Radar.setDescription('Example user');
 ```
 
-| Method | Argument |
-| --- | --- |
-| `setUserId(userId)` | A stable unique ID for the user. |
-| `setMetadata(metadata)` | A `Map<String, dynamic>` with string, number, or boolean values. Radar accepts up to 16 keys. |
-| `setDescription(description)` | A string shown in the Radar dashboard. |
+<Warning>
+  Don't send personal information, such as names, email addresses, or publicly available IDs, for `userId`.
+</Warning>
 
-These values persist across app sessions, so call each setter once, for example after login. `getUserId()`, `getMetadata()`, and `getDescription()` return the stored values.
-
-`Radar.setAnonymousTrackingEnabled(enabled)` turns anonymous tracking on or off.
+These values persist across app sessions, so call each setter only when a value changes, for example after login.
 
 ### Debug logging
 
 By default, only critical errors are logged to the console. To change the level, call:
 
 ```dart
-Radar.setLogLevel('debug');
+await Radar.setLogLevel(RadarLogLevel.debug);
 ```
 
-Valid levels are `'none'`, `'error'`, `'warning'`, `'info'`, and `'debug'`. To receive log lines in Dart, register `Radar.onLog()`.
+Valid levels are `RadarLogLevel.none`, `.error`, `.warning`, `.info`, and `.debug`. To receive log lines in Dart, listen to `Radar.onLog`.
 
-`Radar.logBackgrounding()` and `Radar.logResigningActive()` record app lifecycle events. `Radar.logTermination()` does the same on iOS only.
+`Radar.logBackgrounding()` and `Radar.logResigningActive()` record app lifecycle events. `Radar.logTermination()` does the same on iOS and does nothing on Android.
 
 ### Request permissions
 
-The user must grant location permission before you track. To read the current status, call:
+The user must grant location permission before you track. `Radar.getPermissionsStatus()` returns the current status, and `Radar.requestPermissions()` returns the status after the user responds:
 
 ```dart
-String? status = await Radar.getPermissionsStatus();
-```
+Future<bool> requestForeground() async {
+  final status = await Radar.requestPermissions(false);
+  return status.isGranted;
+}
 
-`status` is one of:
-
-- `GRANTED_FOREGROUND`
-- `GRANTED_BACKGROUND`
-- `DENIED`
-- `NOT_DETERMINED`
-
-To request permission, call:
-
-```dart
-await Radar.requestPermissions(false); // foreground
-await Radar.requestPermissions(true);  // background
+Future<bool> requestBackground() async {
+  final status = await Radar.requestPermissions(true);
+  return status == RadarPermissionsStatus.grantedBackground;
+}
 ```
 
 The argument is a boolean: `true` requests background permission and `false` requests foreground permission. Request foreground permission first. On iOS, the background prompt appears only after the user grants foreground permission.
+
+The status is a `RadarPermissionsStatus`: `grantedForeground`, `grantedBackground`, `denied`, `notDetermined`, or `unknown`. `isGranted` is `true` for either granted value.
 
 To verify, build and run the app on a device and confirm both prompts appear. For when to ask for each level, see [Understand foreground and background location permissions](/fundamentals/location-permissions).
 
@@ -243,186 +190,279 @@ To verify, build and run the app on a device and confirm both prompts appear. Fo
 After you initialize the SDK and the user grants permission, track the user's location once:
 
 ```dart
-var res = await Radar.trackOnce();
-if (res?['status'] == 'SUCCESS') {
-  // res['location'], res['events'], res['user']
+try {
+  final result = await Radar.trackOnce();
+  for (final event in result.events) {
+    debugPrint('Radar event: ${event.type}');
+  }
+  debugPrint('In ${result.user?.geofences.length ?? 0} geofences');
+} on RadarException catch (e) {
+  debugPrint('trackOnce failed: ${e.status}');
 }
 ```
 
-`trackOnce()` takes optional named parameters:
+`trackOnce()` returns a `RadarTrackResult` with `location`, `events`, and `user`. It takes optional named parameters:
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `location` | `Map<String, dynamic>` | No | Sends this location instead of reading the device location. See [Manual tracking](#manual-tracking). |
-| `desiredAccuracy` | `String` | No | One of `'high'`, `'medium'`, or `'low'`. |
+| `location` | `RadarLocation` | No | Sends this location instead of reading the device location. See [Manual tracking](#manual-tracking). |
+| `desiredAccuracy` | `RadarTrackingOptionsDesiredAccuracy` | No | `high`, `medium`, `low`, or `none`. |
 | `beacons` | `bool` | No | Ranges nearby beacons. |
 
-Methods that call the Radar API resolve to a `Map` with a `status` key. Check it before you read other keys. `status` is `SUCCESS` or one of:
+Methods that call the Radar API return a typed result and throw a `RadarException` when the request fails. Read the reason from `RadarException.status`, a `RadarStatus`:
 
-- **`ERROR_PUBLISHABLE_KEY`**: SDK not initialized
-- **`ERROR_PERMISSIONS`**: location permissions not granted
-- **`ERROR_LOCATION`**: location services error or timeout
-- **`ERROR_BLUETOOTH`**: beacon ranging error or timeout
-- **`ERROR_NETWORK`**: network error or timeout
-- **`ERROR_BAD_REQUEST`**: bad request (missing or invalid params)
-- **`ERROR_UNAUTHORIZED`**: unauthorized (invalid API key)
-- **`ERROR_PAYMENT_REQUIRED`**: payment required (organization disabled or usage exceeded)
-- **`ERROR_FORBIDDEN`**: forbidden (insufficient permissions or no beta access)
-- **`ERROR_NOT_FOUND`**: not found
-- **`ERROR_RATE_LIMIT`**: too many requests (rate limit exceeded)
-- **`ERROR_SERVER`**: internal server error
-- **`ERROR_UNKNOWN`**: unknown error
+- **`errorPublishableKey`**: SDK not initialized
+- **`errorPermissions`**: location permissions not granted
+- **`errorLocation`**: location services error or timeout (20 seconds)
+- **`errorBluetooth`**: beacon ranging error or timeout (5 seconds)
+- **`errorNetwork`**: network error or timeout (10 seconds by default)
+- **`errorBadRequest`**: bad request (missing or invalid params)
+- **`errorUnauthorized`**: unauthorized (invalid API key)
+- **`errorPaymentRequired`**: payment required (organization disabled or usage exceeded)
+- **`errorForbidden`**: forbidden (insufficient permissions or no beta access)
+- **`errorNotFound`**: not found
+- **`errorPlugin`**: a required plugin is missing
+- **`errorRateLimit`**: too many requests (rate limit exceeded)
+- **`errorServer`**: internal server error
+- **`errorUnknown`**: unknown error
 
-If the platform call itself throws, these methods catch the `PlatformException` and resolve to a map with an `error` key instead.
+A `PlatformException` means the plugin itself failed, not the Radar request. A location the SDK obtained before a request failed is still delivered to `Radar.onClientLocation` and the background handler.
 
-`Radar.getLocation([accuracy])` reads the device location without sending it to Radar. It resolves to a map with `status`, `location`, and `stopped`.
+<Note>
+  A failed call you don't `await`, such as `Radar.trackOnce()` in an app lifecycle callback, is an uncaught async error that crash reporters record. Wrap it in `try`/`catch` or attach `catchError`.
+</Note>
+
+`Radar.getLocation({desiredAccuracy})` reads the device location without sending it to Radar. It returns a `RadarLocationResult` with `location` and `stopped`.
 
 ### Background tracking
 
 After you initialize the SDK and the user grants permission, start tracking in the background. The SDK supports custom tracking options and three presets:
 
-- **`EFFICIENT`**: A low frequency of location updates and the lowest battery usage. On Android, avoids Android vitals bad behavior thresholds.
-- **`RESPONSIVE`**: A medium frequency of location updates and low battery usage. Suitable for most consumer use cases.
-- **`CONTINUOUS`**: A high frequency of location updates and higher battery usage. Suitable for on-demand use cases such as delivery tracking.
+- **`RadarTrackingOptions.efficient`**: A low frequency of location updates and the lowest battery usage. On Android, avoids Android vitals bad behavior thresholds.
+- **`RadarTrackingOptions.responsive`**: A medium frequency of location updates and low battery usage. Suitable for most consumer use cases.
+- **`RadarTrackingOptions.continuous`**: A high frequency of location updates and higher battery usage. Suitable for on-demand use cases such as delivery tracking.
 
-Start tracking with one of the presets:
+The presets have different values on iOS and Android, and each one returns the values for the platform your app runs on. For example, `efficient` uses iOS visit monitoring to update only on stops and exits, while on Android it updates as often as every 6 minutes while moving. `continuous` starts a foreground service on Android only. For each platform's values, see [iOS presets](/sdk/tracking#ios-presets) and [Android presets](/sdk/tracking#android-presets). To use one platform's values explicitly, use the platform-specific constants, such as `RadarTrackingOptions.responsiveIOS` and `RadarTrackingOptions.responsiveAndroid`.
+
+Start tracking with a preset:
 
 ```dart
-Radar.startTracking('efficient');
-
-Radar.startTracking('responsive');
-
-Radar.startTracking('continuous');
+await Radar.startTracking(RadarTrackingOptions.responsive);
 ```
 
-Call one of these once. Tracking options persist across app sessions. An unrecognized preset name starts tracking with the responsive preset.
+Call it once. Tracking options persist across app sessions.
 
-Presets cover most use cases. To customize, pass a full options map to `startTrackingCustom()`. The `Radar` class has `presetEfficient`, `presetResponsive`, and `presetContinuous` maps, which resolve to the right values for the current platform, so you can start from a preset and change the fields you need. For field meanings, units, and defaults, see the [tracking options reference](/sdk/tracking).
+Presets cover most use cases. To customize, start from a preset and change the fields you need with `copyWith()`. Intervals are `Duration`s. For field meanings and defaults, see the [tracking options reference](/sdk/tracking).
 
 ```dart
 // Android only: configure the foreground service notification
-Radar.setForegroundServiceOptions({
-  'text': 'Location tracking started',
-  'title': 'Location updates',
-  'importance': 2,
-  'updatesOnly': false,
-  'activity': 'com.example.app.MainActivity',
-});
+await Radar.setForegroundServiceOptions(
+  const RadarForegroundServiceOptions(
+    text: 'Location tracking started',
+    title: 'Location updates',
+    importance: 2,
+    activity: 'com.example.app.MainActivity',
+  ),
+);
 
-Radar.startTrackingCustom({
-  ...Radar.presetContinuous,
-  'desiredStoppedUpdateInterval': 180,
-  'desiredMovingUpdateInterval': 60,
-  'desiredSyncInterval': 50,
-});
+await Radar.startTracking(
+  RadarTrackingOptions.continuous.copyWith(
+    desiredStoppedUpdateInterval: const Duration(minutes: 3),
+    desiredMovingUpdateInterval: const Duration(minutes: 1),
+    desiredSyncInterval: const Duration(seconds: 50),
+  ),
+);
 ```
+
+`setForegroundServiceOptions()` does nothing on iOS.
 
 To check and stop tracking:
 
 ```dart
-bool? tracking = await Radar.isTracking();
-Radar.stopTracking();
+final tracking = await Radar.isTracking();
+if (tracking == true) {
+  await Radar.stopTracking();
+}
 ```
 
-`Radar.getTrackingOptions()` resolves to the options in use. `Radar.isUsingRemoteTrackingOptions()` resolves to `true` when [remote configuration](/sdk/remote-configuration) controls them.
+`Radar.getTrackingOptions()` returns the `RadarTrackingOptions` in use. `Radar.isUsingRemoteTrackingOptions()` returns `true` when [remote configuration](/sdk/remote-configuration) controls them.
 
 #### Listen for events
 
-Register a callback for each update you want. Each callback receives a `Map`:
+Each listener is a broadcast stream on `Radar`. Call `listen()` to subscribe, and cancel the returned `StreamSubscription` to stop:
 
 ```dart
-void onClientLocation(Map res) {
-  // res['location'], res['stopped'], res['source']
-}
+final subscription = Radar.onEvents.listen((update) {
+  for (final event in update.events) {
+    if (event.type == RadarEventType.userEnteredGeofence) {
+      debugPrint('Entered ${event.geofence?.externalId}');
+    }
+  }
+});
 
-void onLocation(Map res) {
-  // res['location'], res['user']
-}
-
-void onEvents(Map res) {
-  // res['events'], res['user']
-}
-
-void onError(Map res) {
-  // res['status']
-}
-
-Radar.onClientLocation(onClientLocation);
-Radar.onLocation(onLocation);
-Radar.onEvents(onEvents);
-Radar.onError(onError);
+// When whatever owns the subscription goes away, such as in State.dispose():
+await subscription.cancel();
 ```
 
-| Listener | Remove with | Callback map keys |
+| Stream | Update type | Fields |
 | --- | --- | --- |
-| `onClientLocation` | `offClientLocation()` | `location`, `stopped`, `source` |
-| `onLocation` | `offLocation()` | `location`, `user` |
-| `onEvents` | `offEvents()` | `events`, `user` |
-| `onError` | `offError()` | `status` |
-| `onLog` | `offLog()` | `message` |
-| `onToken` | `offToken()` | `token` |
+| `onClientLocation` | `RadarClientLocationUpdate` | `location`, `stopped`, `source` |
+| `onLocation` | `RadarLocationUpdate` | `location`, `user` |
+| `onEvents` | `RadarEventsUpdate` | `events`, `user` |
+| `onError` | `RadarErrorUpdate` | `status` |
+| `onLog` | `RadarLogUpdate` | `message` |
+| `onToken` | `RadarTokenUpdate` | `token` |
+| `onIpChanged` | `RadarIpChangedUpdate` | None |
+| `onSharingChanged` | `RadarSharingChangedUpdate` | `sharing` |
 
-Register each listener once, after `Radar.initialize()` and before tracking begins. Registering a second callback for the same listener throws `RadarExistingCallbackException`, so call the matching `off` method first.
+Any number of listeners can subscribe to each stream. Updates are delivered while the Flutter engine is running, and updates that arrive with no listener are dropped. To show the latest update in your UI, pass a stream to a `StreamBuilder`, which subscribes and cancels for you:
 
-Callbacks are delivered to Dart over the plugin's method channel, so they fire while the Flutter engine is running. To act on events when your app isn't running, use the native delegate or receiver described in the [iOS SDK reference](/sdk/ios) and [Android SDK reference](/sdk/android), or send events to your backend with [webhooks](/integrations/webhooks).
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_radar/flutter_radar.dart';
+
+class LastLocation extends StatelessWidget {
+  const LastLocation({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<RadarLocationUpdate>(
+      stream: Radar.onLocation,
+      builder: (context, snapshot) {
+        final stopped = snapshot.data?.user.stopped;
+        return Text(stopped == null
+            ? 'Waiting for a location'
+            : stopped ? 'Stopped' : 'Moving');
+      },
+    );
+  }
+}
+```
+
+#### Receive events in the background
+
+To run Dart code for every update, including when your app is in the background or was terminated, register a background handler. The handler must be a top-level or static function annotated with `@pragma('vm:entry-point')`. It receives a `RadarUpdate`, the sealed type of every stream update, so it can `switch` over them:
+
+```dart
+import 'package:flutter/foundation.dart';
+import 'package:flutter_radar/flutter_radar.dart';
+
+@pragma('vm:entry-point')
+Future<void> radarBackgroundHandler(RadarUpdate update) async {
+  switch (update) {
+    case RadarEventsUpdate(:final events):
+      for (final event in events) {
+        debugPrint('Radar event: ${event.type}');
+      }
+    case RadarErrorUpdate(:final status):
+      debugPrint('Radar error: $status');
+    case RadarLocationUpdate() ||
+        RadarClientLocationUpdate() ||
+        RadarLogUpdate() ||
+        RadarTokenUpdate() ||
+        RadarIpChangedUpdate() ||
+        RadarSharingChangedUpdate():
+      break;
+  }
+}
+
+Future<void> setUpRadar() async {
+  await Radar.initialize('prj_test_pk_...');
+  await Radar.registerBackgroundHandler(radarBackgroundHandler);
+}
+```
+
+Register the handler during app startup. It persists, and the plugin delivers updates to it one at a time, in the running Flutter engine or in a headless engine it starts. The handler and the streams are independent, so when both are registered on a running engine, both can receive the same update. `Radar.unregisterBackgroundHandler()` removes the handler.
 
 ### Mock tracking
 
 To simulate a sequence of location updates for testing, call `mockTracking()`. This example simulates 10 updates, 3 seconds apart, by car:
 
 ```dart
-Radar.mockTracking( 
-  origin: {'latitude': 40.714708, 'longitude': -74.035807}, 
-  destination: {'latitude': 40.717410, 'longitude': -74.053334}, 
-  mode: 'car', 
-  steps: 10, 
-  interval: 3
+await Radar.mockTracking(
+  origin: const RadarLocation(latitude: 40.714708, longitude: -74.035807),
+  destination: const RadarLocation(latitude: 40.717410, longitude: -74.053334),
+  mode: RadarRouteMode.car,
+  steps: 10,
+  interval: const Duration(seconds: 3),
 );
 ```
 
-`interval` is in seconds.
+`interval` is from 1 to 60 seconds. `mockTracking()` returns once the simulation starts, and each step is delivered to `onLocation`, `onEvents`, and the background handler. Mock steps aren't delivered to `onClientLocation`.
 
 ### Trip tracking
 
 Start a trip to a destination geofence. `trackingOptions` is optional and applies while the trip is active.
 
 ```dart
-var res = await Radar.startTrip(
-  tripOptions: {
-    'externalId': 'order-299',
-    'destinationGeofenceTag': 'store',
-    'destinationGeofenceExternalId': 'store-42',
-    'mode': 'car',
-  },
-  trackingOptions: Radar.presetContinuous,
+final result = await Radar.startTrip(
+  tripOptions: const RadarTripOptions(
+    externalId: 'order-299',
+    destinationGeofenceTag: 'store',
+    destinationGeofenceExternalId: 'store-42',
+    mode: RadarRouteMode.car,
+  ),
+  trackingOptions: RadarTrackingOptions.continuous,
 );
-// res['status'], res['trip'], res['events']
+debugPrint('Trip ${result.trip.externalId} is ${result.trip.status}');
 ```
+
+`startTrip()`, `updateTrip()`, `completeTrip()`, and `cancelTrip()` return a `RadarTripResult` with `trip` and `events`, and throw a `RadarException` on failure.
 
 Update the trip. Both named parameters are required.
 
 ```dart
-var res = await Radar.updateTrip(
-  options: {
-    'externalId': 'order-299',
-    'metadata': {'parkingSpot': '5'},
-  },
-  status: 'arrived',
+await Radar.updateTrip(
+  options: const RadarTripOptions(
+    externalId: 'order-299',
+    metadata: {'parkingSpot': '5'},
+  ),
+  status: RadarTripStatus.arrived,
 );
 ```
 
-`status` is one of `'started'`, `'approaching'`, `'arrived'`, `'completed'`, or `'canceled'`. Any other value leaves the status unchanged.
+To leave the status unchanged, pass `RadarTripStatus.unknown`.
 
 Complete or cancel the trip:
 
 ```dart
 await Radar.completeTrip();
-await Radar.cancelTrip();
 ```
+
+`cancelTrip()` works the same way. When there's no active trip, `updateTrip()`, `completeTrip()`, and `cancelTrip()` throw `RadarException` with `RadarStatus.errorBadRequest`. `errorNotFound` means the trip had already ended on the server, and the SDK clears it either way.
 
 If tracking was off before the trip started, it stops when the trip ends. Otherwise it reverts to the tracking options in use before the trip.
 
-`Radar.getTripOptions()` resolves to the current trip options.
+`Radar.getTripOptions()` returns the current `RadarTripOptions`, and `Radar.getTrip()` returns the current `RadarTrip`, including its legs. Both return `null` when no trip is active.
+
+#### Multi-leg trips
+
+<Info>
+  Multi-leg trips must be enabled for your project. Contact your Radar account team.
+</Info>
+
+Pass `legs` in the trip options. Build each leg with `RadarTripLeg.geofence()`, `RadarTripLeg.geofenceId()`, `RadarTripLeg.address()`, or `RadarTripLeg.coordinates()`:
+
+```dart
+await Radar.startTrip(
+  tripOptions: const RadarTripOptions(
+    externalId: 'route-789',
+    legs: [
+      RadarTripLeg.geofence(tag: 'store', externalId: 'store-42'),
+      RadarTripLeg.address('20 Jay St, Brooklyn, NY'),
+      RadarTripLeg.coordinates(
+        RadarCoordinate(latitude: 40.70390, longitude: -73.98670),
+        stopDuration: Duration(minutes: 5),
+      ),
+    ],
+  ),
+);
+
+// When the driver finishes a stop, Radar starts the next leg.
+await Radar.updateCurrentTripLeg(status: RadarTripLegStatus.completed);
+```
+
+`updateTripLeg(legId:, status:)` updates a specific leg, with leg IDs from `RadarTrip.legs`. `reorderTripLegs(legIds:)` changes the order. Both take an optional `tripId` and default to the current trip. Each returns a `RadarTripResult`.
 
 For the full workflow, see [Track pickups, deliveries, and workers](/geofencing/trips).
 
@@ -431,14 +471,14 @@ For the full workflow, see [Track pickups, deliveries, and workers](/geofencing/
 To send a location you already have, pass it as the named `location` parameter:
 
 ```dart
-var res = await Radar.trackOnce(
-  location: {
-    'latitude': 39.2904,
-    'longitude': -76.6122,
-    'accuracy': 65,
-  },
+final result = await Radar.trackOnce(
+  location: const RadarLocation(
+    latitude: 39.2904,
+    longitude: -76.6122,
+    accuracy: 65,
+  ),
 );
-// res['status'], res['location'], res['events'], res['user']
+debugPrint('${result.events.length} events');
 ```
 
 ### Verified location
@@ -447,116 +487,142 @@ The package exposes these verified location methods:
 
 | Method | Description |
 | --- | --- |
-| `trackVerified({bool? beacons})` | Runs a verified location check. Resolves to a map with `status` and `token`. |
-| `getVerifiedLocationToken()` | Resolves to a map with `status` and `token`. |
-| `startTrackingVerified(int interval, bool beacons)` | Starts periodic verified checks. `interval` is in seconds. |
+| `trackVerified({beacons, desiredAccuracy, reason, transactionId})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. |
+| `getVerifiedLocationToken()` | Returns the last token if it's still valid, or runs a new check. |
+| `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. |
 | `stopTrackingVerified()` | Stops periodic verified checks. |
-| `onToken(callback)` | Fires when a new token is available. The callback map has a `token` key. |
+| `isTrackingVerified()` | Returns whether periodic verified checks are running. |
+| `clearVerifiedLocationToken()` | Clears the last token. |
+| `setExpectedJurisdiction({countryCode, stateCode})` | Sets the expected country and state for jurisdiction checks. |
+| `setExpectedAddress(address)` | Sets the expected address. The result is in `user.expectedAddress`. |
+| `isSharing()` | Returns the current screen sharing state. `onSharingChanged` emits when it changes. |
+| `clearSharing()` | Clears the last screen sharing state. |
+| `revealRisk()` | Returns a `RadarRevealRiskToken` with device and network risk signals. |
+| `onToken` | Stream that emits a `RadarTokenUpdate` when a new token is available. |
 
 Run a verified location check and send the token to your backend:
 
 ```dart
-var res = await Radar.trackVerified();
-if (res?['status'] == 'SUCCESS') {
-  var token = res?['token'];
+try {
+  final verified = await Radar.trackVerified(
+    reason: 'login',
+    transactionId: 'order-789',
+  );
+  final token = verified.token;
   // Send the token to your backend and validate it there.
+  debugPrint('Token received: ${token != null}');
+} on RadarException catch (e) {
+  debugPrint('trackVerified failed: ${e.status}');
 }
 ```
 
-Reading the result in the app isn't validation. Send the token to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens).
+Reading `passed` or `failureReasons` in the app isn't validation. Send the token to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens).
 
-`flutter_radar` 3.12.4 pairs with the 3.18 and 3.19 native SDKs. `Radar.initialize()` in Dart takes only the publishable key, and the package doesn't install or configure a fraud plugin. Before you build a Geo-compliance or Fraud integration on Flutter, read [Fraud plugin setup](/sdk/fraud) and confirm the native requirements for your SDK versions with your Radar account team.
+The plugin bundles the fraud plugin for both platforms. On Android, pass `RadarInitializeOptions(fraud: true)` to `Radar.initialize()`. Verified location methods and `revealRisk()` also need SSL pinning and attestation set up in your native projects. See [Fraud plugin setup](/sdk/fraud).
 
 ### Beacons
 
-To range beacons on a single call, pass `beacons: true` to `trackOnce()` or `trackVerified()`. To range during background tracking, set `'beacons': true` in your tracking options.
+To range beacons on a single call, pass `beacons: true` to `trackOnce()` or `trackVerified()`. To range during background tracking, set `beacons: true` in your tracking options. To keep ranging in the foreground so that `trackVerified(beacons: true)` doesn't wait for a new ranging window, call `Radar.startRangingBeacons()`, and `Radar.stopRangingBeacons()` when you're done. Ranging with `startRangingBeacons()` needs Android 8.0 or later.
 
 Beacon ranging needs Bluetooth permission and native setup. See [Track indoor location with beacons](/geofencing/beacons).
 
 ### Location metadata
 
-The SDK can attach motion activity, speed, and heading to location updates. Turning it on is a native configuration step. See the [iOS SDK reference](/sdk/ios) and [Android SDK reference](/sdk/android).
+The SDK can attach motion activity, speed, and heading to location updates. Set `useMotion` and `usePressure` in your tracking options, then complete the native setup in the [iOS SDK reference](/sdk/ios) and [Android SDK reference](/sdk/android).
 
 ### Other APIs
 
-The package also exposes geocoding, search, routing, and conversion APIs. Each resolves to a map with a `status` key.
+The package also exposes geocoding, search, routing, and conversion APIs. Each throws a `RadarException` when the request fails.
 
 #### Geocoding
 
 Forward geocode an address with the [geocoding API](/api/geocoding):
 
 ```dart
-var res = await Radar.geocode('20 jay st brooklyn ny');
-// res['status'], res['addresses']
+final addresses = await Radar.geocode('20 jay st brooklyn ny');
+debugPrint(addresses.first.formattedAddress);
 ```
 
 Reverse geocode a location. Both named parameters are optional. Omit `location` to use the device location.
 
 ```dart
-var res = await Radar.reverseGeocode(
-  location: {'latitude': 40.783826, 'longitude': -73.975363},
+final addresses = await Radar.reverseGeocode(
+  location: const RadarLocation(latitude: 40.783826, longitude: -73.975363),
 );
-// res['status'], res['addresses']
+debugPrint(addresses.first.formattedAddress);
 ```
 
 Geocode the device's IP address to a city, state, and country:
 
 ```dart
-var res = await Radar.ipGeocode();
-// res['status'], res['address'], res['proxy']
+final result = await Radar.ipGeocode();
+debugPrint('${result.address.countryCode}, proxy: ${result.proxy}');
 ```
 
-`Radar.validateAddress(address)` validates a structured address map, such as one returned by `geocode()` or `autocomplete()`. It resolves to a map with `status`, `address`, and `verificationStatus`.
+Validate an address from its street and number with `validateStreetAddress()`, or from a single-line label with `validateAddressLabel()`. Both return a `RadarValidateAddressResult` with `address` and `verificationStatus`.
+
+```dart
+final result = await Radar.validateStreetAddress(
+  street: 'BROADWAY',
+  number: '841',
+  city: 'NEW YORK',
+  stateCode: 'NY',
+  postalCode: '10003',
+  countryCode: 'US',
+);
+if (result.verificationStatus == RadarAddressVerificationStatus.verified) {
+  debugPrint(result.address.formattedAddress);
+}
+```
 
 #### Search
 
-Autocomplete partial addresses and place names with the [search API](/api/search). `country`, `layers`, and `mailable` are also accepted.
+Autocomplete partial addresses and place names with the [search API](/api/search). `query` is required. `country`, `layers`, and `mailable` are also accepted.
 
 ```dart
-var res = await Radar.autocomplete( 
-  query: 'brooklyn roasting', 
-  near: {'latitude': 40.783826, 'longitude': -73.975363}, 
-  limit: 10
+final addresses = await Radar.autocomplete(
+  query: 'brooklyn roasting',
+  near: const RadarLocation(latitude: 40.783826, longitude: -73.975363),
+  limit: 10,
 );
-// res['status'], res['addresses']
 ```
 
 Search for geofences near a location, sorted by distance. `metadata` and `includeGeometry` are also accepted. `radius` is in meters.
 
 ```dart
-var res = await Radar.searchGeofences( 
-  near: {'latitude': 40.783826, 'longitude': -73.975363}, 
-  radius: 1000, 
-  tags: ['venue'], 
-  limit: 10
+final result = await Radar.searchGeofences(
+  near: const RadarLocation(latitude: 40.783826, longitude: -73.975363),
+  radius: 1000,
+  tags: ['venue'],
+  limit: 10,
 );
-// res['status'], res['geofences']
+debugPrint('${result.geofences.length} geofences');
 ```
 
-Search for places near a location, sorted by distance. `chainMetadata`, `categories`, and `groups` are also accepted.
+Search for places near a location, sorted by distance. `chainMetadata`, `categories`, `groups`, and `countryCodes` are also accepted.
 
 ```dart
-var res = await Radar.searchPlaces( 
-  near: {'latitude': 40.783826, 'longitude': -73.975363}, 
-  radius: 1000, 
+final result = await Radar.searchPlaces(
+  near: const RadarLocation(latitude: 40.783826, longitude: -73.975363),
+  radius: 1000,
   chains: ['starbucks'],
-  limit: 10
+  limit: 10,
 );
-// res['status'], res['places']
+debugPrint('${result.places.length} places');
 ```
 
 #### Distance
 
-Calculate travel distance and duration from an origin to a destination with the [routing API](/api/routing):
+Calculate travel distance and duration from an origin to a destination with the [routing API](/api/routing). `destination`, `modes`, and `units` are required. Omit `origin` to use the device location.
 
 ```dart
-var res = await Radar.getDistance( 
-  origin: {'latitude': 40.78382, 'longitude': -73.97536}, 
-  destination: {'latitude': 40.70390, 'longitude': -73.98670}, 
-  modes: ['foot', 'car'], 
-  units: 'imperial'
+final routes = await Radar.getDistance(
+  origin: const RadarLocation(latitude: 40.78382, longitude: -73.97536),
+  destination: const RadarLocation(latitude: 40.70390, longitude: -73.98670),
+  modes: {RadarRouteMode.foot, RadarRouteMode.car},
+  units: RadarRouteUnits.imperial,
 );
-// res['status'], res['routes']
+debugPrint('By car: ${routes.car?.duration?.text}');
 ```
 
 #### Matrix
@@ -564,46 +630,119 @@ var res = await Radar.getDistance(
 Calculate travel distance and duration between multiple origins and destinations. All four named parameters are required.
 
 ```dart
-var res = await Radar.getMatrix(
-  origins: [
-    {'latitude': 40.78382, 'longitude': -73.97536},
-    {'latitude': 40.70390, 'longitude': -73.98670},
+final matrix = await Radar.getMatrix(
+  origins: const [
+    RadarLocation(latitude: 40.78382, longitude: -73.97536),
+    RadarLocation(latitude: 40.70390, longitude: -73.98670),
   ],
-  destinations: [
-    {'latitude': 40.64189, 'longitude': -73.78779},
-    {'latitude': 35.99801, 'longitude': -78.94294},
+  destinations: const [
+    RadarLocation(latitude: 40.64189, longitude: -73.78779),
+    RadarLocation(latitude: 35.99801, longitude: -78.94294),
   ],
-  mode: 'car',
-  units: 'imperial',
+  mode: RadarRouteMode.car,
+  units: RadarRouteUnits.imperial,
 );
-// res['status'], res['matrix']
+debugPrint('${matrix.routeBetween(0, 1)?.distance?.text}');
 ```
 
 #### Conversions
 
-Log a conversion, such as a purchase or signup, to analyze alongside location activity. `name` and `metadata` are required. `revenue` is optional.
+Log a conversion, such as a purchase or signup, to analyze alongside location activity. `name` is required. `revenue` and `metadata` are optional. It returns the conversion as a `RadarEvent`.
 
 ```dart
-var res = await Radar.logConversion(
+final event = await Radar.logConversion(
   name: 'purchase',
   revenue: 12.5,
   metadata: {'sku': 'example-sku'},
 );
-// res['status'], res['event']
+debugPrint('Logged conversion ${event.id}');
 ```
 
 ### Notification options
 
-On Android, `setNotificationOptions()` sets the icon and color of the foreground service notification and event notifications. Values are resource names in your Android project.
+On Android, `setNotificationOptions()` sets the icon and color of the foreground service notification and event notifications. Icons are drawable resource names in your Android project, and colors are `Color`s.
 
 ```dart
-Radar.setNotificationOptions({
-  'iconString': 'icon_1',
-  'iconColor': 'color_1',
-});
+import 'dart:ui';
+
+import 'package:flutter_radar/flutter_radar.dart';
+
+Future<void> setNotificationOptions() async {
+  await Radar.setNotificationOptions(
+    const RadarNotificationOptions(
+      iconString: 'icon_1',
+      iconColor: Color(0xFF1E88E5),
+    ),
+  );
+}
 ```
 
-To set them separately, use `foregroundServiceIconString`, `foregroundServiceIconColor`, `eventIconString`, and `eventIconColor`. This method is Android only.
+To set them separately, use `foregroundServiceIconString`, `foregroundServiceIconColor`, `eventIconString`, and `eventIconColor`. This method does nothing on iOS.
+
+### Verify events
+
+After a user check-in or another form of verification, you can accept or reject an event. Radar uses event verifications to improve the accuracy and confidence level of future events.
+
+```dart
+Radar.acceptEvent(String eventId, {String? verifiedPlaceId})
+Radar.rejectEvent(String eventId)
+```
+
+For example, to accept an event:
+
+```dart
+await Radar.acceptEvent(event.id, verifiedPlaceId: event.place?.id);
+```
+
+For place entry events, `verifiedPlaceId` is the ID of the verified place. It may be `null`.
+
+### User tags
+
+Set tags on the user so that you can target [campaigns](/geofencing/geofences-and-places) at users with the corresponding tags:
+
+| Method | Description |
+| --- | --- |
+| `Radar.addTags(List<String> tags)` | Adds tags to the existing set. |
+| `Radar.removeTags(List<String> tags)` | Removes tags from the existing set. |
+| `Radar.setTags(List<String> tags)` | Replaces all tags. |
+| `Radar.getTags()` | Returns the current tags, or `null`. |
+
+For example:
+
+```dart
+await Radar.addTags(['tag1', 'tag2']);
+await Radar.removeTags(['tag1']);
+await Radar.setTags(['tag2', 'tag3']);
+final tags = await Radar.getTags();
+```
+
+### In-app messages
+
+To show an in-app message, build a `RadarInAppMessage` and pass it to `showInAppMessage()`:
+
+```dart
+import 'dart:ui';
+
+import 'package:flutter_radar/flutter_radar.dart';
+
+Future<void> showWelcome() async {
+  await Radar.showInAppMessage(
+    const RadarInAppMessage(
+      title: RadarInAppMessageText(text: 'Welcome', color: Color(0xFF000000)),
+      body: RadarInAppMessageText(
+        text: 'Your order is ready for pickup.',
+        color: Color(0xFF333333),
+      ),
+      button: RadarInAppMessageButton(
+        text: 'View order',
+        color: Color(0xFFFFFFFF),
+        backgroundColor: Color(0xFF1E88E5),
+        deepLink: 'example://orders/order-789',
+      ),
+    ),
+  );
+}
+```
 
 ## Support
 

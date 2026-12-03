@@ -33,7 +33,7 @@ These are the versions the reference pages document.
 | [Android](/sdk/android) | `io.radar:sdk` | 4.3.0 | API level 23 (Android 6.0) or later and Android Gradle Plugin 7.0 or later, from Android SDK 4.0.0 | Not applicable |
 | [Web](/sdk/web) | `radar-sdk-js` | 5.3.0 | A browser with `fetch`, `localStorage`, and, for device location, the Geolocation API on a secure origin | Not applicable |
 | [React Native](/sdk/react-native) | `react-native-radar` | 4.39.0 | React Native 0.80.0 or later, React 19.1.0 or later. Expo 43.0.5 or later if you use the config plugin. iOS 15.0 or later. | iOS SDK 3.45.0, Android SDK 4.1.0 |
-| [Flutter](/sdk/flutter) | `flutter_radar` | 3.12.4 (latest stable) | Dart 2.12.0 or later and below 4.0.0, Flutter 1.20.0 or later. iOS 10.0 or later. | iOS SDK 3.19.5, Android SDK 3.18.10 |
+| [Flutter](/sdk/flutter) | `flutter_radar` | 4.0.0 | Dart 3.7.0 or later and below 4.0.0, Flutter 3.29.0 or later. iOS 15.0 or later, Android API level 23 or later. | iOS SDK 4.0.0, Android SDK 5.0.0 |
 | [Capacitor](/sdk/capacitor) | `capacitor-radar` | 4.1.1 | Capacitor 8, Node.js 22 or later, JDK 21. iOS 15.0 or later, Android SDK level 24 or later. | iOS SDK 3.38.0, Android SDK 3.35.0 |
 | [Cordova](/sdk/cordova) | `@radarlabs/cordova-plugin-radar` | 3.9.1 (published April 2024) | iOS and Android | iOS SDK 3.9.14, Android SDK 3.9.8 |
 | [.NET MAUI](/sdk/maui) | `RadarIO.Xamarin` | 3.9.3 (latest stable) | .NET MAUI targets `net8.0-android21.0` and `net8.0-ios14.2`. Xamarin targets `MonoAndroid12.0` and `Xamarin.iOS`. | iOS SDK 3.9.6, Android SDK 3.9.8 |
@@ -50,7 +50,7 @@ The core SDK covers location tracking, geofence and place events, trips, beacons
 | Android | Yes | Yes | Yes | Yes | Yes. Ranging needs Android 8.0 (API level 26) or later. | Yes | Yes |
 | Web | Yes | No. The web SDK tracks only while your page is open. | Yes, while the page is open | No. The 5.3.0 reference has no trip leg methods. | No. The web SDK doesn't range beacons. | Yes | No |
 | React Native | Yes | Yes | Yes | Yes. `updateTripLeg()` and `reorderTripLegs()`. | Yes | Yes | Yes |
-| Flutter | Yes | Yes | Yes | No | Yes, through the `beacons` option | Yes | No. Not exposed in 3.12.4. |
+| Flutter | Yes | Yes | Yes | Yes. `updateTripLeg()`, `updateCurrentTripLeg()`, and `reorderTripLegs()`. | Yes, through the `beacons` option and `startRangingBeacons()` | Yes | Partial. The `silentPush` option and `setPushNotificationToken()` exist. The [silent push](/sdk/silent-push) setup steps cover native iOS, native Android, and React Native only. |
 | Capacitor | Yes | Yes | Yes | Partial. `updateTripLeg()`, `updateCurrentTripLeg()`, and `reorderTripLegs()` exist, but the typed trip options have no `legs` field. | Yes, through the `beacons` option | Yes | Partial. The `silentPush` option and `setPushNotificationToken()` exist. The [silent push](/sdk/silent-push) setup steps cover native iOS, native Android, and React Native only. |
 | Cordova | Yes | Yes. Inspect your merged Android manifest for the background location permission, as described in the [Cordova reference](/sdk/cordova#android). | Yes | No | Yes, through the `beacons` option | Yes | No. Not exposed in 3.9.1. |
 | .NET MAUI | Yes | Yes | Yes | No | Yes, through the `beacons` argument and tracking option | Yes | No. Not exposed in 3.9.3. |
@@ -68,7 +68,7 @@ Verified location checks (`Radar.trackVerified()`) and device and network risk a
 | Web | Yes | Yes | `@radarlabs/plugin-fraud` 1.6.x with `radar-sdk-js` 5.1.0 or later. Methods are on `Radar.fraud`. |
 | React Native | Yes | Yes | `react-native-radar` 4.x ships the iOS plugin (1.6.0 in 4.39.0), linked only when you opt in. You add the Android plugin, or the Expo config plugin adds it. |
 | Capacitor | Yes | Yes | `capacitor-radar` 4.1.1 bundles `RadarSDKFraud` 1.4.1 and `io.radar:sdk-fraud` 1.2.1. These pair with the older native SDKs that the plugin bundles, and [Fraud plugin setup](/sdk/fraud) has no Capacitor install section. |
-| Flutter | Partial | No. Not exposed in 3.12.4. | `trackVerified()`, `getVerifiedLocationToken()`, and `startTrackingVerified()` are exposed, but the package doesn't install or configure a fraud plugin. See the [Flutter reference](/sdk/flutter#verified-location). |
+| Flutter | Yes | Yes | `flutter_radar` 4.0.0 bundles `RadarSDKFraud` 1.6.0 and `io.radar:sdk-fraud` 1.3.1 with iOS SDK 4.0.0 and Android SDK 5.0.0. On Android, pass `fraud: true` in the initialize options. See the [Flutter reference](/sdk/flutter#verified-location). |
 | Cordova | Partial | No. Not exposed in 3.9.1. | The plugin exposes the verified location methods of the 3.9 native SDKs, which predate the current fraud plugin and token APIs. See the [Cordova reference](/sdk/cordova#verified-location). |
 | .NET MAUI | Partial | No. Not exposed in 3.9.3. | The package exposes the verified location methods of the 3.9 native SDKs, which predate the current fraud plugin and token APIs. See the [.NET MAUI reference](/sdk/maui#verified-location). |
 
