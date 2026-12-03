@@ -220,6 +220,7 @@ Radar reports what it observed, and your backend decides what your product does.
 
 - A risk level isn't a probability of fraud. It ranks cases for attention, and a legitimate user can score high.
 - There is no universal threshold. Choose what each level means for each action, and adjust it from recorded outcomes.
+- Radar scores risk in two ways: RF-1, a machine learning model that scores each check from 0 to 100, and configurable strikes-based scores. Both report low, medium, and high. See [Understand risk scores](/fraud/investigate-and-manage#understand-risk-scores).
 - `risk.level` on a risk assessment reflects the device and network signals in that assessment. `user.fraud.risk` on a verified location check is present when risk scores are enabled for your project. See [Fraud fields](/api/geolocation-tokens#fraud-fields).
 - A new device, several devices for one user, several users on one device, or a shared network is context, not proof. Households share devices, and offices put many people behind one IP address.
 
@@ -231,6 +232,8 @@ Radar has two kinds of rules, both configured in the dashboard.
 - **Fraud rules**: Match criteria on each location check, such as failure reasons, users for a device, or the check `reason`. A rule can open a case, block the associated users, block the associated devices, or a combination.
 
 Bypass rules are for internal testing only. Never apply them to real users.
+
+For the criteria a fraud rule can match, and how to work the cases it opens, see [Investigate fraud and manage rules](/fraud/investigate-and-manage).
 
 An analyst closes a case as fraud or as not fraud, which records that label for each user on the case. To record an outcome decided in your own systems, see the [Labels API](/api/labels).
 
@@ -244,6 +247,7 @@ Record what you concluded, including when nothing is wrong, by closing the case 
 
 ## See also
 
+- [Investigate fraud and manage rules](/fraud/investigate-and-manage)
 - [Assess risk and verify location](/fraud/assess-risk)
 - [Fraud plugin setup](/sdk/fraud)
 - [Geolocation token schema](/api/geolocation-tokens)
