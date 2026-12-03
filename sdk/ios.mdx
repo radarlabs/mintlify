@@ -20,7 +20,7 @@ In Xcode, select **File** \> **Add Package Dependencies**. Enter `https://github
 Pin the minor version, because new minor versions occasionally introduce breaking changes. Use the range operator:
 
 ```text
-.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "3.46.0"..<"3.47.0")
+.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "4.1.0"..<"4.2.0")
 ```
 
 Select only the `RadarSDK` product unless you also need motion data. See [Location metadata](#location-metadata).
@@ -30,7 +30,7 @@ Select only the `RadarSDK` product unless you also need motion data. See [Locati
 To install with [Carthage](https://github.com/Carthage/Carthage), add the following to your `Cartfile`:
 
 ```text
-github "radarlabs/radar-sdk-ios" ~> 3.46.0
+github "radarlabs/radar-sdk-ios" ~> 4.1.0
 ```
 
 Then run `carthage update` and drag `Build/iOS/RadarSDK.framework` into the **Linked Frameworks and Libraries** section of your target. Don't add the framework as an input to your `copy-frameworks` run script.
