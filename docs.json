@@ -291,6 +291,14 @@
         ]
       },
       {
+        "group": "Recipes",
+        "pages": [
+          "recipes/api-to-mobile-challenge",
+          "recipes/detect-account-takeover",
+          "recipes/detect-promo-abuse"
+        ]
+      },
+      {
         "group": "Fundamentals",
         "pages": [
           "fundamentals/context-types",

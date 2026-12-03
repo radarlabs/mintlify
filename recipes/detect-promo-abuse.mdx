@@ -1,0 +1,271 @@
+---
+title: "Detect promotion abuse across users and devices"
+sidebarTitle: "Detect promo abuse"
+description: "Check a promotion redemption against the users on the device, the devices on the account, your own redemption ledger, and known fraud hotspots."
+---
+
+By the end of this recipe, your backend will run a verified location check before it grants a promotion, and hold the redemption for review when one device has collected several accounts, one account has collected several devices, or the check came from a known fraud hotspot. Multi-accounting is the usual way a signup bonus or a referral credit is drained, and one account looks ordinary until you count what it shares with the others.
+
+<Info>
+  Verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
+</Info>
+
+## Complete example
+
+Your app runs the check with the redemption ID as the `transactionId`, so your backend can authorize that redemption once.
+
+<CodeGroup>
+
+```swift Swift
+import RadarSDK
+
+func redeem(promotionId: String) {
+  Radar.setUserId("user-123")
+
+  api.createRedemption(promotionId: promotionId) { redemptionId in
+    Radar.trackVerified(
+      beacons: false,
+      desiredAccuracy: .medium,
+      reason: "promo_redemption",
+      transactionId: redemptionId
+    ) { (status, token) in
+      guard status == .success, let jwt = token?.token else {
+        showCheckError(status)
+        return
+      }
+
+      api.grantRedemption(id: redemptionId, geolocationToken: jwt) { outcome in
+        switch outcome {
+        case .granted: showPromotionApplied()
+        case .underReview: showUnderReview()
+        case .rejected(let reasons): showFailure(reasons)
+        }
+      }
+    }
+  }
+}
+```
+
+```kotlin Kotlin
+import io.radar.sdk.Radar
+
+fun redeem(promotionId: String) {
+  Radar.setUserId("user-123")
+
+  api.createRedemption(promotionId) { redemptionId ->
+    Radar.trackVerified(reason = "promo_redemption", transactionId = redemptionId) { status, token ->
+      val jwt = token?.token
+      if (status != Radar.RadarStatus.SUCCESS || jwt == null) {
+        showCheckError(status)
+        return@trackVerified
+      }
+
+      api.grantRedemption(redemptionId, jwt) { outcome ->
+        when (outcome) {
+          is Outcome.Granted -> showPromotionApplied()
+          is Outcome.UnderReview -> showUnderReview()
+          is Outcome.Rejected -> showFailure(outcome.reasons)
+        }
+      }
+    }
+  }
+}
+```
+
+```javascript React Native
+import Radar from 'react-native-radar';
+
+async function redeem(promotionId) {
+  Radar.setUserId('user-123');
+
+  const { redemptionId } = await api.createRedemption(promotionId);
+
+  try {
+    const { token } = await Radar.trackVerified({
+      reason: 'promo_redemption',
+      transactionId: redemptionId,
+    });
+
+    const outcome = await api.grantRedemption(redemptionId, token.token);
+
+    if (outcome.status === 'granted') showPromotionApplied();
+    else if (outcome.status === 'under_review') showUnderReview();
+    else showFailure(outcome.failureReasons);
+  } catch (err) {
+    showCheckError(err);
+  }
+}
+```
+
+</CodeGroup>
+
+Your backend verifies the token, then reads the sharing counts and its own ledger. The thresholds are yours to set.
+
+```javascript Node.js
+import { jwtVerify } from 'jose';
+import { redemptions } from './store.js';
+
+const secret = new TextEncoder().encode(process.env.RADAR_JWT_SECRET_KEY);
+const requireLive = process.env.NODE_ENV === 'production';
+
+const MAX_USERS_PER_DEVICE = 2;
+const MAX_DEVICES_PER_USER = 3;
+
+app.post('/api/redemptions/:id/grant', requireSession, async (req, res) => {
+  const redemption = await redemptions.find(req.params.id);
+  if (!redemption || redemption.userId !== req.session.userId) {
+    return res.status(404).json({ error: 'redemption_not_found' });
+  }
+
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(req.body.geolocationToken ?? '', secret, {
+      algorithms: ['HS256'],
+    }));
+  } catch (err) {
+    return res.status(401).json({ error: 'invalid_geolocation_token' });
+  }
+
+  if (
+    payload.user?.userId !== redemption.userId ||
+    payload.transactionId !== redemption.id ||
+    (requireLive && payload.user?.live !== true)
+  ) {
+    return res.status(401).json({ error: 'invalid_geolocation_token' });
+  }
+
+  if (payload.passed !== true) {
+    return res.status(403).json({ status: 'rejected', failureReasons: payload.failureReasons });
+  }
+
+  const fraud = payload.user.fraud ?? {};
+  // A downgraded signal arrives as a warning, so read both lists.
+  const reasons = [...(payload.failureReasons ?? []), ...(payload.warningReasons ?? [])];
+
+  const flags = {
+    sharedDevice: (fraud.usersForThisDevice ?? 1) > MAX_USERS_PER_DEVICE,
+    manyDevices: (fraud.devicesForThisUser ?? 1) > MAX_DEVICES_PER_USER,
+    hotspot: reasons.includes('fraud_mocked_known_hotspot'),
+    // Your own ledger, keyed on the device, not on the account.
+    deviceAlreadyRedeemed: await redemptions.deviceHasRedeemed(
+      payload.user.deviceId,
+      redemption.promotionId
+    ),
+  };
+
+  if (Object.values(flags).some(Boolean)) {
+    await redemptions.transition(redemption.id, 'pending', 'under_review', { flags });
+    return res.json({ status: 'under_review' });
+  }
+
+  await redemptions.transition(redemption.id, 'pending', 'granted');
+  await redemptions.recordDevice(payload.user.deviceId, redemption.promotionId);
+  res.json({ status: 'granted' });
+});
+```
+
+## Prerequisites
+
+- Fraud is enabled for your project under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard.
+- The Radar SDK and fraud plugin in your app. See [Fraud plugin setup](/sdk/fraud).
+- A Test publishable key in your app, and the project's JWT secret key on your backend only. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- A review queue, or someone who works held redemptions. A flag that nobody reads is a redemption granted late.
+
+## Run the check before you grant the promotion
+
+Create the redemption on your backend first, so the redemption ID comes from you and not from your app. Pass it to `Radar.trackVerified()` as `transactionId` and pass `reason` as `promo_redemption`, from a small fixed set. Radar returns both in the token, so your backend can bind the check to the redemption it is authorizing and your analysts can filter these checks in the dashboard.
+
+Radar doesn't enforce single use. Your backend authorizes each redemption once, with a compare-and-set. See [Validate a token](/api/geolocation-tokens#validate-a-token).
+
+## Read the sharing counts
+
+Every verified token carries Radar's counts for the user and device that ran the check.
+
+| Field | Meaning |
+| --- | --- |
+| `user.fraud.usersForThisDevice` | Count of user IDs seen on this device. |
+| `user.fraud.devicesForThisUser` | Count of devices seen for this user ID. |
+| `user.deviceId` | The device the check ran on. |
+
+The counts cover your whole project, not one promotion, and they aren't a decision. Households share a tablet, families share a phone, and people replace devices. Pick thresholds from your own redemption history, hold the redemption instead of rejecting it, and move the thresholds once you see what the queue catches.
+
+These counts come only from a verified location check, because they depend on the user ID. A device and network risk assessment, `Radar.revealRisk()`, reports `device.deviceId` and no counts. See [Assess risk and verify location](/fraud/assess-risk).
+
+## Keep your own redemption ledger
+
+Radar's counts say how many accounts have used a device. They don't say that this device already took this promotion, because Radar doesn't know your promotions. Record `user.deviceId` against the promotion when you grant it, and check that ledger on the next redemption, as the example does. This is the check that catches the second account before its count has grown.
+
+Store the device IDs from verified tokens, and compare them only with other device IDs from verified tokens.
+
+## Check for hotspot activity
+
+A fraud hotspot is an area where many recent checks from several users have been flagged as risky, which is what a device farm looks like from the outside. A check inside one can carry `fraud_mocked_known_hotspot`. Whether a reason fails a check or is downgraded to a warning depends on your project's configuration, so read `failureReasons` and `warningReasons` together.
+
+In the dashboard, the **Hotspots** page shows current hotspots on a map and in a table. Select one to review its checks, reasons, users, and devices, and label it as confirmed fraud, suspected fraud, or not fraud. Network Explorer draws the connections between those users and devices, which is how a group of accounts sharing devices becomes visible as one network.
+
+When you confirm that a redemption was abuse, or that it wasn't, record it with the [Labels API](/api/labels).
+
+## Automate the response with a fraud rule
+
+A fraud rule watches every location check and acts when one matches, without a redemption in progress. Match on the users for a device, the devices for a user, the check `reason`, or a failure reason, and have the rule open a case with the associated users, devices, and checks, or block them. Scoping a rule to `reason` of `promo_redemption` keeps it off your ordinary logins. See [Configure rules and actions](/fraud/overview#configure-rules-and-actions).
+
+Start a rule in a state where it opens cases rather than blocks, and watch what it collects for a week before it blocks anyone. The cost of a wrong block here is a real customer losing a bonus they earned.
+
+## Handle results and errors
+
+| Result or error | What it means | What to do |
+| --- | --- | --- |
+| `passed` is `true` and no flag | Nothing was shared or flagged. | Grant the promotion and record the device. |
+| `usersForThisDevice` over your threshold | Several accounts have used this device. | Hold for review. A household looks the same. |
+| `devicesForThisUser` over your threshold | This account has used several devices. | Hold for review, with the account's history. |
+| The device already redeemed this promotion | Your ledger has it, whatever the counts say. | Hold for review, or decline under your promotion terms. |
+| `fraud_mocked_known_hotspot` | The check is inside a known fraud hotspot. | Hold for review, and look at the hotspot's other users. |
+| `passed` is `false` | A jurisdiction or fraud check failed. | Reject with `failureReasons`. |
+| No token, or an error status | The check didn't complete, and nothing was verified. | Don't grant. Ask the user to try again. |
+
+## Test the integration
+
+Use the Test environment and named test users.
+
+- **Passing case**: Redeem once as a test user on a device with no history. Confirm `granted`, and that a second redemption of the same promotion from the same device is held.
+- **Failing case**: Sign in as three test users on one device and run a check as each, so `usersForThisDevice` passes your threshold. Redeem as the third user and confirm `under_review`. To test the hotspot path, open the test user in the dashboard, open its menu, and select **Set override** to override the failure reasons with `fraud_mocked_known_hotspot`. Remove the override when you finish.
+
+See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
+
+## Production checklist
+
+- [ ] Your backend creates the redemption ID, and the check carries it as `transactionId`.
+- [ ] The token is verified with an explicit `HS256` allowlist, and its expiry, `user.userId`, `transactionId`, and `user.live` are checked.
+- [ ] Each redemption is granted at most once, with an atomic state change.
+- [ ] Your device ledger is written when a promotion is granted, and read before the next one.
+- [ ] Thresholds are written down with the reason for each, and reviewed against what the queue actually catches.
+- [ ] Held redemptions reach a queue someone works, and confirmed outcomes are recorded as labels.
+
+## Build with an agent
+
+Copy this prompt into a coding agent that has access to your repository.
+
+```text
+Add a Radar verified location check to the promotion redemption flow in this repository.
+Read https://docs.radar.com/recipes/detect-promo-abuse.md, then
+https://docs.radar.com/api/geolocation-tokens.md and
+https://docs.radar.com/sdk/fraud.md.
+Backend: create the redemption, then verify the geolocation token (HS256 only,
+project JWT secret key from an environment variable, expiry, user.userId,
+transactionId, user.live) and require passed true.
+Hold the redemption for review when user.fraud.usersForThisDevice or
+user.fraud.devicesForThisUser is over a configurable threshold, when
+fraud_mocked_known_hotspot is in failureReasons or warningReasons, or when
+user.deviceId already redeemed this promotion in our own ledger. Otherwise grant
+once, atomically, and record the device against the promotion.
+Add backend tests: clean redemption grants, each flag holds, a second redemption
+from the same device holds, and a failed or reused token grants nothing.
+```
+
+## See also
+
+- [Assess risk and verify location](/fraud/assess-risk)
+- [Fraud overview and quickstart](/fraud/overview)
+- [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons)
+- [Labels API](/api/labels)
+- [Detect account takeover on a new device](/recipes/detect-account-takeover)

@@ -1,0 +1,458 @@
+---
+title: "Challenge an API request from your mobile app"
+sidebarTitle: "API-to-mobile challenge"
+description: "Challenge a headless API request when you have no current verified location, and let the user satisfy it with a check in your mobile app."
+---
+
+By the end of this recipe, a user who places orders through your public API, from a script or a trading bot, will be challenged when your backend has no current verified location for their account. Your mobile app will satisfy the challenge with one verified location check, and the API client will retry the order and succeed. The challenge is a record in your own backend, tied to one check by its `transactionId`.
+
+<Info>
+  Verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
+</Info>
+
+## Complete example
+
+Your app finds the waiting challenge, runs the check with the challenge ID as the `transactionId`, and sends the token to your backend.
+
+<CodeGroup>
+
+```swift Swift
+import CoreLocation
+import RadarSDK
+
+final class ChallengeFlow: NSObject, CLLocationManagerDelegate {
+  private let locationManager = CLLocationManager()
+  private var challengeId: String?
+
+  // Call at launch, when the app returns to the foreground, and when a challenge push arrives.
+  func checkForChallenge() {
+    Radar.initialize(publishableKey: "prj_test_pk_...")
+    Radar.setUserId("user-123")
+    Radar.setProduct("predictions")
+
+    api.pendingChallenge { challenge in
+      guard let challenge = challenge else { return }
+      self.challengeId = challenge.id
+      self.locationManager.delegate = self
+      self.locationManager.requestWhenInUseAuthorization()
+    }
+  }
+
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    let status = manager.authorizationStatus
+    guard status == .authorizedWhenInUse || status == .authorizedAlways else {
+      showPermissionNeeded()
+      return
+    }
+    satisfyChallenge()
+  }
+
+  private func satisfyChallenge() {
+    guard let challengeId = challengeId else { return }
+
+    Radar.trackVerified(
+      beacons: false,
+      desiredAccuracy: .medium,
+      reason: "api_order",
+      transactionId: challengeId
+    ) { (status, token) in
+      guard status == .success, let token = token, let jwt = token.token else {
+        showCheckError(status)
+        return
+      }
+
+      // Send the token whether the check passed or failed. Your backend decides.
+      api.satisfyChallenge(id: challengeId, geolocationToken: jwt) { result in
+        if token.passed {
+          showTradingEnabled(until: result.expiresAt)
+        } else {
+          showFailure(token.failureReasons ?? [])
+        }
+      }
+    }
+  }
+}
+```
+
+```kotlin Kotlin
+import android.Manifest
+import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import io.radar.sdk.Radar
+import io.radar.sdk.RadarInitializeOptions
+
+class ChallengeActivity : AppCompatActivity() {
+  private var challengeId: String? = null
+
+  private val requestLocation =
+    registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+      if (grants.values.any { it }) satisfyChallenge() else showPermissionNeeded()
+    }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    Radar.initialize(
+      context = this,
+      publishableKey = "prj_test_pk_...",
+      options = RadarInitializeOptions(fraud = true)
+    )
+    Radar.setUserId("user-123")
+    Radar.setProduct("predictions")
+
+    api.pendingChallenge { challenge ->
+      if (challenge != null) {
+        challengeId = challenge.id
+        requestLocation.launch(
+          arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+          )
+        )
+      }
+    }
+  }
+
+  private fun satisfyChallenge() {
+    val id = challengeId ?: return
+
+    Radar.trackVerified(reason = "api_order", transactionId = id) { status, token ->
+      if (status != Radar.RadarStatus.SUCCESS || token == null) {
+        showCheckError(status)
+        return@trackVerified
+      }
+
+      // Send the token whether the check passed or failed. Your backend decides.
+      api.satisfyChallenge(id, token.token) { result ->
+        if (token.passed) {
+          showTradingEnabled(result.expiresAt)
+        } else {
+          showFailure(token.failureReasons)
+        }
+      }
+    }
+  }
+}
+```
+
+```javascript React Native
+import Radar from 'react-native-radar';
+
+Radar.initialize('prj_test_pk_...', true);
+Radar.setUserId('user-123');
+Radar.setProduct('predictions');
+
+async function checkForChallenge() {
+  const challenge = await api.pendingChallenge();
+  if (!challenge) return;
+
+  const permission = await Radar.requestPermissions(false);
+  if (permission !== 'GRANTED_FOREGROUND' && permission !== 'GRANTED_BACKGROUND') {
+    showPermissionNeeded();
+    return;
+  }
+
+  try {
+    const { token } = await Radar.trackVerified({
+      reason: 'api_order',
+      transactionId: challenge.id,
+    });
+
+    // Send the token whether the check passed or failed. Your backend decides.
+    const result = await api.satisfyChallenge(challenge.id, token.token);
+
+    if (token.passed) {
+      showTradingEnabled(result.expiresAt);
+    } else {
+      showFailure(token.failureReasons);
+    }
+  } catch (err) {
+    showCheckError(err);
+  }
+}
+```
+
+</CodeGroup>
+
+Your backend issues the challenge on the order route and satisfies it on the challenge route. `challenges` and `grants` are your own stores, and `transition` is a compare-and-set.
+
+<CodeGroup>
+
+```javascript Node.js
+import express from 'express';
+import { jwtVerify } from 'jose';
+import { requireApiKey, requireSession } from './auth.js';
+import { challenges, grants, sendChallengePush } from './store.js';
+
+const secret = new TextEncoder().encode(process.env.RADAR_JWT_SECRET_KEY);
+const requireLive = process.env.NODE_ENV === 'production';
+
+const app = express();
+app.use(express.json());
+
+// The API client places an order. No app and no browser are in this request.
+app.post('/v1/orders', requireApiKey, async (req, res) => {
+  const grant = await grants.find(req.account.id);
+
+  if (!grant || grant.expiresAt <= new Date()) {
+    const challenge = await challenges.create({
+      accountId: req.account.id,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    });
+    await sendChallengePush(req.account.id, challenge.id);
+
+    return res.status(403).json({
+      error: 'location_challenge_required',
+      challengeId: challenge.id,
+      expiresAt: challenge.expiresAt,
+    });
+  }
+
+  // Place the order.
+  res.status(201).json({ orderId: 'order-789' });
+});
+
+// The mobile app satisfies the challenge, on the user's authenticated session.
+app.post('/v1/location-challenges/:id', requireSession, async (req, res) => {
+  const challenge = await challenges.find(req.params.id);
+  if (
+    !challenge ||
+    challenge.accountId !== req.session.userId ||
+    challenge.expiresAt <= new Date()
+  ) {
+    return res.status(404).json({ error: 'challenge_not_found' });
+  }
+
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(req.body.geolocationToken ?? '', secret, {
+      algorithms: ['HS256'],
+    }));
+  } catch (err) {
+    return res.status(401).json({ error: 'invalid_geolocation_token' });
+  }
+
+  if (
+    payload.user?.userId !== challenge.accountId ||
+    payload.transactionId !== challenge.id ||
+    payload.product !== 'predictions' ||
+    (requireLive && payload.user?.live !== true)
+  ) {
+    return res.status(401).json({ error: 'invalid_geolocation_token' });
+  }
+
+  if (payload.passed !== true) {
+    await challenges.transition(challenge.id, 'pending', 'failed');
+    return res.status(403).json({ passed: false, failureReasons: payload.failureReasons });
+  }
+
+  // The token's own expiry bounds how long the API client can place orders.
+  const expiresAt = new Date(payload.exp * 1000);
+  await challenges.transition(challenge.id, 'pending', 'satisfied');
+  await grants.put(challenge.accountId, { challengeId: challenge.id, expiresAt });
+
+  res.json({ satisfied: true, expiresAt });
+});
+```
+
+```python Python
+import os
+from datetime import datetime, timedelta, timezone
+
+import jwt  # PyJWT
+from flask import Flask, jsonify, request, session
+
+from store import challenges, grants, send_challenge_push
+
+app = Flask(__name__)
+SECRET = os.environ["RADAR_JWT_SECRET_KEY"]
+REQUIRE_LIVE = os.environ.get("APP_ENV") == "production"
+
+
+# The API client places an order. No app and no browser are in this request.
+@app.post("/v1/orders")
+def place_order():
+    account_id = require_api_key(request)
+    now = datetime.now(timezone.utc)
+    grant = grants.find(account_id)
+
+    if grant is None or grant.expires_at <= now:
+        challenge = challenges.create(
+            account_id=account_id, expires_at=now + timedelta(minutes=5)
+        )
+        send_challenge_push(account_id, challenge.id)
+        return (
+            jsonify(
+                error="location_challenge_required",
+                challengeId=challenge.id,
+                expiresAt=challenge.expires_at.isoformat(),
+            ),
+            403,
+        )
+
+    # Place the order.
+    return jsonify(orderId="order-789"), 201
+
+
+# The mobile app satisfies the challenge, on the user's authenticated session.
+@app.post("/v1/location-challenges/<challenge_id>")
+def satisfy_challenge(challenge_id):
+    if "user_id" not in session:
+        return jsonify(error="not_signed_in"), 401
+
+    now = datetime.now(timezone.utc)
+    challenge = challenges.find(challenge_id)
+    if (
+        challenge is None
+        or challenge.account_id != session["user_id"]
+        or challenge.expires_at <= now
+    ):
+        return jsonify(error="challenge_not_found"), 404
+
+    body = request.get_json(silent=True) or {}
+    try:
+        payload = jwt.decode(body.get("geolocationToken", ""), SECRET, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        return jsonify(error="invalid_geolocation_token"), 401
+
+    user = payload.get("user") or {}
+    if (
+        user.get("userId") != challenge.account_id
+        or payload.get("transactionId") != challenge.id
+        or payload.get("product") != "predictions"
+        or (REQUIRE_LIVE and user.get("live") is not True)
+    ):
+        return jsonify(error="invalid_geolocation_token"), 401
+
+    if payload.get("passed") is not True:
+        challenges.transition(challenge.id, "pending", "failed")
+        return jsonify(passed=False, failureReasons=payload.get("failureReasons", [])), 403
+
+    # The token's own expiry bounds how long the API client can place orders.
+    expires_at = datetime.fromtimestamp(payload["exp"], timezone.utc)
+    challenges.transition(challenge.id, "pending", "satisfied")
+    grants.put(challenge.account_id, challenge_id=challenge.id, expires_at=expires_at)
+
+    return jsonify(satisfied=True, expiresAt=expires_at.isoformat())
+```
+
+</CodeGroup>
+
+## Prerequisites
+
+- Fraud is enabled for your project under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard, with the allowed countries and states for the product.
+- The Radar SDK and fraud plugin in your mobile app, with device attestation configured. See [Fraud plugin setup](/sdk/fraud).
+- A Test publishable key in your app, and the project's JWT secret key on your backend only. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- Your own push notification service, and a record of which devices belong to each account.
+- An account ID that your app passes to `Radar.setUserId()` and your API uses for the same user, so that your backend can compare the token to the account.
+
+## Issue the challenge from your API
+
+The API client holds an API key, not a location. Before an order, your backend looks for an unexpired grant for the account, created by an earlier satisfied challenge. When there is none, it creates a challenge, sends the push, and responds `403`:
+
+```json
+{
+  "error": "location_challenge_required",
+  "challengeId": "chal-456",
+  "expiresAt": "2026-12-03T15:05:00.000Z"
+}
+```
+
+Give the challenge a short time limit of its own, five minutes in the example, so an abandoned challenge can't be satisfied an hour later. Document the `403` body so clients can act on it: poll `GET /v1/location-challenges/chal-456` until the status is `satisfied`, then send the order again. Clients that don't poll retry with backoff until the order succeeds or the challenge expires.
+
+## Tell the app that a challenge is waiting
+
+Send a push notification to the account's registered devices with your own push service, and have the app also ask for a waiting challenge when it opens and when it returns to the foreground. A user whose notifications are turned off still clears the challenge that way.
+
+<Note>
+  Radar's [silent push](/sdk/silent-push) asks the SDK to call `Radar.trackOnce()`, not to run a verified location check, so it can't satisfy a challenge.
+</Note>
+
+## Run the check in your app
+
+Call `Radar.setUserId()` with the account ID and `Radar.setProduct()` with the product before the check. Request foreground location permission at this point, and say why you need it. See [Understand foreground and background location permissions](/fundamentals/location-permissions).
+
+Call `Radar.trackVerified()` with the challenge ID as `transactionId` and a `reason` from a small fixed set, such as `api_order`. Radar returns both in the token and shows the reason in the dashboard. Keep the same `transactionId` for every retry of the same challenge, and run one check at a time.
+
+The check returns a signed geolocation token whether it passed or failed. Send it to your backend either way, so a failed challenge is recorded. An error status returns no token, and nothing was verified.
+
+## Satisfy the challenge on your backend
+
+The challenge route runs on the app's authenticated session, not on the API key. It loads the challenge, verifies the token's signature, algorithm, and expiry, then checks, in order:
+
+1. The challenge is `pending`, belongs to the session user, and hasn't expired.
+2. `user.userId` is that account, `transactionId` is this challenge, and `product` is the product.
+3. In production, `user.live` is `true`.
+4. `passed` is `true`.
+
+Only then does it move the challenge to `satisfied`, with a compare-and-set, and write the grant. For the full procedure, see [Validate a token](/api/geolocation-tokens#validate-a-token).
+
+<Warning>
+  Never grant API access from a `passed` value that arrives outside a verified token, and keep the JWT secret key out of your app.
+</Warning>
+
+## Decide how long a satisfied challenge lasts
+
+The grant ends when the token expires. Radar sets each token's lifetime from your product and jurisdiction configuration and the distance to the border, so a token issued near a border expires sooner. Read `exp` from the verified payload instead of adding a fixed interval of your own. See [Expiry](/api/geolocation-tokens#expiry).
+
+The verified location is the user's phone, and the API request can come from anywhere, including a server in another jurisdiction. Agree with your legal and compliance team on how long a grant lasts and whether anything else, such as a change of client IP address or a new API key, starts a new challenge.
+
+## Handle results and errors
+
+| Result or error | What it means | What to do |
+| --- | --- | --- |
+| `403` with `location_challenge_required` | No unexpired grant for the account. | The client waits for the challenge, then retries the order. |
+| `passed` is `true` | The check passed. | Grant API access until the token expires. |
+| `passed` is `false` with a jurisdiction reason, such as `state_not_allowed` | The product isn't allowed at this location. | Say the product isn't available here, and leave the challenge unsatisfied. |
+| `passed` is `false` with a fraud reason, such as `fraud_proxy_known_proxy_ip` | A device or network signal failed. | Say what to change, such as disconnecting from a VPN, then run a new check for the same challenge. |
+| `404` from the challenge route | The challenge expired, was already used, or belongs to another account. | The app asks for the current challenge again. |
+| `ERROR_PERMISSIONS` | Location permission isn't granted. | Explain how to grant location access. |
+| `ERROR_LOCATION`, `ERROR_NETWORK`, `ERROR_SERVER` | The check didn't complete, and no token was issued. | Run a new check for the same challenge after a short delay. |
+
+For every reason and status, see [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons).
+
+## Test the integration
+
+Use the Test environment, a Test publishable key, and a named test user.
+
+- **Passing case**: Call the order route with no grant and confirm a `403` with a challenge ID. Satisfy it from the app in an allowed state, then call the order route again and confirm the order is placed. Call it once more after the token's `expiresAt` and confirm a new challenge.
+- **Failing case**: On the **Block rules** page, create a rule that blocks the test user ID, then satisfy the challenge again. Confirm a `403` with `fraud_blocked_user_id`, that the challenge isn't satisfied, and that the order route still challenges. Remove the rule when you finish.
+
+See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
+
+## Production checklist
+
+- [ ] Your backend creates the challenge ID, and the app never chooses it.
+- [ ] The challenge route verifies the token's signature with an explicit `HS256` allowlist, and its expiry, user, `transactionId`, product, and `user.live`.
+- [ ] A challenge is satisfied at most once, with an atomic state change, and expires on its own.
+- [ ] The grant ends at the token's `exp`, not at an interval of your own.
+- [ ] The `403` challenge response is documented for API clients, with the retry behavior you expect.
+- [ ] No JWT secret key in the app, and no bypass rule in the Live environment.
+
+## Build with an agent
+
+Copy this prompt into a coding agent that has access to your repository.
+
+```text
+Add a location challenge to the order route of this API, satisfied by the mobile app.
+Read https://docs.radar.com/recipes/api-to-mobile-challenge.md, then
+https://docs.radar.com/sdk/fraud.md and
+https://docs.radar.com/api/geolocation-tokens.md.
+Backend: on an order with no unexpired grant, create a challenge, push to the
+account's devices, and return 403 with the challenge ID. On the challenge route,
+verify the geolocation token (HS256 only, project JWT secret key from an
+environment variable, expiry, user.userId, transactionId, product, user.live),
+require passed true, then satisfy the challenge once and store the grant until exp.
+App: call Radar.trackVerified() with the challenge ID as transactionId and reason
+"api_order", and send the token whether it passed or failed. No secrets in the app.
+Add backend tests: no grant challenges, a passing token grants until exp, and a
+failed, expired, reused, or wrong-account token doesn't.
+```
+
+## See also
+
+- [Verify location for compliance](/geo-compliance/verify-location)
+- [Geolocation token schema](/api/geolocation-tokens)
+- [Fraud plugin setup](/sdk/fraud)
+- [Assess risk and verify location](/fraud/assess-risk)
