@@ -195,27 +195,24 @@ Future<void> setUpRadar() async {
 
 // Call when the user reaches a location feature.
 Future<void> requestLocationPermission() async {
-  await Radar.requestPermissions(false);
-  final status = await Radar.getPermissionsStatus();
-  if (status == 'GRANTED_FOREGROUND' || status == 'GRANTED_BACKGROUND') {
+  final status = await Radar.requestPermissions(false);
+  if (status.isGranted) {
     await refreshLocationContext();
   }
 }
 
 Future<void> refreshLocationContext() async {
-  final res = await Radar.trackOnce();
-  if (res?['status'] != 'SUCCESS') {
+  try {
+    final result = await Radar.trackOnce();
+    final stores = result.user?.geofences.where((geofence) => geofence.tag == 'store') ?? [];
+    if (stores.isNotEmpty) {
+      debugPrint('In store ${stores.first.externalId}');
+    } else {
+      debugPrint('Not in a store');
+    }
+  } on RadarException catch (e) {
     // No location context. Show the default experience.
-    debugPrint('trackOnce failed: ${res?['status'] ?? res?['error']}');
-    return;
-  }
-
-  final geofences = (res?['user']?['geofences'] as List?) ?? [];
-  final stores = geofences.where((geofence) => geofence['tag'] == 'store');
-  if (stores.isNotEmpty) {
-    debugPrint('In store ${stores.first['externalId']}');
-  } else {
-    debugPrint('Not in a store');
+    debugPrint('trackOnce failed: ${e.status}');
   }
 }
 
