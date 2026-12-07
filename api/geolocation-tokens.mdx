@@ -12,7 +12,7 @@ A verified location check returns a geolocation token. Use this reference to ver
 
 ## Validate a token
 
-Your backend verifies the geolocation token and reads `passed` from it. If `passed` is `false`, your backend rejects the action. The result your app receives is for your UI. A value such as `passed` that arrives outside a verified token isn't proof. Verify the signed token on your backend before a protected action.
+Your backend verifies the geolocation token and reads `requiredVerificationLevel` and `passed` from it. If additional verification is required or `passed` is `false`, your backend rejects the action. The result your app receives is for your UI. A value such as `passed` that arrives outside a verified token isn't proof. Verify the signed token on your backend before a protected action.
 
 Decoding a token isn't validating it. Decoding only reads the payload, and anyone can produce a payload that decodes. Validation means verifying the signature with your secret key and then checking the claims in [Validation steps](#validation-steps).
 
@@ -32,9 +32,10 @@ Run every step, in this order, for every token. Reject the request at the first 
 | 6 | `product` equals the product the user is trying to use, when your project uses products. | Your code |
 | 7 | `transactionId` equals the action the request performs, when you passed one to the check. | Your code |
 | 8 | `user.live` is `true` in production, so that a token from the Test environment isn't accepted. | Your code |
-| 9 | `passed` is `true`. | Your code |
+| 9 | `requiredVerificationLevel` is absent or `null`. If the action always needs device location, `verificationLevel` is also `'precise'`. | Your code |
+| 10 | `passed` is `true`. | Your code |
 
-A JWT library does steps 2 to 4 and nothing else. It knows nothing about your users, products, or actions, so steps 5 to 9 are code you write. A token that passes steps 2 to 4 is authentic. Steps 5 to 8 confirm it belongs to this request, and step 9 reads the result.
+A JWT library does steps 2 to 4 and nothing else. It knows nothing about your users, products, or actions, so steps 5 to 10 are code you write. A token that passes steps 2 to 4 is authentic. Steps 5 to 8 confirm it belongs to this request, and steps 9 and 10 check that verification is complete and passed.
 
 Notes on specific steps:
 
@@ -77,6 +78,9 @@ export async function verifyGeolocationToken(token, expected) {
   }
   if (expected.requireLive && payload.user.live !== true) {
     throw new Error('Token is from the Test environment');
+  }
+  if (payload.requiredVerificationLevel != null) {
+    throw new Error('Additional location verification is required');
   }
 
   return payload;
@@ -139,6 +143,8 @@ def verify_geolocation_token(token, user_id, product=None, transaction_id=None, 
         raise jwt.InvalidTokenError("Token is for a different transaction")
     if require_live and user.get("live") is not True:
         raise jwt.InvalidTokenError("Token is from the Test environment")
+    if payload.get("requiredVerificationLevel") is not None:
+        raise jwt.InvalidTokenError("Additional location verification is required")
 
     return payload
 ```
@@ -149,9 +155,10 @@ Read `passed` from the returned payload. If it isn't `True`, reject the action a
 
 | Situation | What your backend does | What your app does |
 | --- | --- | --- |
-| The token is valid and `passed` is `true` | Performs the action. | Continues. Runs a new check before the token expires. |
+| The token is valid, `passed` is `true`, and no additional verification is required | Performs the action if the verification level meets the action's requirements. | Continues. Runs a new check before the token expires. |
 | The token is valid and `passed` is `false` | Rejects the action and returns `failureReasons`. | Shows a message based on `failureReasons`. Lets the user fix the cause and run a new check. |
-| `passed` is `true` and `warningReasons` isn't empty | Performs the action. Warnings don't fail a check. Record them if your own policy uses them. | Continues. |
+| `requiredVerificationLevel` is `'precise'`, even when `passed` is `true` | Rejects the action until a precise check completes and passes validation. | Offers [manual precise step-up](/geo-compliance/ip-only-checks). |
+| `passed` is `true`, `warningReasons` isn't empty, and no additional verification is required | Performs the action if the verification level meets the action's requirements. Record warnings if your own policy uses them. | Continues. |
 | The token has expired | Rejects the request. | Runs a new check and sends the new token. |
 | The signature, algorithm, or format is invalid | Rejects the request and logs the event. | Doesn't resend the same token. |
 | `user.userId` doesn't match the session user | Rejects the request. | Calls `Radar.setUserId()` with the signed-in user, then runs a new check. |
@@ -175,7 +182,7 @@ You can require a token on every restricted request, or verify a token once and 
 }
 ```
 
-Then, for each restricted request, reject it unless a stored result exists for the session user and the product of the action, `passed` is `true`, and the current time is before `expiresAt`. Take `expiresAt` from the token's `exp` claim, and keep `_id` from the token as `locationCheckId` so that support staff can find the check in the dashboard. Replace the stored result each time your backend verifies a later token for the same session, including one with `passed` set to `false`.
+Then, for each restricted request, reject it unless a stored result exists for the session user and the product of the action, `passed` is `true`, no additional verification is pending, the verified level meets the action's requirements, and the current time is before `expiresAt`. Take `expiresAt` from the token's `exp` claim, and keep `_id` from the token as `locationCheckId` so that support staff can find the check in the dashboard. Replace or invalidate the stored result each time your backend verifies a later result for the same session, including a failed check or one requiring step-up.
 
 For withdrawals, redemptions, and other single-use actions, require a token on the request itself, tied to the action with `transactionId`.
 
@@ -328,6 +335,8 @@ Field names are case-sensitive. The payload can contain fields that aren't liste
 | --- | --- | --- | --- |
 | `_id` | string | Always | Radar's ID for the location check. |
 | `passed` | boolean | Always for a verified check | Whether the user passed all jurisdiction and fraud checks for the current product. |
+| `verificationLevel` | string | When returned by a supporting server | `'ip'` for an IP-only check or `'precise'` for a check using device location. |
+| `requiredVerificationLevel` | string | When additional verification is required | `'precise'` asks for a precise check next. Inspect this independently of `passed`; reject the action while it is present. |
 | `failureReasons` | array of strings | Always for a verified check | Why the check failed. Empty when `passed` is `true`. See [Failure and warning reasons](#failure-and-warning-reasons). |
 | `warningReasons` | array of strings | Always for a verified check | Signals reported without failing the check. See [Failure and warning reasons](#failure-and-warning-reasons). |
 | `expiresIn` | number | Always | Token lifetime in seconds, measured from `iat`. |
@@ -356,7 +365,7 @@ Field names are case-sensitive. The payload can contain fields that aren't liste
 | `user.sdkVersion` | string | When available | The Radar SDK version that ran the check, for example `3.21.2`. |
 | `user.userAgent` | string | When available | The user agent string of the app or browser. |
 | `user.live` | boolean | Always | `true` for the Live environment, `false` for the Test environment. |
-| `user.location` | GeoJSON geometry | Always | The location of the check, a `Point` in [GeoJSON](https://geojson.org/) format. `coordinates` is `[longitude, latitude]`. |
+| `user.location` | GeoJSON geometry | When available | The location of the check, a `Point` in [GeoJSON](https://geojson.org/) format. `coordinates` is `[longitude, latitude]`. IP-only checks use IP-derived geography, not device coordinates. |
 | `user.locationAccuracy` | number | Always | Accuracy of the location in meters. |
 | `user.updatedAt` | string | Always | When the check ran, as an ISO 8601 datetime. |
 | `user.metadata` | object | When set on the client | Metadata set with `Radar.setMetadata()`. |
@@ -454,10 +463,14 @@ Schedule the next check from the returned values. Don't hardcode an interval.
 
 The client returns a status and, on success, a token object.
 
+JWS responses contain the fields below. JWE responses contain an encrypted token and response metadata; ID responses contain a check ID and verification metadata instead of a local verdict. See your [SDK reference](/sdk/fraud) for format-specific fields, and validate the protected or retrieved result on your backend.
+
 | Field | Type | Description |
 | --- | --- | --- |
 | `token` | string | The signed geolocation token. Send it to your backend. |
 | `passed` | boolean | Whether the user passed all jurisdiction and fraud checks. Use it to update your UI. Your backend reads `passed` from the verified token. |
+| `verificationLevel` | string | `'ip'` or `'precise'`, identifying the check that ran. Native SDKs expose an enum. |
+| `requiredVerificationLevel` | string | `'precise'` when the app must offer a precise check next. Native SDKs expose an enum. See [IP-only checks](/geo-compliance/ip-only-checks). |
 | `failureReasons` | array of strings | Why the check failed, when `passed` is `false`. |
 | `expiresAt` | datetime | When the token expires. |
 | `expiresIn` | number | Seconds until the token expires. |

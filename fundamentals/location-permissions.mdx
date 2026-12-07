@@ -16,7 +16,8 @@ Request the lowest scope that supports your feature. Foreground means When In Us
 | Background geofencing or messaging with `Radar.startTracking()` | Foreground, then background. Add `NSLocationAlwaysAndWhenInUseUsageDescription`, and the Location updates and Background fetch background modes if you use the responsive or continuous preset. | Foreground, then background. Add `ACCESS_BACKGROUND_LOCATION` to your manifest. |
 | User-started trip, for example pickup or delivery | Foreground, with the same background modes and the background location indicator. | Foreground, with a location foreground service and its notification. |
 | Workforce tracking during a shift | Same as a trip, or background if tracking must start without the worker opening the app. | Same as iOS. |
-| Verification with `Radar.trackVerified()` | Foreground. Reduced accuracy can cause a check to fail its accuracy requirement. | Foreground. Approximate location can cause the same failure. |
+| Precise verification with `Radar.trackVerified()` | Foreground. Reduced accuracy can cause a check to fail its accuracy requirement. | Foreground. Approximate location can cause the same failure. |
+| [IP-only verification](/geo-compliance/ip-only-checks) | No permission is needed for IP-only execution. If permission is already granted, the SDK runs precise. | No permission is needed for IP-only execution. If permission is granted and location services are on, the SDK runs precise. |
 | Beacons | Foreground to range beacons with `Radar.trackOnce()`. Background to monitor them with `Radar.startTracking()`. | The same, plus Bluetooth permissions, including `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` at runtime when you target API level 31 or later. |
 
 Without background access, events are generated only while the app is in use. The web has a single permission and no background access. See [Request location on the web](#request-location-on-the-web).
@@ -221,7 +222,7 @@ Check the current status every time a location feature starts.
 | Blocked in the browser | Show how to allow location for your site in the browser's site settings. The browser won't prompt again. |
 | Approximate location only | Geofence entry and location verification need precise location. Tell the user which feature is limited. |
 
-A tracking or verification call made without location permission returns `ERROR_PERMISSIONS`. Show the no-location experience, and don't retry in a loop.
+A device location tracking or precise verification call made without location permission returns `ERROR_PERMISSIONS`. An IP-only check can run without permission. Show the no-location experience when device location is needed, and don't retry in a loop.
 
 ## Keep an active trip tracking with foreground permission
 

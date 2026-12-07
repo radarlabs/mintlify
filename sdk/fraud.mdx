@@ -18,8 +18,11 @@ Use a core SDK version and a plugin version from the same row. A missing or inco
 | Platform | Core SDK | Fraud plugin |
 | --- | --- | --- |
 | iOS | `RadarSDK` 3.44.0 to 3.46.x | `RadarSDKFraud` 1.6.x |
+| iOS | `RadarSDK` 4.0.x to 4.1.x | `RadarSDKFraud` 1.6.x |
 | Android | `io.radar:sdk` 3.39.0 to 4.3.x | `io.radar:sdk-fraud` 1.3.x |
+| Android | `io.radar:sdk` 5.0.x to 5.1.x | `io.radar:sdk-fraud` 1.3.x |
 | Web | `radar-sdk-js` 5.1.0 or later | `@radarlabs/plugin-fraud` 1.6.x |
+| Web | `radar-sdk-js` 5.4.0 or later | `@radarlabs/plugin-fraud` 2.1.x |
 | React Native | `react-native-radar` 4.x | Bundled iOS plugin. Android plugin from the Android row. |
 
 What each platform supports:
@@ -35,6 +38,10 @@ The Cordova plugin (3.9.1) and the .NET MAUI package (`RadarIO.Xamarin` 3.9.3) p
 
 The Capacitor plugin (`capacitor-radar` 4.1.1) includes its own fraud plugins for iOS and Android, so you don't install the plugins on this page. Their versions are outside the ranges in the compatibility table. See the verified location section of the [Capacitor SDK](/sdk/capacitor#verified-location) reference.
 
+### IP-only verification availability
+
+IP-only verification must be enabled for your project. Contact your Radar account team. It requires iOS SDK 4.1.0 or later, Android SDK 5.1.0 or later, or web Fraud plugin 2.1.0 or later with core Web SDK 5.4.0 or later. See [Start with an IP-only location check](/geo-compliance/ip-only-checks) for the manual step-up workflow.
+
 ## iOS
 
 ### Install the iOS plugin
@@ -42,7 +49,7 @@ The Capacitor plugin (`capacitor-radar` 4.1.1) includes its own fraud plugins fo
 Add both packages with Swift Package Manager. In Xcode, add a package dependency for each repository URL, or declare them in `Package.swift`:
 
 ```swift Package.swift
-.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "3.46.0"..<"3.47.0"),
+.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "4.1.0"..<"4.2.0"),
 .package(url: "https://github.com/radarlabs/radar-sdk-ios-fraud-spm.git", "1.6.0"..<"1.7.0"),
 ```
 
@@ -58,15 +65,7 @@ import RadarSDK
 Radar.initialize(publishableKey: "prj_test_pk_...")
 ```
 
-Starting with iOS SDK 3.45.0, `Radar.trackVerified()` retries against a secondary host when the primary host doesn't return a response from Radar. To turn this off, set `trackVerifiedAutoFailover` to `false`:
-
-```swift
-let options = RadarInitializeOptions()
-options.trackVerifiedAutoFailover = false
-Radar.initialize(publishableKey: "prj_test_pk_...", options: options)
-```
-
-In earlier versions the default is `false`, and you set it to `true` to turn failover on.
+Starting with iOS SDK 4.1.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar. The `trackVerifiedAutoFailover` option is removed. In SDK 3.45.0 through 4.0.x, failover defaults to `true`; in earlier supported versions, set `trackVerifiedAutoFailover` to `true` to turn it on.
 
 ### Configure App Attest
 
@@ -146,7 +145,7 @@ Add the core SDK, the plugin, and the Play Integrity API to the `dependencies` s
 
 ```gradle build.gradle
 dependencies {
-  implementation 'io.radar:sdk:4.3.+'
+  implementation 'io.radar:sdk:5.1.+'
   implementation 'io.radar:sdk-fraud:1.3.1'
   implementation 'com.google.android.play:integrity:1.6.0'
 }
@@ -170,7 +169,7 @@ Radar.initialize(
 )
 ```
 
-Starting with Android SDK 4.2.0, `Radar.trackVerified()` retries against a secondary host when the primary host doesn't return a response from Radar. To turn this off, pass `trackVerifiedAutoFailover = false` in `RadarInitializeOptions`. In earlier versions, pass `trackVerifiedAutoFailover = true` to turn failover on.
+Starting with Android SDK 5.1.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar. The `trackVerifiedAutoFailover` option is removed. In SDK 4.2.0 through 5.0.x, failover defaults to `true`; in earlier supported versions, set `trackVerifiedAutoFailover = true` to turn it on.
 
 ### Configure the Play Integrity API
 
@@ -239,8 +238,8 @@ Radar.initialize('prj_test_pk_...');
 With script tags, load the plugin after the core SDK. The plugin bundle registers itself.
 
 ```html
-<script src="https://js.radar.com/v5.3.0/radar.min.js"></script>
-<script src="https://js.radar.com/fraud/v1.6.1/radar-fraud.min.js"></script>
+<script src="https://js.radar.com/v5.4.0/radar.min.js"></script>
+<script src="https://js.radar.com/fraud/v2.1.0/radar-fraud.min.js"></script>
 ```
 
 The plugin's methods are on `Radar.fraud`, for example `Radar.fraud.trackVerified()`. The same methods on `Radar`, such as `Radar.trackVerified()`, still work and are deprecated.
@@ -279,12 +278,13 @@ The deprecated aliases on `Radar` cover `trackVerified()`, `startTrackingVerifie
 Runs one verified location check and resolves with the geolocation token and the client result.
 
 ```typescript
-Radar.fraud.trackVerified(params?: RadarTrackVerifiedParams): Promise<RadarTrackVerifiedResponse>
+Radar.fraud.trackVerified(params?: RadarTrackVerifiedOptions): Promise<RadarTrackVerifiedResponse>
 ```
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `skipVerifyApp` | boolean | `false` | `false` runs the check through the Radar Verify companion app. `true` runs the check in the browser. See [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path). |
+| `verificationLevel` | string | `'precise'` | `'precise'` uses browser or companion app location. `'ip'` requires `skipVerifyApp: true` and runs IP-only when browser location permission isn't granted; otherwise it runs precise. Only manual checks support this option. |
 | `reason` | string | None | A label for why you ran the check. See [Request parameters](#request-parameters). |
 | `transactionId` | string | None | Your identifier for the action the check protects. See [Request parameters](#request-parameters). |
 | `userId` | string | The value set with `Radar.setUserId()` | A stable unique ID for the user. A value you pass here is saved as the user ID for later calls. |
@@ -297,19 +297,23 @@ The promise resolves with these fields:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `token` | string | The signed geolocation token. Send it to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens). |
-| `passed` | boolean | Whether the user passed all jurisdiction and fraud checks. |
-| `failureReasons` | array of string | Why the check didn't pass. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons). |
-| `expiresAt` | `Date` | When the token expires. |
-| `expiresIn` | number | Seconds until the token expires. |
+| `format` | string | `'jws'` or absent for a signed response, `'jwe'` for an encrypted response, or `'id'` for a check ID. The server selects the format. |
+| `token` | string | The signed or encrypted geolocation token. Absent for ID responses. Validate it on your backend. See [Geolocation token schema](/api/geolocation-tokens). |
+| `passed` | boolean | Whether the check passed. Absent for ID responses. Check `requiredVerificationLevel` independently before using this for UI decisions. |
+| `failureReasons` | array of string | Why the check didn't pass. Available for JWS responses. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons). |
+| `warningReasons` | array of string | Warnings for the check. Available for JWS responses. |
+| `verificationLevel` | string | `'ip'` or `'precise'`, identifying the check that ran. If the server omits a known level, the SDK uses the effective requested level. |
+| `requiredVerificationLevel` | string | `'precise'` when the app must offer a precise check next; absent when no known step-up is required. An unsupported server value rejects the call with `ERROR_SERVER`. |
+| `expiresAt` | `Date` | When the token expires. Optional for ID responses; null or invalid ID timestamps are omitted. |
+| `expiresIn` | number | Seconds until expiry. Optional for ID responses; invalid ID durations are omitted. |
 | `_id` | string | The Radar ID of the check. |
-| `user` | object | The user. |
-| `events` | array of object | The events generated, if any. |
-| `location` | object | The `latitude`, `longitude`, and `accuracy` used for the check. |
+| `user` | object | The user. Available for JWS responses. |
+| `events` | array of object | The events generated, if any. Available for JWS responses. |
+| `location` | object | The device `latitude`, `longitude`, and `accuracy` used for a precise JWS check. Absent for IP-only checks. |
 
 When the check can't complete, the promise rejects and there is no token. The error's `status` has the reason. On the companion app path, the error is a `RadarVerifyAppError` with the status `ERROR_VERIFY_APP` when the app isn't running.
 
-Each completed check becomes the last token that `Radar.fraud.getVerifiedLocationToken()` returns, and is passed to the callback registered with `Radar.fraud.onTokenUpdated()`.
+Completed results are passed to the callback registered with `Radar.fraud.onTokenUpdated()`. IP results and results requiring step-up aren't reused by `Radar.fraud.getVerifiedLocationToken()`. ID results aren't reusable tokens. For a linked precise check, keep the same user, product, reason, and transaction ID and use this manual method again. See [Start with an IP-only location check](/geo-compliance/ip-only-checks).
 
 This example runs a check in the browser and sends a passing token to your backend. `sendTokenToBackend`, `showFailure`, and `showCheckError` are functions you write.
 
@@ -329,7 +333,7 @@ try {
 
 #### `Radar.fraud.startTrackingVerified()`
 
-Starts automatic checks. If the last token is still valid, the first check is scheduled from it. Otherwise a check runs immediately.
+Starts automatic precise checks. If the last token is still valid, the first check is scheduled from it. Otherwise a check runs immediately. IP-only options aren't supported, and automatic checks don't use or consume pending manual step-up links. ID responses stop automatic tracking with `ERROR_BAD_REQUEST`.
 
 ```typescript
 Radar.fraud.startTrackingVerified(params: RadarStartTrackingVerifiedParams): void
@@ -359,7 +363,7 @@ Radar.fraud.startTrackingVerified({ interval: 1200, skipVerifyApp: true, ipChang
 
 #### `Radar.fraud.getVerifiedLocationToken()`
 
-Returns the last token when it passed and hasn't expired. Otherwise it runs a new check with `Radar.fraud.trackVerified()` and returns that result, so it rejects with the same errors. It takes the same options as `Radar.fraud.trackVerified()`, which apply only when a new check runs.
+Returns the last reusable precise token when it passed and hasn't expired. Otherwise it runs a new precise check and returns that result. It accepts `RadarTrackVerifiedParams`: the manual check options except `verificationLevel`. IP-only options aren't supported. This helper doesn't use or consume a pending manual step-up link; use `Radar.fraud.trackVerified()` for linked step-up.
 
 ```javascript
 const result = await Radar.fraud.getVerifiedLocationToken({ skipVerifyApp: true });

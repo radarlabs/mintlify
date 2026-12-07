@@ -1,0 +1,196 @@
+---
+title: "Start with an IP-only location check"
+sidebarTitle: "IP-only checks"
+description: "Run an IP-only verified location check without a permission prompt, then offer a precise location check when the server requires it."
+---
+
+By the end of this guide, your app will run a verified location check without asking for location permission first, and offer a precise check when Radar requires one. Your backend will validate the result before performing the protected action.
+
+## Complete example
+
+These examples assume you have [installed and initialized the SDK and fraud plugin](/sdk/fraud). `offerPreciseCheck`, `showCheckError`, and `sendResultToBackend` are functions you write. `offerPreciseCheck` displays an explanation and a Continue button; it doesn't start another check. On mobile, request foreground location permission after the user chooses Continue, then call `continueWithPreciseLocation`. On web, call it from the Continue button so the browser can request permission.
+
+`sendResultToBackend` sends the response's `format`, `token`, and `_id` to your authenticated backend. Keep the same user, product, reason, and transaction ID for both checks. Replace the sample transaction ID with one your backend creates for the action.
+
+<CodeGroup>
+
+```swift Swift
+import RadarSDK
+
+Radar.setUserId("user-123")
+
+func runCheck(level: RadarVerificationLevel) {
+  let options = RadarTrackVerifiedOptions()
+  options.verificationLevel = level
+  options.reason = "login"
+  options.transactionId = "transaction-123"
+
+  Radar.trackVerified(options: options) { status, result in
+    guard status == .success, let result = result else {
+      showCheckError(status)
+      return
+    }
+    if result.requiredVerificationLevel == .precise {
+      offerPreciseCheck()
+      return
+    }
+    sendResultToBackend(result)
+  }
+}
+
+func continueWithPreciseLocation() {
+  runCheck(level: .precise)
+}
+
+runCheck(level: .ip)
+```
+
+```kotlin Kotlin
+import io.radar.sdk.Radar
+import io.radar.sdk.RadarTrackVerifiedOptions
+import io.radar.sdk.model.RadarVerificationLevel
+
+Radar.setUserId("user-123")
+
+fun runCheck(level: RadarVerificationLevel) {
+  val options = RadarTrackVerifiedOptions(
+    verificationLevel = level,
+    reason = "login",
+    transactionId = "transaction-123"
+  )
+  Radar.trackVerified(options) { status, result ->
+    if (status != Radar.RadarStatus.SUCCESS || result == null) {
+      showCheckError(status)
+      return@trackVerified
+    }
+    if (result.requiredVerificationLevel == RadarVerificationLevel.PRECISE) {
+      offerPreciseCheck()
+      return@trackVerified
+    }
+    sendResultToBackend(result)
+  }
+}
+
+fun continueWithPreciseLocation() {
+  runCheck(RadarVerificationLevel.PRECISE)
+}
+
+runCheck(RadarVerificationLevel.IP)
+```
+
+```javascript JavaScript
+import Radar from 'radar-sdk-js';
+
+Radar.setUserId('user-123');
+
+const options = {
+  skipVerifyApp: true,
+  reason: 'login',
+  transactionId: 'transaction-123',
+};
+
+async function runCheck(verificationLevel) {
+  try {
+    const result = await Radar.fraud.trackVerified({ ...options, verificationLevel });
+    if (result.requiredVerificationLevel === 'precise') {
+      offerPreciseCheck();
+      return;
+    }
+    await sendResultToBackend(result);
+  } catch (error) {
+    showCheckError(error.status);
+  }
+}
+
+async function continueWithPreciseLocation() {
+  await runCheck('precise');
+}
+
+await runCheck('ip');
+```
+
+</CodeGroup>
+
+## Prerequisites
+
+- IP-only verification must be enabled for your project. See [IP-only verification availability](/sdk/fraud#ip-only-verification-availability).
+- Use iOS SDK 4.1.0 or later, Android SDK 5.1.0 or later, or web Fraud plugin 2.1.0 or later with core Web SDK 5.4.0 or later, with a compatible fraud plugin from the setup page.
+- Use a Test publishable key and a signed-in user. Your backend creates the transaction ID and validates the result.
+- Configure the locations your product accepts. See [Configure allowed locations](/geo-compliance/verify-location#configure-allowed-locations).
+
+## Start without a permission prompt
+
+Set `verificationLevel` to `.ip` on iOS, `RadarVerificationLevel.IP` on Android, or `'ip'` on web. On web, also set `skipVerifyApp: true`; IP-only checks don't use the Radar Verify companion app.
+
+If location permission is already granted, the SDK uses the device location and runs a precise check. Android also requires location services to be on to take that path. Otherwise, it runs an IP-only check without requesting device coordinates or ranging beacons. Web also uses the IP-only path when the browser can't query permission status.
+
+Read the result's `verificationLevel` to confirm which check ran. An IP option isn't a way to force IP-only execution when permission is already granted. A precise check that encounters a location error doesn't fall back to IP automatically.
+
+## Offer a precise check when required
+
+Read `requiredVerificationLevel` before `passed`. When it is precise, explain why you need location access and offer a Continue button. The SDK doesn't start step-up automatically, and a warning can require step-up even when `passed` is `true`. Don't derive this decision from a list of failure or warning reasons.
+
+If the user declines or leaves the flow, don't perform the protected action. A precise result can also fail verification.
+
+## Run the linked precise check
+
+After the user continues, request [foreground location permission](/fundamentals/location-permissions) on mobile and wait for the permission result. Then call `Radar.trackVerified()` with the options object's level set to precise. On web, call `Radar.fraud.trackVerified()` with `verificationLevel: 'precise'` and `skipVerifyApp: true`.
+
+Run one manual check at a time. Keep the user, product, reason, and transaction ID unchanged. The SDK sends `previousCheckId` to associate the precise check with the IP check. The pending link is kept in memory, so don't reload the page or restart the app between calls.
+
+Use the manual method for both calls. Automatic tracking and `getVerifiedLocationToken()` don't complete a linked step-up. On web, the linked call acquires a fresh browser position, and one precise attempt consumes the link even if the attempt fails. Start a new IP check before retrying that web flow.
+
+## Validate the result on your backend
+
+Your backend verifies the signed result for JWS, decrypts and validates the result for JWE, or retrieves the result by `_id` for ID responses. Plaintext client fields guide the UI; they don't authorize an action. ID responses don't provide a local pass or fail decision.
+
+Apply the identity, product, transaction, expiry, and verification checks in [Geolocation token schema](/api/geolocation-tokens#validate-a-token). Reject a result that still requires additional verification, even when `passed` is `true`. If your action always requires a device location, also require `verificationLevel: 'precise'` on the backend.
+
+## Handle results and errors
+
+| Result or error | What it means | What to do |
+| --- | --- | --- |
+| `requiredVerificationLevel` is precise | Additional verification is required. | Offer the manual precise check before completing the action. |
+| `passed` is `true`, with no step-up hint | The check passed at the returned verification level. | Send the result to your backend for validation. |
+| `passed` is `false`, with no step-up hint | The check failed. | Show the failure and keep the protected action unavailable. |
+| `format` is `id` | The client has a check ID, not the full verdict. | Have your backend retrieve the result and validate it. |
+| `ERROR_PERMISSIONS` | Precise location permission isn't granted. | Let the user grant permission before starting another precise check. |
+| `ERROR_LOCATION` | The check couldn't determine a location. | Offer an explicit precise attempt when appropriate, or let the user try again. |
+| `ERROR_NETWORK` or `ERROR_SERVER` | The check didn't complete. | Show the error; don't treat it as a pass. |
+
+## Test the integration
+
+With location permission unset, run an IP check and confirm no permission prompt appears. Use a test jurisdiction where the IP location is outside the allowed area and the device location is inside it. Confirm the initial result asks for precise verification, Continue starts a precise check, and your backend accepts only the validated final result.
+
+Repeat the flow and deny location permission. Confirm the action remains unavailable and the app doesn't silently retry with IP. Also run with permission already granted and confirm the initial check is precise. See [Test, troubleshoot, and go live](/fundamentals/testing-and-launch).
+
+## Production checklist
+
+- [ ] IP-only verification is enabled and the SDK versions meet the minimums.
+- [ ] The UI checks the step-up hint independently of `passed`.
+- [ ] Only the user's Continue action starts precise step-up, after mobile permission is granted.
+- [ ] Both calls use the same user, product, reason, and transaction ID.
+- [ ] The backend validates the result, rejects pending step-up, and enforces the level the action needs.
+- [ ] Declined, failed, and interrupted checks leave the protected action unavailable.
+
+## Build with an agent
+
+Copy this prompt into a coding agent that has access to your repository.
+
+```text
+Implement Radar IP-only verified location checks and manual precise step-up.
+Read https://docs.radar.com/geo-compliance/ip-only-checks.md,
+https://docs.radar.com/sdk/fraud.md, and https://docs.radar.com/api/geolocation-tokens.md.
+Use the released API for my platform; don't assume wrapper SDK support.
+Check requiredVerificationLevel independently of passed and wait for user consent.
+Keep identity and transaction context unchanged across the two manual calls.
+Validate the result on the backend before performing the action.
+Test no prompt, already-granted permission, successful step-up, and denied permission.
+```
+
+## See also
+
+- [Verify a user's location](/geo-compliance/verify-location)
+- [iOS SDK](/sdk/ios#verified-location)
+- [Android SDK](/sdk/android#verified-location)
+- [Web plugin methods](/sdk/fraud#web-plugin-methods)

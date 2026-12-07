@@ -5,7 +5,7 @@ description: "Reference for the Radar Android SDK: installation, manifest and se
 
 The Radar Android SDK adds location tracking, geofencing, trip tracking, verified location, geocoding, search, and routing to your Android app. By the end of the setup sections, your app will initialize the SDK, and a `Radar.trackOnce()` call will return `RadarStatus.SUCCESS` with a location and a user that you can find in the Radar dashboard.
 
-This page documents Android SDK 4.3.0. The [source](https://github.com/radarlabs/radar-sdk-android) and the [releases](https://github.com/radarlabs/radar-sdk-android/releases) are on GitHub.
+This page documents Android SDK 5.1.0. The [source](https://github.com/radarlabs/radar-sdk-android) and the [releases](https://github.com/radarlabs/radar-sdk-android/releases) are on GitHub.
 
 Most examples are in Kotlin. Every method is also callable from Java through a callback interface, and the core setup examples show both.
 
@@ -21,7 +21,7 @@ Add the SDK to the `dependencies` section of your app's `build.gradle` file:
 
 ```gradle
 dependencies {
-  implementation 'io.radar:sdk:4.3.+'
+  implementation 'io.radar:sdk:5.1.+'
 }
 ```
 
@@ -131,7 +131,6 @@ Register your `Application` class in the manifest with `android:name` on the `<a
 | `authToken` | `String?` | `null` | An auth token to use in place of a publishable key, when you use `Radar.initialize(context, options)`. Don't set both. See [Authenticate the SDK with auth tokens](/sdk/fraud#authenticate-the-sdk-with-auth-tokens). |
 | `activity` | `Activity?` | `null` | An activity that overrides the activity from the context. |
 | `networkTimeout` | `kotlin.time.Duration?` | `null` (10 seconds) | Connect and base read timeout for Radar API requests. See [Network timeout](#network-timeout). |
-| `trackVerifiedAutoFailover` | `Boolean` | `true` | Whether `trackVerified()` retries against a secondary host when the primary host doesn't return a response from Radar. Added in 3.32.0. Enabled by default from 4.2.0. |
 | `ipChangeDebounceInterval` | `kotlin.time.Duration?` | `null` (10 seconds) | Minimum interval between deliveries of `RadarVerifiedReceiver.onIpChanged`. Pass `Duration.ZERO` to deliver every detected change. |
 
 `networkTimeout` and `ipChangeDebounceInterval` are persisted when you set them. If you pass `null`, the SDK uses the previously saved value, or the default.
@@ -230,7 +229,7 @@ A manifest for background tracking and a foreground service:
 
 | What you call | Required runtime permission |
 | --- | --- |
-| `Radar.trackOnce()`, `Radar.trackVerified()`, and other foreground calls | `ACCESS_FINE_LOCATION` for precise location, or `ACCESS_COARSE_LOCATION` for [approximate location](https://developer.android.com/about/versions/12/approximate-location) |
+| `Radar.trackOnce()`, precise `Radar.trackVerified()`, and other foreground location calls | `ACCESS_FINE_LOCATION` for precise location, or `ACCESS_COARSE_LOCATION` for [approximate location](https://developer.android.com/about/versions/12/approximate-location) |
 | `Radar.startTracking()` or a trip with `CONTINUOUS`, while the foreground service notification is shown | Foreground location permission |
 | `Radar.startTracking()` with `RESPONSIVE` or `EFFICIENT` | `ACCESS_BACKGROUND_LOCATION` as well, on API level 29 and later |
 
@@ -300,6 +299,7 @@ The request status can be:
 | `RadarStatus.ERROR_PLUGIN` | Missing or incompatible plugin, such as the fraud plugin for `trackVerified()` |
 | `RadarStatus.ERROR_RATE_LIMIT` | Too many requests (rate limit exceeded) |
 | `RadarStatus.ERROR_SERVER` | Internal server error |
+| `RadarStatus.ERROR_UNSUPPORTED_SDK_VERSION` | The server rejected an unsupported SDK version. Upgrade the SDK. Added in 5.1.0. |
 | `RadarStatus.ERROR_UNKNOWN` | Unknown error |
 
 To check your integration, build and run the app, then find your user on the [Users](https://dashboard.radar.com/geofencing/users) page. To generate an event, first create a geofence around your location on the [Geofences](https://dashboard.radar.com/geofencing/geofences) page. If the user doesn't appear, check `status` in the callback.
@@ -788,6 +788,7 @@ Before you call these methods, install and configure the plugin. See [Fraud plug
 | `Radar.trackVerified(callback)` | Performs a location check with `beacons = false` and `desiredAccuracy = MEDIUM`. |
 | `Radar.trackVerified(beacons, desiredAccuracy, callback)` | Performs a location check, optionally ranging beacons. `beacons` defaults to `false` and `desiredAccuracy` to `MEDIUM`. |
 | `Radar.trackVerified(beacons, desiredAccuracy, reason, transactionId, callback)` | Performs a location check with an optional `reason` and `transactionId`, both displayed in the dashboard and reports. |
+| `Radar.trackVerified(options, callback)` | Performs a manual check with `RadarTrackVerifiedOptions`, including the requested verification level. Added in 5.1.0. |
 | `Radar.startTrackingVerified(interval: Int, beacons: Boolean)` | Starts repeated location checks. `interval` is the interval between checks, in seconds. |
 | `Radar.stopTrackingVerified()` | Stops repeated location checks. |
 | `Radar.isTrackingVerified(): Boolean` | Whether repeated location checks have been started. |
@@ -803,6 +804,24 @@ Before you call these methods, install and configure the plugin. See [Fraud plug
 | `Radar.setVerifiedReceiver(verifiedReceiver: RadarVerifiedReceiver?)` | Sets a receiver for token updates and for IP address and screen sharing changes. May be called before `Radar.initialize()`. |
 
 `RadarTrackVerifiedCallback.onComplete` receives `(status: RadarStatus, token: RadarVerifiedLocationToken?)`. `RadarRevealRiskCallback.onComplete` receives `(status: RadarStatus, token: RadarRevealRiskToken?)`.
+
+### `RadarTrackVerifiedOptions`
+
+Create `RadarTrackVerifiedOptions(...)` in Kotlin, or `RadarTrackVerifiedOptions.builder()` in Java, and pass it to `Radar.trackVerified(options, callback)`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `beacons` | `Boolean` | `false` | Whether to range beacons. Ignored during an IP-only check. |
+| `desiredAccuracy` | `RadarTrackingOptions.RadarTrackingOptionsDesiredAccuracy` | `MEDIUM` | Desired device location accuracy. Ignored during an IP-only check. |
+| `reason` | `String?` | `null` | The reason for the check. |
+| `transactionId` | `String?` | `null` | Your identifier for the action. |
+| `verificationLevel` | `RadarVerificationLevel` | `PRECISE` | `PRECISE` uses device location. `IP` uses device location when fine or coarse permission is granted and location services are on; otherwise it runs IP-only without requesting location or prompting. Import the enum from `io.radar.sdk.model`. |
+
+An IP-only check doesn't need location permission. Your app requests foreground permission before a precise step-up. Read `requiredVerificationLevel` independently of `passed`. See [Start with an IP-only location check](/geo-compliance/ip-only-checks) for the two manual calls and backend validation.
+
+The SDK links manual checks with the same user ID, reason, and transaction ID. The link remains in memory until a new IP-only check replaces it or a manual precise request completes successfully, including a completed check that didn't pass verification. Automatic tracking and cached token requests don't use or change the link. Only precise results enter the reusable token cache.
+
+### Verified location example
 
 For example, to run a location check at login:
 
@@ -829,13 +848,16 @@ Radar.trackVerified(
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `token` | `String` | The signed JSON Web Token. Validate it on your backend. See [Geolocation token schema](/api/geolocation-tokens). |
-| `passed` | `Boolean` | Whether the user passed all jurisdiction and fraud detection checks. Don't rely on this value alone. Validate the token on your backend. |
-| `failureReasons` | `Array<String>` | The reasons the user didn't pass, if any. |
-| `expiresAt` | `Date` | When the token expires. |
-| `expiresIn` | `Int` | Seconds until the token expires. |
-| `user` | `RadarUser` | The user. |
-| `events` | `Array<RadarEvent>` | The events generated, if any. |
+| `verificationLevel` | `RadarVerificationLevel` | `IP` or `PRECISE`, identifying the check that ran. Falls back to the effective requested level when the response doesn't name a known level. |
+| `requiredVerificationLevel` | `RadarVerificationLevel?` | `PRECISE` asks the app to run a precise check next. `null` means no recognized step-up hint. Available across response formats. |
+| `format` | `RadarResponseFormat` | `JWS`, `JWE`, or `ID`, selected by the server. |
+| `token` | `String?` | The signed or encrypted token. `null` for ID responses. Validate the result on your backend. See [Geolocation token schema](/api/geolocation-tokens). |
+| `passed` | `Boolean` | Whether the check passed. ID responses don't contain a verdict and return `false`; retrieve the result by `_id` on your backend. |
+| `failureReasons` | `Array<String>?` | The reasons the user didn't pass. Available for JWS responses. |
+| `expiresAt` | `Date?` | When the token expires. `null` for ID responses. |
+| `expiresIn` | `Int` | Seconds until the token expires. `0` for ID responses. |
+| `user` | `RadarUser?` | The user. Available for JWS responses when it can be parsed. |
+| `events` | `Array<RadarEvent>?` | The events generated, if any. Available for JWS responses. |
 | `_id` | `String` | The Radar ID of the location check. |
 
 `RadarVerifiedReceiver` is an abstract class:
@@ -1421,8 +1443,10 @@ Breaking changes in recent versions. For the full list, see the [migration guide
 
 | Version | Change |
 | --- | --- |
+| 5.1.0 | Adds `RadarTrackVerifiedOptions` and manual IP-only checks. Removes `trackVerifiedAutoFailover`; verified requests always retry against a backup host when needed. If your app limits hosts or pins certificates, allow `api-verified.radar.com`. ID responses stop `Radar.startTrackingVerified()` and report `ERROR_BAD_REQUEST` through `RadarReceiver.onError()`. A manual check made while verified tracking is active also returns this error. Standalone manual checks still support ID responses. |
+| 5.0.0 | Adds `RadarResponseFormat` with JWS, JWE, and ID responses. Handle nullable `RadarVerifiedLocationToken.user`, `events`, `token`, `expiresAt`, and `failureReasons`; `RadarRevealRiskToken.risk`, `network`, and `device`; and `RadarEvent.location` and `actualCreatedAt`. For JWE, decrypt and validate the token on your backend. For ID, retrieve the result by its ID; client `passed: false` and `expiresIn: 0` are placeholders, not the verdict or expiry. |
 | 4.3.0 | Adds `RadarAutocompleteSession` and the structured `Radar.validateAddress()` methods. `Radar.validateAddress(address)` is deprecated. The SDK includes R8 rules for optional dependencies. |
-| 4.2.0 | `trackVerified()` retries against a backup host by default. To opt out, set `trackVerifiedAutoFailover` to `false`. |
+| 4.2.0 | `trackVerified()` retries against a backup host by default. In versions before 5.1.0, set `trackVerifiedAutoFailover` to `false` to opt out. |
 | 4.0.0 | The SDK manifest no longer declares `RadarForegroundService`. See [Foreground services and Google Play policy](#foreground-services-and-google-play-policy). The minimum Android version is API level 23. The SDK is compiled to Java 11 bytecode and requires Android Gradle Plugin 7.0 or later. |
 | 4.0.0 | Removed: the three-argument `RadarIpGeocodeCallback.onComplete(status, address, proxy)`, the `expandUnits` parameter on `Radar.autocomplete()`, the `Radar.autocomplete()` overloads without `mailable`, and the `Radar.searchPlaces()` overloads without `chainMetadata`. If you passed `expandUnits` positionally, remove the argument, because that `Boolean` is now read as `mailable`. |
 | 3.39.0 | Verified tracking and reveal risk requests encrypt the complete request body and require a compatible `io.radar:sdk-fraud` version. A missing or incompatible fraud plugin returns `ERROR_PLUGIN`. |

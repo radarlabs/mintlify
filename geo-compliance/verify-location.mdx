@@ -4,7 +4,7 @@ sidebarTitle: "Verify location for compliance"
 description: "Run verified location checks for sportsbooks, casinos, fantasy, sweepstakes, and predictions, validate the geolocation token on your backend, and act on the pass or fail result."
 ---
 
-By the end of this guide, your app will run a verified location check for the signed-in user and the selected product, and your backend will perform a restricted action, such as a wager, a contest entry, or a withdrawal, only when the geolocation token it verified has `passed` set to `true`. Sportsbooks, casinos, fantasy, sweepstakes, and predictions generally follow the same implementation pattern: configure allowed locations, run a check, validate the token on your backend, and act on `passed`. How often you check and re-check can differ by product and market.
+By the end of this guide, your app will run a precise verified location check and your backend will validate the result before a restricted action. To start without a location permission prompt, see [Start with an IP-only location check](/geo-compliance/ip-only-checks).
 
 ## Complete example
 
@@ -263,7 +263,7 @@ app.post('/api/wagers', requireSession, async (req, res) => {
     return res.status(401).json({ error: 'invalid_geolocation_token' });
   }
 
-  if (payload.passed !== true) {
+  if (payload.requiredVerificationLevel != null || payload.passed !== true) {
     return res.status(403).json({ passed: false, failureReasons: payload.failureReasons });
   }
 
@@ -298,7 +298,7 @@ def place_wager():
     if user_id != session["user_id"] or payload.get("product") != "sportsbook":
         return jsonify(error="invalid_geolocation_token"), 401
 
-    if payload.get("passed") is not True:
+    if payload.get("requiredVerificationLevel") is not None or payload.get("passed") is not True:
         return jsonify(passed=False, failureReasons=payload.get("failureReasons", [])), 403
 
     # Place the wager.
@@ -320,9 +320,9 @@ Allowed countries and states are set in the **Fraud** section of the [Settings](
 
 ## Choose manual or automatic checks
 
-Call `Radar.setUserId()` with the ID your backend uses for the signed-in user, so that your backend can compare the token to the session. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
+Call `Radar.setUserId()` with the signed-in user's backend ID so your backend can match the token to the session. See [Handle login, logout, and user switching](/fundamentals/authentication-and-access#handle-login-logout-and-user-switching).
 
-There are two ways to run checks. Backend validation is the same for both.
+Backend validation is the same for manual and automatic checks.
 
 | | Manual checks | Automatic checks |
 | --- | --- | --- |
@@ -331,7 +331,7 @@ There are two ways to run checks. Backend validation is the same for both.
 | Before a restricted action | Reuse your last token until it expires, then run a check | Call `Radar.getVerifiedLocationToken()`, which returns the last token if it is still valid and runs a check if not |
 | `reason` and `transactionId` | You pass them on each check | Not passed on the checks the SDK starts |
 
-The rest of this guide uses manual checks, as the [complete example](#complete-example) does. Choose automatic checks when you want a valid token ready for the whole session without scheduling checks yourself.
+The [complete example](#complete-example) uses manual checks. Choose automatic checks to keep a precise token ready for the session.
 
 You can combine the two: run automatic checks for the session, and call `Radar.trackVerified()` with a `reason` and a `transactionId` before a single-use action, such as a withdrawal.
 
@@ -486,7 +486,7 @@ For every option, see [Manual and automatic checks](/sdk/fraud#manual-and-automa
 
 ## Validate the response on the backend
 
-Your backend decides, not your app. The `passed` value your app reads is for your UI. The backend block in the complete example is the minimum: verify the `HS256` signature and expiry with your project's JWT secret key, compare `user.userId` to the session user and `product` to the product of the action, then read `passed`. In production, also require `user.live` to be `true`, so that a Test environment token isn't accepted.
+Your backend verifies the `HS256` signature and expiry, matches the session user and product, rejects any pending `requiredVerificationLevel`, and reads `passed`. In production, also require `user.live` to be `true`. For actions that need device location, require `verificationLevel: 'precise'`.
 
 <Warning>
   Always verify the token on your backend before a restricted action. Don't rely on a `passed` value from the client, and keep the JWT secret key out of client code.
@@ -547,7 +547,8 @@ A failed check is a token with `passed` set to `false`. An error is a status oth
 
 | Result or error | What it means | What to do |
 | --- | --- | --- |
-| `passed` is `true` | The jurisdiction and fraud checks passed. | Send the token to your backend. |
+| `requiredVerificationLevel` is precise | Radar needs an additional precise check, even if `passed` is `true`. | Offer [manual step-up](/geo-compliance/ip-only-checks); don't complete the action yet. |
+| `passed` is `true`, with no step-up hint | The jurisdiction and fraud checks passed. | Send the token to your backend. |
 | `passed` is `false` with a jurisdiction reason, such as `state_not_allowed` | The product isn't allowed at this location. | Say the product isn't available here. |
 | `passed` is `false` with a fraud reason, such as `fraud_proxy_known_proxy_ip` | A device or network signal failed. | Say what to change, such as disconnecting from a VPN. |
 | `ERROR_PERMISSIONS` | Location permission isn't granted. | Explain how to grant location access. |
