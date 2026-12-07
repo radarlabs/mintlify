@@ -299,6 +299,7 @@ The request status can be:
 | `RadarStatus.ERROR_PLUGIN` | Missing or incompatible plugin, such as the fraud plugin for `trackVerified()` |
 | `RadarStatus.ERROR_RATE_LIMIT` | Too many requests (rate limit exceeded) |
 | `RadarStatus.ERROR_SERVER` | Internal server error |
+| `RadarStatus.ERROR_UNSUPPORTED_SDK_VERSION` | The server rejected an unsupported SDK version. Upgrade the SDK. Added in 5.1.0. |
 | `RadarStatus.ERROR_UNKNOWN` | Unknown error |
 
 To check your integration, build and run the app, then find your user on the [Users](https://dashboard.radar.com/geofencing/users) page. To generate an event, first create a geofence around your location on the [Geofences](https://dashboard.radar.com/geofencing/geofences) page. If the user doesn't appear, check `status` in the callback.
@@ -1442,7 +1443,8 @@ Breaking changes in recent versions. For the full list, see the [migration guide
 
 | Version | Change |
 | --- | --- |
-| 5.1.0 | Adds `RadarTrackVerifiedOptions` and manual IP-only checks. Removes `trackVerifiedAutoFailover`; verified requests always retry against a backup host when needed. |
+| 5.1.0 | Adds `RadarTrackVerifiedOptions` and manual IP-only checks. Removes `trackVerifiedAutoFailover`; verified requests always retry against a backup host when needed. If your app limits hosts or pins certificates, allow `api-verified.radar.com`. ID responses stop `Radar.startTrackingVerified()` and report `ERROR_BAD_REQUEST` through `RadarReceiver.onError()`. A manual check made while verified tracking is active also returns this error. Standalone manual checks still support ID responses. |
+| 5.0.0 | Adds `RadarResponseFormat` with JWS, JWE, and ID responses. Handle nullable `RadarVerifiedLocationToken.user`, `events`, `token`, `expiresAt`, and `failureReasons`; `RadarRevealRiskToken.risk`, `network`, and `device`; and `RadarEvent.location` and `actualCreatedAt`. For JWE, decrypt and validate the token on your backend. For ID, retrieve the result by its ID; client `passed: false` and `expiresIn: 0` are placeholders, not the verdict or expiry. |
 | 4.3.0 | Adds `RadarAutocompleteSession` and the structured `Radar.validateAddress()` methods. `Radar.validateAddress(address)` is deprecated. The SDK includes R8 rules for optional dependencies. |
 | 4.2.0 | `trackVerified()` retries against a backup host by default. In versions before 5.1.0, set `trackVerifiedAutoFailover` to `false` to opt out. |
 | 4.0.0 | The SDK manifest no longer declares `RadarForegroundService`. See [Foreground services and Google Play policy](#foreground-services-and-google-play-policy). The minimum Android version is API level 23. The SDK is compiled to Java 11 bytecode and requires Android Gradle Plugin 7.0 or later. |

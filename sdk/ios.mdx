@@ -228,6 +228,7 @@ The request status can be:
 | `.errorPlugin` | Missing or incompatible plugin, such as the fraud plugin for `trackVerified()` |
 | `.errorRateLimit` | Too many requests (rate limit exceeded) |
 | `.errorServer` | Internal server error |
+| `.errorUnsupportedSDKVersion` | The server rejected an unsupported SDK version. Upgrade the SDK. Added in 4.1.0. |
 | `.errorUnknown` | Unknown error |
 
 `Radar.stringForStatus(_:)` returns a display string for a status, for logging.
@@ -1282,7 +1283,8 @@ Breaking changes in recent versions. For the full list, see the [migration guide
 
 | Version | Change |
 | --- | --- |
-| 4.1.0 | Adds `RadarTrackVerifiedOptions` and manual IP-only checks. Removes `trackVerifiedAutoFailover`; verified requests always retry against a backup host when needed. |
+| 4.1.0 | Adds `RadarTrackVerifiedOptions` and manual IP-only checks. Removes `trackVerifiedAutoFailover`; verified requests always retry against a backup host when needed. If your app limits hosts or pins certificates, allow `api-verified.radar.com`. ID responses stop `Radar.startTrackingVerified()` and report `.errorBadRequest` through `RadarDelegate.didFail(status:)`. A manual check made while verified tracking is active also returns this error. Standalone manual checks still support ID responses. |
+| 4.0.0 | Adds `RadarResponseFormat` with JWS, JWE, and ID responses. Handle optional `RadarRevealRiskToken.risk`, `network`, and `device`, and `RadarEvent.location` and `actualCreatedAt`. JWE and ID responses omit Track's `user`, `events`, and `failureReasons`; ID responses also omit the token and expiry. Validate the protected or retrieved result on your backend. `RadarEvent` is now `final` and can't be subclassed. Objective-C callers must import the whole SDK to access its properties. |
 | 3.46.0 | Adds `RadarAutocompleteSession` and the structured `Radar.validateAddress()` methods. `Radar.validateAddress(address:)` is deprecated. |
 | 3.45.0 | `trackVerified()` retries against a backup host by default. In versions before 4.1.0, set `trackVerifiedAutoFailover` to `false` to opt out. |
 | 3.44.0 | Verified tracking and reveal risk requests encrypt the complete request body and require version 1.6.0 of the fraud plugin. A missing or incompatible fraud plugin returns `.errorPlugin`. |
