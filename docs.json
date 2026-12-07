@@ -262,7 +262,8 @@
         "group": "Geo-compliance",
         "pages": [
           "geo-compliance/overview",
-          "geo-compliance/verify-location"
+          "geo-compliance/verify-location",
+          "geo-compliance/ip-only-checks"
         ]
       },
       {

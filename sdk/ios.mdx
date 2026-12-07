@@ -5,7 +5,7 @@ description: "Reference for the Radar iOS SDK: installation, initialization, Inf
 
 The Radar iOS SDK adds location tracking, geofencing, trip tracking, verified location, geocoding, search, and routing to your iOS app. By the end of the setup sections, your app will initialize the SDK, and a `Radar.trackOnce()` call will return `.success` with a location and a user that you can find in the Radar dashboard.
 
-This page documents iOS SDK 3.46.0. The [source](https://github.com/radarlabs/radar-sdk-ios) and the [releases](https://github.com/radarlabs/radar-sdk-ios/releases) are on GitHub.
+This page documents iOS SDK 4.1.0. The [source](https://github.com/radarlabs/radar-sdk-ios) and the [releases](https://github.com/radarlabs/radar-sdk-ios/releases) are on GitHub.
 
 Examples are in Swift. Every method is also available from Objective-C. The core setup examples show both, and the Objective-C selectors for the rest are declared in `Radar.h`.
 
@@ -20,7 +20,7 @@ In Xcode, select **File** \> **Add Package Dependencies**. Enter `https://github
 Pin the minor version, because new minor versions occasionally introduce breaking changes. Use the range operator:
 
 ```text
-.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "3.46.0"..<"3.47.0")
+.package(url: "https://github.com/radarlabs/radar-sdk-ios-spm.git", "4.1.0"..<"4.2.0")
 ```
 
 Select only the `RadarSDK` product unless you also need motion data. See [Location metadata](#location-metadata).
@@ -30,7 +30,7 @@ Select only the `RadarSDK` product unless you also need motion data. See [Locati
 To install with [Carthage](https://github.com/Carthage/Carthage), add the following to your `Cartfile`:
 
 ```text
-github "radarlabs/radar-sdk-ios" ~> 3.46.0
+github "radarlabs/radar-sdk-ios" ~> 4.1.0
 ```
 
 Then run `carthage update` and drag `Build/iOS/RadarSDK.framework` into the **Linked Frameworks and Libraries** section of your target. Don't add the framework as an input to your `copy-frameworks` run script.
@@ -101,7 +101,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 </CodeGroup>
 
-`Radar.isInitialized` is `true` after initialization. `Radar.sdkVersion` returns the SDK version string, such as `"3.46.0"`.
+`Radar.isInitialized` is `true` after initialization. `Radar.sdkVersion` returns the SDK version string, such as `"4.1.0"`.
 
 To initialize with an auth token in place of a publishable key, call `Radar.initialize(authToken:)` or `Radar.initialize(authToken:options:)`. See [Authenticate the SDK with auth tokens](/sdk/fraud#authenticate-the-sdk-with-auth-tokens).
 
@@ -115,7 +115,6 @@ Create a `RadarInitializeOptions`, set the properties you need, and pass it to `
 | `autoLogNotificationConversions` | `Bool` | `false` | Logs a conversion when the user opens the app from a notification. See [Conversions](#conversions). |
 | `autoHandleNotificationDeepLinks` | `Bool` | `false` | Opens the URL attached to a Radar notification when the user taps the notification. |
 | `silentPush` | `Bool` | `false` | Registers for remote notifications and handles Radar silent pushes. See [Silent push](/sdk/silent-push). |
-| `trackVerifiedAutoFailover` | `Bool` | `true` | Whether `trackVerified()` retries against a secondary host when the primary host doesn't return a response from Radar. Added in 3.32.0. Enabled by default from 3.45.0. |
 | `ipChangeDebounceInterval` | `TimeInterval`, seconds | `10` | Minimum interval between deliveries of `RadarVerifiedDelegate.didChangeIP()`. Set to `0` to deliver every detected change. |
 
 When `autoLogNotificationConversions`, `autoHandleNotificationDeepLinks`, or `silentPush` is on, the SDK swizzles the notification center delegate or the app delegate to observe notifications, and then calls your own implementations.
@@ -146,7 +145,7 @@ Radar respects [standard iOS location permissions](https://developer.apple.com/d
 
 | What you call | Required authorization |
 | --- | --- |
-| `Radar.trackOnce()`, `Radar.trackVerified()`, and other foreground calls | `.authorizedWhenInUse` or `.authorizedAlways` |
+| `Radar.trackOnce()`, precise `Radar.trackVerified()`, and other foreground location calls | `.authorizedWhenInUse` or `.authorizedAlways` |
 | `Radar.startTracking()` or a trip with `presetContinuous` (background location indicator shown) | `.authorizedWhenInUse` or `.authorizedAlways` |
 | `Radar.startTracking()` with `presetResponsive` or `presetEfficient` | `.authorizedAlways` |
 
@@ -633,6 +632,7 @@ Before you call these methods, install and configure the plugin. See [Fraud plug
 | `Radar.trackVerified(completionHandler:)` | Performs a location check with `beacons: false` and `desiredAccuracy: .medium`. |
 | `Radar.trackVerified(beacons:desiredAccuracy:completionHandler:)` | Performs a location check, optionally ranging beacons. |
 | `Radar.trackVerified(beacons:desiredAccuracy:reason:transactionId:completionHandler:)` | Performs a location check with an optional `reason` and `transactionId`, both displayed in the dashboard and reports. |
+| `Radar.trackVerified(options:completionHandler:)` | Performs a manual check with `RadarTrackVerifiedOptions`, including the requested verification level. Added in 4.1.0. |
 | `Radar.startTrackingVerified(interval:beacons:)` | Starts repeated location checks. `interval` is the default interval between checks, in seconds. |
 | `Radar.stopTrackingVerified()` | Stops repeated location checks. |
 | `Radar.isTrackingVerified() -> Bool` | Whether repeated location checks have been started. |
@@ -647,6 +647,24 @@ Before you call these methods, install and configure the plugin. See [Fraud plug
 | `Radar.setVerifiedDelegate(_ verifiedDelegate: RadarVerifiedDelegate?)` | Sets a delegate for token updates and for IP address and screen sharing changes. |
 
 The `trackVerified` and `getVerifiedLocationToken` completion handlers receive `(status: RadarStatus, token: RadarVerifiedLocationToken?)`. The `revealRisk` completion handler receives `(status: RadarStatus, revealRisk: RadarRevealRiskToken?)`.
+
+### `RadarTrackVerifiedOptions`
+
+Create `RadarTrackVerifiedOptions()` and pass it to `Radar.trackVerified(options:completionHandler:)`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `beacons` | `Bool` | `false` | Whether to range beacons. Ignored during an IP-only check. |
+| `desiredAccuracy` | `RadarTrackingOptionsDesiredAccuracy` | `.medium` | Desired device location accuracy. Ignored during an IP-only check. |
+| `reason` | `String?` | `nil` | The reason for the check. |
+| `transactionId` | `String?` | `nil` | Your identifier for the action. |
+| `verificationLevel` | `RadarVerificationLevel` | `.precise` | `.precise` uses device location. `.ip` uses device location when foreground permission is granted; otherwise it runs IP-only without requesting location or prompting. `.unknown` runs precise. |
+
+An IP-only check doesn't need foreground location permission. Request permission in your app before a precise step-up; the SDK doesn't show a permission prompt. Read `requiredVerificationLevel` independently of `passed`. See [Start with an IP-only location check](/geo-compliance/ip-only-checks) for the two manual calls and backend validation.
+
+The SDK links manual checks with the same user ID, reason, and transaction ID. The link remains in memory until a new IP-only check replaces it or a manual precise request completes successfully, including a completed check that didn't pass verification. Automatic tracking and cached token requests don't use or change the link. Only precise results enter the reusable token cache.
+
+### Verified location example
 
 For example, to run a location check at login:
 
@@ -673,13 +691,16 @@ Radar.trackVerified(
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `token` | `String?` | The signed JSON Web Token. Validate it on your backend. See [Geolocation token schema](/api/geolocation-tokens). |
-| `passed` | `Bool` | Whether the user passed all checks. Don't rely on this value alone. Validate the token on your backend. |
-| `failureReasons` | `[String]?` | The reasons the user didn't pass, if any. |
-| `expiresAt` | `Date?` | When the token expires. |
-| `expiresIn` | `TimeInterval` | Seconds until the token expires. |
-| `user` | `RadarUser?` | The user. |
-| `events` | `[RadarEvent]?` | The events generated, if any. |
+| `verificationLevel` | `RadarVerificationLevel` | `.ip` or `.precise`, identifying the check that ran. Falls back to the effective requested level when the response doesn't name a known level. |
+| `requiredVerificationLevel` | `RadarVerificationLevel` | `.precise` asks the app to run a precise check next. `.unknown` means no recognized step-up hint. Available across response formats. |
+| `format` | `RadarResponseFormat` | `.jws`, `.jwe`, or `.id`, selected by the server. |
+| `token` | `String?` | The signed or encrypted token. `nil` for ID responses. Validate the result on your backend. See [Geolocation token schema](/api/geolocation-tokens). |
+| `passed` | `Bool` | Whether the check passed. ID responses don't contain a verdict and return `false`; retrieve the result by `_id` on your backend. |
+| `failureReasons` | `[String]?` | The reasons the user didn't pass. Available for JWS responses. |
+| `expiresAt` | `Date?` | When the token expires. `nil` for ID responses. |
+| `expiresIn` | `TimeInterval` | Seconds until the token expires. `0` for ID responses. |
+| `user` | `RadarUser?` | The user. Available for JWS responses when it can be parsed. |
+| `events` | `[RadarEvent]?` | The events generated, if any. Available for JWS responses. |
 | `_id` | `String?` | The Radar ID of the location check. |
 
 `RadarVerifiedDelegate` methods are optional:
@@ -1261,8 +1282,9 @@ Breaking changes in recent versions. For the full list, see the [migration guide
 
 | Version | Change |
 | --- | --- |
+| 4.1.0 | Adds `RadarTrackVerifiedOptions` and manual IP-only checks. Removes `trackVerifiedAutoFailover`; verified requests always retry against a backup host when needed. |
 | 3.46.0 | Adds `RadarAutocompleteSession` and the structured `Radar.validateAddress()` methods. `Radar.validateAddress(address:)` is deprecated. |
-| 3.45.0 | `trackVerified()` retries against a backup host by default. To opt out, set `trackVerifiedAutoFailover` to `false`. |
+| 3.45.0 | `trackVerified()` retries against a backup host by default. In versions before 4.1.0, set `trackVerifiedAutoFailover` to `false` to opt out. |
 | 3.44.0 | Verified tracking and reveal risk requests encrypt the complete request body and require version 1.6.0 of the fraud plugin. A missing or incompatible fraud plugin returns `.errorPlugin`. |
 | 3.42.0 | Several models are declared in Swift. In Objective-C, import the whole SDK with `@import RadarSDK;` or `#import <RadarSDK/RadarSDK.h>` instead of single headers. Models that the SDK returns can no longer be created with a plain `init` or subclassed. |
 | 3.41.0 | The minimum supported iOS version is 15.0. |

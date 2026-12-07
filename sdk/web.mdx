@@ -5,7 +5,7 @@ description: "Reference for the Radar Web SDK: installation, initialization opti
 
 The Web SDK (`radar-sdk-js`) calls Radar from the browser with a publishable key. By the end of the setup sections, a page will initialize the SDK and a `Radar.trackOnce()` call will resolve with the user's location, the Radar user, and any events.
 
-This page documents Web SDK 5.3.0. The source is on [GitHub](https://github.com/radarlabs/radar-sdk-js) and the package is on [npm](https://www.npmjs.com/package/radar-sdk-js).
+This page documents Web SDK 5.4.0. The source is on [GitHub](https://github.com/radarlabs/radar-sdk-js) and the package is on [npm](https://www.npmjs.com/package/radar-sdk-js).
 
 ## Requirements
 
@@ -20,7 +20,7 @@ The Web SDK tracks only while your page is open. It has no background tracking a
 In an HTML page, add the SDK script:
 
 ```html
-<script src="https://js.radar.com/v5.3.0/radar.min.js"></script>
+<script src="https://js.radar.com/v5.4.0/radar.min.js"></script>
 ```
 
 If you use Maps or Autocomplete UI, add the corresponding plugin scripts after the SDK script:
@@ -122,7 +122,7 @@ The `live` option is deprecated. The SDK infers the environment from the publish
 
 | Method | Description |
 | --- | --- |
-| `Radar.VERSION` | The SDK version string, such as `'5.3.0'`. |
+| `Radar.VERSION` | The SDK version string, such as `'5.4.0'`. |
 | `Radar.onError(callback: (error: RadarError) => void)` | Registers one global callback that receives SDK errors. |
 | `Radar.clear()` | Clears the SDK options and the error callback. Call `Radar.initialize` again before you make more requests. |
 | `Radar.setProduct(product?: string)` | Sets an optional product name sent with tracking requests, displayed in the dashboard and reports. Pass `undefined` to clear. |
@@ -314,6 +314,8 @@ See [Events API](/api/events).
 `Radar.trackVerified()` and the other verified location and risk methods aren't part of the core Web SDK. They are provided by the fraud plugin, `@radarlabs/plugin-fraud`, on the `Radar.fraud` namespace, for example `Radar.fraud.trackVerified()`.
 
 For installation, the supported browser and desktop paths, and the method reference, see [Fraud plugin setup](/sdk/fraud). For the end-to-end workflow, including validating the token on your backend, see the [Geo-compliance overview](/geo-compliance/overview).
+
+With Fraud plugin 2.1.0 and core Web SDK 5.4.0 or later, manual `Radar.fraud.trackVerified()` calls support `verificationLevel: 'ip'` with `skipVerifyApp: true`. The SDK runs precise when browser location permission is already granted and otherwise runs IP-only without prompting. See [Start with an IP-only location check](/geo-compliance/ip-only-checks) for explicit precise step-up.
 
 ## Maps
 
