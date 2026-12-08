@@ -5,18 +5,18 @@ description: "Install, configure, and call the capacitor-radar plugin, with nati
 
 By the end of this page, you will have `capacitor-radar` installed, the native iOS and Android projects configured, and a reference for every method and listener the plugin exposes.
 
-This page documents `capacitor-radar` 4.1.1. The source is on [GitHub](https://github.com/radarlabs/capacitor-radar) and the package is on [npm](https://www.npmjs.com/package/capacitor-radar).
+This page documents `capacitor-radar` 6.0.0. The source is on [GitHub](https://github.com/radarlabs/capacitor-radar) and the package is on [npm](https://www.npmjs.com/package/capacitor-radar).
 
 ## Versions and feature availability
 
-| Item | `capacitor-radar` 4.1.1 |
+| Item | `capacitor-radar` 6.0.0 |
 | --- | --- |
 | Capacitor | 8. |
 | Node.js | 22 or later (required by the Capacitor 8 CLI). |
-| iOS SDK | Radar iOS SDK 3.38.0. Minimum iOS 15.0. |
-| Android SDK | `io.radar:sdk:3.35.0`. Minimum SDK level 24. Builds need JDK 21. |
-| Fraud plugin, iOS | `RadarSDKFraud` 1.4.1, bundled with the plugin. |
-| Fraud plugin, Android | `io.radar:sdk-fraud:1.2.1`, declared by the plugin. |
+| iOS SDK | Radar iOS SDK 4.0.0, added with Swift Package Manager (SPM). Minimum iOS 15.0. CocoaPods isn't supported. |
+| Android SDK | `io.radar:sdk:5.0.0`. Minimum SDK level 24. Builds need JDK 21. |
+| Fraud plugin, iOS | `RadarSDKFraud` 1.6.0, added with SPM by the plugin. |
+| Fraud plugin, Android | `io.radar:sdk-fraud:1.3.1`, declared by the plugin. |
 
 | Feature | Available | Notes |
 | --- | --- | --- |
@@ -28,6 +28,25 @@ This page documents `capacitor-radar` 4.1.1. The source is on [GitHub](https://g
 | In-app messages | Yes | `showInAppMessage()` and in-app message listeners. |
 
 `startIndoorScan()` works on iOS only and rejects on Android. For how the wrappers compare, see [SDK overview and compatibility](/sdk/sdk).
+
+### Upgrade from 5.x
+
+Version 6.0.0 supports only Swift Package Manager (SPM) on iOS. The plugin no longer has a podspec, so after `npx cap sync` a CocoaPods app (one with `ios/App/Podfile`) doesn't include the plugin, and the iOS build fails. There are no API changes.
+
+- If your iOS app uses SPM, the default for new Capacitor 8 apps, you don't have to change anything.
+- If your iOS app uses CocoaPods, move it to SPM before you upgrade. Run `npx cap spm-migration-assistant`, then follow the [Capacitor SPM guide](https://capacitorjs.com/docs/ios/spm). An app can't use SPM and CocoaPods together, so all your other Capacitor plugins must support SPM. Until they do, stay on 5.x.
+
+### Upgrade from 4.x
+
+Version 5.0.0 updates the native SDKs to Radar iOS SDK 4.0.0 and Radar Android SDK 5.0.0. It has these breaking changes:
+
+- On Android, continuous tracking and the foreground service need `RadarForegroundService` and the `FOREGROUND_SERVICE_LOCATION` permission in your app's manifest. See [Android](#android).
+- Some fields of verified location tokens, reveal risk tokens, and events can be missing, and the TypeScript types mark them as optional. Tokens have a new `format` field. See [Verified location](#verified-location).
+- `RadarRevealRiskToken.risk.level` is lowercase (`'none'`, `'low'`, `'medium'`, or `'high'`), and `RadarVerifiedLocationToken.expiresAt` is an ISO 8601 string.
+- `autocomplete()` no longer accepts `expandUnits`.
+- `validateAddress()` takes the address fields directly, not `{ address }`. See [Geocoding](#geocoding).
+
+For every step, see [MIGRATION.md](https://github.com/radarlabs/capacitor-radar/blob/master/MIGRATION.md).
 
 ### Upgrade from 3.x
 
@@ -56,15 +75,18 @@ A successful sync prints:
 ✔ update android
 ...
 ✔ Updating iOS plugins
-  Found 1 Capacitor plugin for ios:
-    capacitor-radar
-✔ Updating iOS native dependencies with "pod install" (may take several minutes)
+[info] All plugins have a Package.swift file and will be included in Package.swift
+[info] Writing Package.swift
+[info] Found 1 Capacitor plugin for ios:
+       capacitor-radar@6.0.0
 ✔ update ios
 ```
 
-The plugin brings in the Radar iOS and Android SDKs. Finish the native configuration below before you write any JavaScript.
+The plugin brings in the Radar iOS and Android SDKs. On iOS, Xcode downloads the Radar iOS SDK and `RadarSDKFraud` with SPM when it resolves packages. Finish the native configuration below before you write any JavaScript.
 
 ### iOS
+
+The plugin supports only SPM. Your iOS app must use SPM, which is the default for new Capacitor 8 apps. If your app has an `ios/App/Podfile`, it uses CocoaPods. See [Upgrade from 5.x](#upgrade-from-5-x).
 
 1. Add location usage descriptions to `ios/App/App/Info.plist`. These strings appear in the permission prompts.
 
@@ -133,6 +155,21 @@ The plugin brings in the Radar iOS and Android SDKs. Finish the native configura
    </manifest>
    ```
 
+4. If you use continuous tracking, set `foregroundServiceEnabled: true`, or enable the foreground service in remote tracking options, declare `RadarForegroundService` and the `FOREGROUND_SERVICE_LOCATION` permission in `android/app/src/main/AndroidManifest.xml`. The Radar Android SDK doesn't declare the service for you. Without it, the SDK logs an error and tracks without a foreground service.
+
+   ```xml
+   <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+       xmlns:tools="http://schemas.android.com/tools">
+       <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+       <application>
+           <service
+               android:name="io.radar.sdk.RadarForegroundService"
+               android:foregroundServiceType="location"
+               tools:targetApi="26" />
+       </application>
+   </manifest>
+   ```
+
 If the build reports a `desugar_jdk_libs` version error, use version 2.1.5 or later in your app-level `build.gradle`:
 
 ```gradle
@@ -175,6 +212,10 @@ Use your test publishable key (`prj_test_pk_...`) in development and your live p
 | `autoLogNotificationConversions` | boolean | iOS. Logs a conversion when a Radar notification opens the app. |
 | `autoHandleNotificationDeepLinks` | boolean | iOS. Opens the deep link in a Radar notification payload. |
 | `authToken` | string | Initializes with an auth token in place of a publishable key. |
+| `trackVerifiedAutoFailover` | boolean | Retries `trackVerified()` against a backup host when the response from the primary host doesn't come from Radar, for example from a proxy or captive portal. Defaults to `true`. |
+| `fraud` | boolean | Android. Turns on additional fraud detection signals for location verification. Defaults to `false`. On iOS, fraud detection turns on when `RadarSDKFraud` is linked, which the plugin does. |
+
+On Android, `initialize()` from JavaScript applies its options again, and an option that you don't pass goes back to its default. If you set `fraud` or `trackVerifiedAutoFailover` in `MainActivity`, pass the same value to `initialize()` in JavaScript too.
 
 `nativeSetup({ options })`, `initializeWithAppGroup({ appGroup })`, `setAppGroup({ appGroup })`, and `setLocationExtensionToken({ token })` apply to iOS. On Android they resolve without doing anything.
 
@@ -490,7 +531,7 @@ Run a verified location check and send the token to your backend:
 try {
   const result = await Radar.trackVerified({ reason: 'login' });
   const token = result.token;
-  // Send token.token to your backend and validate it there.
+  // Send token?.token (or token?._id for the id format) to your backend and validate it there.
 } catch (err) {
   console.warn('trackVerified failed', err.message);
 }
@@ -510,7 +551,17 @@ try {
 
 The `token` listener fires when a new token is available.
 
-Reading the result in the app isn't validation. Send `token.token` to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens) and the [Geo-compliance overview](/geo-compliance/overview).
+Your Radar project sets the response format of `trackVerified()` and `revealRisk()`. The token's `format` field tells you which one you got:
+
+| `format` | Token contents | What to do on your backend |
+| --- | --- | --- |
+| `jws`, or no `format` | The full response, with a signed `token` if you configured signing. | Verify the signed token. |
+| `jwe` | An encrypted `token` and the response metadata. No `user`, `events`, or `failureReasons` on a verified token, and no `risk`, `network`, or `device` on a risk token. | Decrypt and verify the token. |
+| `id` | The evaluation `_id` only. | Get the result with a secret API key. |
+
+Because of this, the TypeScript types mark most token fields as optional. `expiresAt` is an ISO 8601 string, and a risk token's `risk.level` is `'none'`, `'low'`, `'medium'`, or `'high'`. On web, `trackVerified()` and `getVerifiedLocationToken()` reject with an "unimplemented" error.
+
+Reading the result in the app isn't validation. Don't use `passed` in the app to allow or deny access. Send `token` or `_id` to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens) and the [Geo-compliance overview](/geo-compliance/overview).
 
 ### Beacons
 
@@ -552,7 +603,21 @@ const result = await Radar.ipGeocode();
 // result.status, result.address
 ```
 
-`Radar.validateAddress({ address })` validates a structured address object. It resolves to `{ status, address, verificationStatus }`.
+Validate an address with `validateAddress()`. Pass the fields at the top level. Pass `street` and `number`, or `addressLabel`, but not both. `city`, `stateCode`, `postalCode`, and `countryCode` are required, and `unit` is optional. If a required field is empty, the call fails with `ERROR_BAD_REQUEST`.
+
+```javascript
+const result = await Radar.validateAddress({
+    street: 'Broadway',
+    number: '841',
+    city: 'New York',
+    stateCode: 'NY',
+    postalCode: '10003',
+    countryCode: 'US'
+});
+// result.status, result.address, result.verificationStatus
+```
+
+To validate an address from `autocomplete()` or `geocode()`, pass its `street` and `number` when both are set, and its `addressLabel` otherwise.
 
 #### Search
 
@@ -639,7 +704,7 @@ const result = await Radar.getMatrix({
 
 #### Conversions
 
-Log a conversion, such as a purchase or signup, to analyze alongside location activity. `name` is required. `revenue` and `metadata` are optional. `revenue` is a number and is sent on Android only: on iOS, the plugin reads `revenue` as a string, so it ignores a number and logs the conversion without revenue.
+Log a conversion, such as a purchase or signup, to analyze alongside location activity. `name` is required. `revenue` (a number) and `metadata` are optional.
 
 ```javascript
 const result = await Radar.logConversion({
@@ -648,6 +713,8 @@ const result = await Radar.logConversion({
 });
 // result.status, result.event
 ```
+
+`result.event` can be missing, and a conversion event has no `location`.
 
 `Radar.acceptEvent({ eventId, verifiedPlaceId })` and `Radar.rejectEvent({ eventId })` send feedback on an event.
 
