@@ -463,13 +463,7 @@ import Radar from 'react-native-radar';
 Radar.initialize('prj_test_pk_...', true);
 ```
 
-To set automatic failover explicitly, pass `trackVerifiedAutoFailover` in the options argument (React Native SDK 4.38.0 or later):
-
-```javascript
-Radar.initialize('prj_test_pk_...', true, {
-  trackVerifiedAutoFailover: true,
-});
-```
+Starting with React Native SDK 4.42.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar. The `trackVerifiedAutoFailover` option is removed. In React Native SDK 4.38.0 through 4.39.x, pass `trackVerifiedAutoFailover` in the options argument to set failover explicitly.
 
 Complete the [App Attest](#configure-app-attest) and [Play Integrity API](#configure-the-play-integrity-api) steps for the native platforms.
 
@@ -597,7 +591,7 @@ These clients can run a verified location check. The method column gives the for
 | iOS SDK | `Radar.trackVerified(beacons:desiredAccuracy:reason:transactionId:completionHandler:)` | Yes |
 | Android SDK | `Radar.trackVerified(beacons, desiredAccuracy, reason, transactionId, callback)` | Yes |
 | Web SDK with `@radarlabs/plugin-fraud` | `Radar.fraud.trackVerified({ skipVerifyApp, reason, transactionId })` | Yes |
-| React Native SDK | `Radar.trackVerified({ beacons, desiredAccuracy, reason, transactionId })` | Yes |
+| React Native SDK | `Radar.trackVerified({ beacons, desiredAccuracy, reason, transactionId, verificationLevel })` | Yes |
 | Capacitor SDK | `Radar.trackVerified({ beacons, desiredAccuracy, reason, transactionId })` | Yes |
 | Mac SDK | `RadarVerify.trackVerified(publishableKey:userId:expectedCountryCode:expectedStateCode:product:reason:transactionId:metadata:)` | Yes |
 | Windows SDK | `Radar.TrackVerified(publishableKey, userId, expectedCountryCode, expectedStateCode, product, reason, transactionId, metadata)` | Yes |
