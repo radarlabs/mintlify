@@ -5,19 +5,19 @@ description: "Install, configure, and call the react-native-radar module, with n
 
 By the end of this page, you will have `react-native-radar` installed, the native iOS and Android projects configured, and a reference for every method, listener, and UI component the module exposes.
 
-This page documents `react-native-radar` 4.39.0. The source is on [GitHub](https://github.com/radarlabs/react-native-radar) and the package is on [npm](https://www.npmjs.com/package/react-native-radar).
+This page documents `react-native-radar` 4.42.0. The source is on [GitHub](https://github.com/radarlabs/react-native-radar) and the package is on [npm](https://www.npmjs.com/package/react-native-radar).
 
 ## Versions and feature availability
 
-| Item | `react-native-radar` 4.39.0 |
+| Item | `react-native-radar` 4.42.0 |
 | --- | --- |
 | React Native | 0.80.0 or later (peer dependency). |
 | React | 19.1.0 or later (peer dependency). |
 | Expo | 43.0.5 or later (optional peer dependency, needed only for the config plugin). |
-| iOS SDK | Radar iOS SDK 3.45.0, vendored as `RadarSDK.xcframework`. Minimum iOS 15.0. |
-| Android SDK | `io.radar:sdk:4.1.0`, declared by the module's Gradle file. |
+| iOS SDK | Radar iOS SDK 4.1.0, vendored as `RadarSDK.xcframework`. Minimum iOS 15.0. |
+| Android SDK | `io.radar:sdk:5.1.0`, declared by the module's Gradle file. |
 | Fraud plugin, iOS | `RadarSDKFraud.xcframework` 1.6.0, shipped in the package and linked only when you opt in. |
-| Fraud plugin, Android | `io.radar:sdk-fraud`, added by you or by the Expo plugin (which adds 1.3.0). |
+| Fraud plugin, Android | `io.radar:sdk-fraud`, added by you or by the Expo plugin (which adds 1.3.1). |
 | Motion plugin, iOS | `RadarSDKMotion.xcframework`, shipped in the package and linked only when you opt in. |
 
 | Feature | Available | Notes |
@@ -30,6 +30,17 @@ This page documents `react-native-radar` 4.39.0. The source is on [GitHub](https
 | In-app messages | Yes | Shown automatically after `initialize()`. |
 
 For how the wrappers compare, see [SDK overview and compatibility](/sdk/sdk).
+
+### Upgrade from 4.39.x
+
+Version 4.42.0 updates the native SDKs to Radar iOS SDK 4.1.0 and Radar Android SDK 5.1.0. It has these breaking changes:
+
+- The `trackVerifiedAutoFailover` initialize option is removed. `trackVerified()` always retries against a secondary host, `api-verified.radar.com`, when the primary host doesn't return a response from Radar. If your app limits which hosts it can reach or pins certificates, allow this host.
+- Some fields of verified location tokens, reveal risk tokens, and events can be missing, and the TypeScript types mark them as optional. Tokens have new `format` and `_id` fields, and `RadarRevealRiskToken._id` replaces `RadarRevealRiskToken.id`. See [Verified location](#verified-location).
+- `startTrackingVerified()` supports `jws` and `jwe` responses only. If the server sends an `id` response while verified tracking is on, tracking stops and `onError()` receives `ERROR_BAD_REQUEST`.
+- If you add the Android fraud plugin yourself, update `io.radar:sdk-fraud` to 1.3.1. Expo apps can run `npx expo prebuild --clean`.
+
+For every step, see [MIGRATION.md](https://github.com/radarlabs/react-native-radar/blob/master/MIGRATION.md#439x-to-4420).
 
 ### Upgrade from 3.x
 
@@ -202,7 +213,6 @@ The full signature is `Radar.initialize(publishableKey, fraud?, options?)`.
 | `silentPush` | boolean | Enables [silent push](/sdk/silent-push). |
 | `autoLogNotificationConversions` | boolean | Logs a conversion when a Radar notification opens the app. |
 | `autoHandleNotificationDeepLinks` | boolean | Opens the deep link in a Radar notification payload. |
-| `trackVerifiedAutoFailover` | boolean | Enables automatic failover for `trackVerified()` requests. |
 | `networkTimeoutInterval` | number | Request timeout for standard API calls, in seconds. |
 | `ipChangeDebounceInterval` | number | Minimum interval between IP-change callbacks, in seconds. `0` delivers every change. |
 
@@ -537,7 +547,7 @@ Radar.initialize('prj_test_pk_...', true);
 try {
   const result = await Radar.trackVerified({ reason: 'login' });
   const token = result.token;
-  // Send token.token to your backend and validate it there.
+  // Send token?.token (or token?._id for the id format) to your backend and validate it there.
 } catch (err) {
   console.warn('trackVerified failed', err.code);
 }
@@ -545,19 +555,31 @@ try {
 
 | Method | Description |
 | --- | --- |
-| `trackVerified(options?)` | Runs a verified location check. Options: `beacons`, `desiredAccuracy`, `reason`, `transactionId`. Resolves to `{ status, token }`. |
+| `trackVerified(options?)` | Runs a verified location check. Options: `beacons`, `desiredAccuracy`, `reason`, `transactionId`, `verificationLevel`. Resolves to `{ status, token }`. |
 | `getVerifiedLocationToken()` | Resolves to `{ status, token }`. |
 | `clearVerifiedLocationToken()` | Clears the cached token. |
-| `startTrackingVerified(options?)` | Starts periodic verified checks. Options: `interval` in seconds, `beacons`. |
+| `startTrackingVerified(options?)` | Starts periodic verified checks. Options: `interval` in seconds, `beacons`. Supports `jws` and `jwe` responses only. |
 | `stopTrackingVerified()` | Stops periodic verified checks. |
 | `isTrackingVerified()` | Resolves to a boolean. |
 | `setExpectedJurisdiction(countryCode, stateCode)` | Sets the expected country and state. Pass `null` to clear. |
 | `setExpectedAddress(address)` | Sets the expected address. Pass `null` to clear. |
 | `onTokenUpdated(callback)` | Fires when a new token is available. |
-| `revealRisk()` | Resolves to `{ status, token }` with a risk token that has `risk`, `network`, and `device` fields. |
+| `revealRisk()` | Resolves to `{ status, token }` with a risk token. |
 | `isSharing()`, `clearSharing()`, `onSharingChanged(callback)` | Read, reset, and observe screen sharing state. |
 
-The geolocation token has `token`, `expiresAt`, `expiresIn`, `passed`, `user`, and `events`. Reading `passed` in the app isn't validation. Send `token.token` to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens) and the [Geo-compliance overview](/geo-compliance/overview).
+`verificationLevel` is `'precise'` (the default) or `'ip'`. `'ip'` uses the device location when the app has location permission. Otherwise, it runs an IP-only check with no location request and no permission prompt, and ignores `beacons` and `desiredAccuracy`. The token's `verificationLevel` tells you which check ran. When `requiredVerificationLevel` is `'precise'`, the app must run a precise check next. See [Start with an IP-only location check](/geo-compliance/ip-only-checks).
+
+Your Radar project sets the response format of `trackVerified()` and `revealRisk()`. The token's `format` field tells you which one you got:
+
+| `format` | Token contents | What to do on your backend |
+| --- | --- | --- |
+| `jws`, or no `format` | The full response, with a signed `token` if you configured signing. | Verify the signed token. |
+| `jwe` | An encrypted `token` and the response metadata. No `user` or `events` on a verified token, and no `risk`, `network`, or `device` on a risk token. | Decrypt and verify the token. |
+| `id` | The evaluation `_id` only. No `token`, `expiresAt`, `expiresIn`, or `passed`. | Get the result with a secret API key. |
+
+Because of this, the TypeScript types mark most token fields as optional.
+
+Reading the result in the app isn't validation. Don't use `passed` in the app to allow or deny access. Send `token` or `_id` to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens) and the [Geo-compliance overview](/geo-compliance/overview).
 
 If the fraud plugin isn't linked, `trackVerified()` rejects with `ERROR_PLUGIN`.
 
