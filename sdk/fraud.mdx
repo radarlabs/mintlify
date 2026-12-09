@@ -36,7 +36,7 @@ What each platform supports:
 
 The Cordova plugin (3.9.1) and the .NET MAUI package (`RadarIO.Xamarin` 3.9.3) pair with the 3.9 native SDKs, which predate the fraud plugins on this page. They expose the `trackVerified()`, `trackVerifiedToken()`, and `startTrackingVerified()` methods of those SDKs, and they don't expose `revealRisk()`. See the verified location section of the [Cordova SDK](/sdk/cordova#verified-location) or [.NET MAUI SDK](/sdk/maui#verified-location) reference.
 
-The Capacitor plugin (`capacitor-radar` 4.1.1) includes its own fraud plugins for iOS and Android, so you don't install the plugins on this page. Their versions are outside the ranges in the compatibility table. See the verified location section of the [Capacitor SDK](/sdk/capacitor#verified-location) reference.
+The Capacitor plugin (`capacitor-radar` 6.0.0) includes the fraud plugins for iOS (`RadarSDKFraud` 1.6.0) and Android (`io.radar:sdk-fraud` 1.3.1), so you don't install the plugins on this page. On Android, pass `fraud: true` in the initialize options. See the verified location section of the [Capacitor SDK](/sdk/capacitor#verified-location) reference.
 
 ### IP-only verification availability
 
