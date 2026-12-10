@@ -72,6 +72,11 @@ The assistant selects these tools for you. Every tool is read-only, and the tool
 | `render_locations_map` | Displays the results of a completed locations query on an interactive map in a client that supports MCP apps, such as Claude and ChatGPT. |
 | `geocode` | Converts an address to coordinates, or coordinates to an address. |
 | `get_dashboard_urls` | Formats links to users, devices, events, locations, geofences, and trips in the Radar dashboard from IDs in query results. |
+| `list_trips` | Lists trips in the project with their current status. |
+| `get_trip` | Returns one trip by ID, including its status, destination, and ETA. |
+| `render_trip_map` | Displays a trip's tracked route on an interactive map in a client that supports MCP apps. |
+
+Use the trip tools for a trip's current status, ETA, and route. For historical trip events, such as approaching or arrival events over a time range, the assistant queries the events dataset with `query_data`.
 
 ## Run a first query
 
@@ -88,6 +93,47 @@ The connection works when the records match. If something goes wrong:
 | A query requires a permission such as `events:read`. | Disconnect, reconnect, and allow the permission on the consent screen. |
 | A query returns no records. | Check the authorized project and environment, the user or device ID, and the time range. |
 | A query times out. | Narrow the time range and add a user, device, or geography filter. |
+
+## Example questions
+
+Copy a question and replace the bracketed values with IDs, names, and times from your project.
+
+### Trips and ETAs
+
+- `What's the current status and ETA for trip [trip ID]? Show the tracked route on a map if available.`
+- `Which trips to [destination geofence tag and external ID] are currently approaching, and which are marked delayed?`
+
+### Geofence events
+
+- `For [geofence tag and external ID], show daily entry, exit, and dwell event counts over the last 7 days, along with unique tracked users.`
+- `Compare [geofence A] and [geofence B] during the same local hours last week. Show entries, unique tracked users, and median duration for visits with a matched entry and exit.`
+
+### Place events and competitor visits
+
+- `In [market] last week, how many unique tracked users had a recorded visit to [chain A], [chain B], or both? For those observed at both, which chain did they visit first?`
+- `Which recorded places within half a mile of [address] most often preceded an entry into [geofence] within 60 minutes? Rank the top five by unique tracked users.`
+
+### Nearby activity followed by a geofence entry
+
+- `Yesterday, how many unique tracked users had a recorded location within 300 meters of [address], and how many entered [geofence] within 30 minutes of their first nearby observation? Show both counts and the percentage. Where the data supports it, exclude first observations that were already inside the geofence.`
+
+### Conversions
+
+- `Over the last 7 days, how many tracked users entered [geofence] and then logged [conversion event name] within 60 minutes? Show how many entered, how many converted, and the conversion rate.`
+
+### Historical locations and maps
+
+- `Map the recorded locations for [user ID] between [start time] and [end time]. Which points were closest to [address], and when were they recorded?`
+
+### SDK troubleshooting
+
+- `For [device ID], show warning and error logs from 15 minutes before to 15 minutes after [timestamp]. Summarize any recorded permission, location, or network errors.`
+
+### Data requirements
+
+- Place comparisons need recorded place events for the relevant chains or categories. See [Geofences and Places](/geofencing/geofences-and-places).
+- Questions that connect several events need a shared user or device ID.
+- For counts and rates, ask the assistant to read every result page and to split any query that reaches the 1,000-record cap into smaller time windows. Ask it to flag any remaining gaps. See [Limitations](#limitations).
 
 ## Limitations
 
