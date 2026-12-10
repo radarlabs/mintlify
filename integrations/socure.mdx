@@ -1,0 +1,166 @@
+---
+title: "Socure RiskOS"
+description: "Send the ID of a verified location check to Socure RiskOS so that your workflows can use the geolocation token as an enrichment."
+---
+
+<Info>
+  The Socure RiskOS integration is available on the [Enterprise plan](https://radar.com/pricing). Your Radar and Socure account teams can help you set it up.
+</Info>
+
+By the end of this page, your backend will send the ID of each verified location check to [Socure RiskOS](https://help.socure.com/riskos/docs/integrating-with-riskos) with an evaluation, and your RiskOS workflow will fetch the geolocation token from Radar as an enrichment step. Your backend reads the check ID while it validates the token, then adds it to the evaluation request it already sends to Socure.
+
+## Prerequisites
+
+- A Radar project on the Enterprise plan, with verified location checks running in your app. See [Verify location for compliance](/geo-compliance/verify-location) or [Assess risk and verify location](/fraud/assess-risk).
+- A backend that validates geolocation tokens. See [Validate a token](/api/geolocation-tokens#validate-a-token).
+- A RiskOS workflow that includes the Radar enrichment, and a RiskOS API key.
+
+## Read the check ID when you validate the token
+
+Your app calls `Radar.trackVerified()` and sends the geolocation token to your backend, as it already does. Every verified location check returns a token with an `_id`, including checks that use only the IP address. The `_id` is Radar's ID for the location check, the same ID you use to find the check in the Radar dashboard. See [Top-level fields](/api/geolocation-tokens#top-level-fields).
+
+Take `_id` from the payload your backend verified, not from a value your app sends next to the token. Your app can read the same `_id` from the result of `Radar.trackVerified()`, but only a verified token proves the ID belongs to this user and this request.
+
+Run [Validation steps](/api/geolocation-tokens#validation-steps) 1 to 8 before you send the ID. They confirm the token is authentic and belongs to the request. Whether you act on `passed` before or after the RiskOS evaluation depends on your workflow.
+
+## Send the check ID to RiskOS
+
+Add the check ID to the body of the evaluation request, at `data.custom.geo.radar._id`. Keep the other fields your workflow already sends in `data`.
+
+| Field | Value |
+| --- | --- |
+| `id` | Your ID for this evaluation, unique for each request. |
+| `timestamp` | When the evaluation was requested, as an ISO 8601 string. |
+| `workflow` | The name of the RiskOS workflow that includes the Radar enrichment. |
+| `data.custom.geo.radar._id` | The `_id` from the verified geolocation token. |
+
+This request body sends only the check ID:
+
+```json
+{
+  "id": "eval-789",
+  "timestamp": "2026-09-17T17:06:00Z",
+  "workflow": "consumer-onboarding",
+  "data": {
+    "custom": {
+      "geo": {
+        "radar": {
+          "_id": "665f1c2e8a4b3d0012a1b001"
+        }
+      }
+    }
+  }
+}
+```
+
+Send it from your backend to `POST /api/evaluation` with your RiskOS API key as a Bearer token. Socure gives a sandbox base URL, `https://riskos.sandbox.socure.com`, and a production base URL, `https://riskos.socure.com`. For every field and the response, see Socure's [Evaluation API reference](https://help.socure.com/riskos/reference/postevaluation).
+
+<Warning>
+  Call RiskOS only from your backend. Never put a RiskOS API key or a Radar secret key in an app or web page.
+</Warning>
+
+These examples verify the token with the `verifyGeolocationToken` helper from [Example: Node.js](/api/geolocation-tokens#example-node-js) and `verify_geolocation_token` from [Example: Python](/api/geolocation-tokens#example-python), then send the evaluation.
+
+<CodeGroup>
+
+```javascript Node.js
+import { randomUUID } from 'node:crypto';
+import { verifyGeolocationToken } from './geolocation-token.js';
+
+const RISKOS_URL = `${process.env.SOCURE_RISKOS_BASE_URL}/api/evaluation`;
+
+app.post('/api/onboarding', requireSession, async (req, res) => {
+  let payload;
+  try {
+    payload = await verifyGeolocationToken(req.body.geolocationToken, {
+      userId: req.session.userId,
+      requireLive: process.env.NODE_ENV === 'production',
+    });
+  } catch (err) {
+    return res.status(401).json({ error: 'invalid_geolocation_token' });
+  }
+
+  const response = await fetch(RISKOS_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.SOCURE_RISKOS_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      id: randomUUID(),
+      timestamp: new Date().toISOString(),
+      workflow: process.env.SOCURE_RISKOS_WORKFLOW,
+      data: {
+        custom: { geo: { radar: { _id: payload._id } } },
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    return res.status(502).json({ error: 'riskos_evaluation_failed' });
+  }
+
+  const evaluation = await response.json();
+  // Act on the evaluation according to your RiskOS workflow.
+});
+```
+
+```python Python
+import os
+import uuid
+from datetime import datetime, timezone
+
+import jwt
+import requests
+
+from geolocation_token import verify_geolocation_token
+
+RISKOS_URL = f"{os.environ['SOCURE_RISKOS_BASE_URL']}/api/evaluation"
+
+
+def evaluate_onboarding(geolocation_token, session_user_id):
+    try:
+        payload = verify_geolocation_token(
+            geolocation_token,
+            session_user_id,
+            require_live=os.environ.get("ENV") == "production",
+        )
+    except jwt.InvalidTokenError:
+        return {"error": "invalid_geolocation_token"}, 401
+
+    response = requests.post(
+        RISKOS_URL,
+        headers={"Authorization": f"Bearer {os.environ['SOCURE_RISKOS_API_KEY']}"},
+        json={
+            "id": str(uuid.uuid4()),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "workflow": os.environ["SOCURE_RISKOS_WORKFLOW"],
+            "data": {"custom": {"geo": {"radar": {"_id": payload["_id"]}}}},
+        },
+        timeout=10,
+    )
+
+    if not response.ok:
+        return {"error": "riskos_evaluation_failed"}, 502
+
+    evaluation = response.json()
+    # Act on the evaluation according to your RiskOS workflow.
+    return evaluation, 200
+```
+
+</CodeGroup>
+
+## Test the integration
+
+1. In the Test environment, run a verified location check in your app and send the token to your backend.
+2. Point `SOCURE_RISKOS_BASE_URL` at the RiskOS sandbox and send the evaluation. Socure responds with a `2xx` status.
+3. Find the check in the Radar dashboard by its `_id`, and confirm that the evaluation in RiskOS shows the Radar enrichment for the same check.
+
+If RiskOS doesn't show the Radar enrichment, confirm that the evaluation names the workflow that includes it, then contact your Radar and Socure account teams.
+
+## See also
+
+- [Geolocation token schema](/api/geolocation-tokens)
+- [Verify location for compliance](/geo-compliance/verify-location)
+- [Assess risk and verify location](/fraud/assess-risk)
+- [Socure Evaluation API reference](https://help.socure.com/riskos/reference/postevaluation)

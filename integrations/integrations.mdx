@@ -9,6 +9,7 @@ Pick the integration that matches where your Radar data needs to go. The event i
 - **Event integrations**: When Radar generates an event, such as a geofence entry or a trip update, its servers forward the event and the current user state to the destinations you enable. Webhooks, the analytics platforms, and the messaging platforms work this way.
 - **Data export**: AWS S3 receives events and locations in bulk.
 - **Operational and AI integrations**: Olo for order firing, and the MCP server for querying Radar data from an AI assistant.
+- **Fraud and identity**: Socure RiskOS fetches geolocation tokens from Radar when your backend sends it the ID of a verified location check.
 
 ## General
 
@@ -73,6 +74,14 @@ To load geofences into Radar from a CSV in S3 on a schedule, see [Sync geofences
 <CardGroup cols={3}>
   <Card title="Olo pickup and order firing" icon="bag-shopping" href="/integrations/olo">
     Start trips from Olo orders and fire orders to the kitchen as customers approach.
+  </Card>
+</CardGroup>
+
+## Fraud and identity
+
+<CardGroup cols={3}>
+  <Card title="Socure RiskOS" icon="shield-check" href="/integrations/socure">
+    Use verified location checks as an enrichment in RiskOS workflows.
   </Card>
 </CardGroup>
 
