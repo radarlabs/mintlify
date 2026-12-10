@@ -8,7 +8,7 @@ The bar is the best developer documentation you have used: every page gets a dev
 
 1. **Lead with the task.** A page opens with one or two sentences that say what the reader has working at the end. No "This page describes", no welcome, no product pitch.
 2. **Say what to do, then how to check it worked.** Every procedure ends with something the reader can observe.
-3. **One home per fact.** A guide gives the workflow. Reference defines methods and fields. Link to the canonical place instead of restating it. Shared procedures live in `snippets/`.
+3. **One home per fact.** A guide gives the workflow. Reference defines methods and fields. Link to the canonical place instead of restating it. Shared procedures live in `snippets/`. When a page summarizes its capabilities and later details them, both name the same things.
 4. **Only verified facts.** Every method, field, default, limit, and UI label matches the released SDK, the API, or the current dashboard. If you can't verify it, leave it out.
 5. **Formatting carries meaning.** Bold, code, and callouts each mean one thing (below). If everything is emphasized, nothing is.
 
@@ -35,6 +35,8 @@ How pages stay short:
 - **No asides for gated features.** If something needs the account team to turn it on, it gets one line in reference, not a section in a guide.
 - **One table for errors.** Not a section per error.
 - **Cut decision tables for choices most readers don't face.** State the common path. Mention the variation in a sentence with a link.
+- **One section per topic.** Don't split a topic across sibling sections, such as a first-run walkthrough and a separate examples section. Put them under one heading.
+- **No explanatory notes after a table or list.** If a table or list seems to need a paragraph or a caveats subsection after it, cut the note. Move any fact the reader can't do without into the table or into Limitations.
 
 ## Voice
 
@@ -313,6 +315,15 @@ Each implementation guide has a `## Build with an agent` section near the end, b
 
 - First line, exactly: "Copy this prompt into a coding agent that has access to your repository."
 - The prompt is one `text` code block of 12 lines at most: the task in one sentence, the guide's own Markdown URL (`https://docs.radar.com/<path>.md`) and one or two reference URLs to read, the two or three constraints that matter for this task, and the tests to add. The guide itself carries the detail, and the Copy page menu gives an agent the whole page.
+
+## Example questions
+
+Pages that give readers questions to copy into an AI assistant, such as the MCP server page, follow these rules. These aren't the coding-agent prompts in [Agent prompts](#agent-prompts).
+
+- Keep every example under one section.
+- Group the questions by product, in sidebar order: Geo-compliance, Fraud, Geofencing, Maps. Each group is a `###` heading named for the product, followed by one sentence that links to that product's overview.
+- Leave out a product that has no strong example. Don't pad a group to fill it.
+- Format each question as inline code. Mark the values readers replace with brackets, such as `[user ID]` and `[geofence tag and external ID]`.
 
 ## Words we use
 
