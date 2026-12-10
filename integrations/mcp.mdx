@@ -11,7 +11,7 @@ Connect your AI assistant to one Radar project and environment through Radar's M
 
 ## What this server is and is not
 
-- It lets an assistant query your project's locations, events, and SDK logs after you sign in with your Radar account.
+- It lets an assistant query your project's locations, events, trips, and SDK logs after you sign in with your Radar account.
 - It is read-only. The assistant can't change project settings, create geofences, delete users, or otherwise modify your Radar data.
 - It isn't documentation search. The documentation search MCP, provided by the documentation platform, searches these pages and has no access to your Radar data.
 
@@ -59,21 +59,9 @@ The Radar consent screen shows the project, the Test or Live environment, and th
 
 ## What you can do
 
-Query historical locations, events such as [geofence](/fundamentals/context-types#geofences) entries, [place](/fundamentals/context-types#places) visits, and [trip](/fundamentals/context-types#trips) updates, and SDK logs, by user, device, time range, geography, or other supported filters.
+Query historical locations, events such as [geofence](/fundamentals/context-types#geofences) entries, [place](/fundamentals/context-types#places) visits, and [trip](/fundamentals/context-types#trips) updates, current trips and their ETAs, and SDK logs, by user, device, time range, geography, or other supported filters. Copy a question below and replace the bracketed values with IDs, names, and times from your project. Ask follow-up questions, view results on a map, and open the underlying records in the Radar dashboard to check the evidence.
 
-### Available tools
-
-The assistant selects these tools for you. Every tool is read-only, and the tools that your assistant lists depend on the permissions you grant and on what is enabled for your account.
-
-| Tool | What it does |
-| --- | --- |
-| `query_data` | Runs a query against one dataset and returns a completed query ID, up to three preview records, and a temporary JSON download link. The datasets are locations (permission `locations:read`, with fraud detail on request), events and conversions (`events:read`), and SDK device logs (`logs:read`). A logs query must name a user, device, installation, or session. |
-| `get_query_page` | Reads another page of records from a completed query. |
-| `render_locations_map` | Displays the results of a completed locations query on an interactive map in a client that supports MCP apps, such as Claude and ChatGPT. |
-| `geocode` | Converts an address to coordinates, or coordinates to an address. |
-| `get_dashboard_urls` | Formats links to users, devices, events, locations, geofences, and trips in the Radar dashboard from IDs in query results. |
-
-## Run a first query
+### Check the connection
 
 1. Pick a user that has recent locations in the environment you authorized, for example `user-123`.
 2. Ask the assistant: `Show the five most recent locations for user user-123 from the last 7 days.`
@@ -88,6 +76,47 @@ The connection works when the records match. If something goes wrong:
 | A query requires a permission such as `events:read`. | Disconnect, reconnect, and allow the permission on the consent screen. |
 | A query returns no records. | Check the authorized project and environment, the user or device ID, and the time range. |
 | A query times out. | Narrow the time range and add a user, device, or geography filter. |
+
+### Geo-compliance and fraud
+
+Investigate location checks from [Geo-compliance](/geo-compliance/overview) and users and devices flagged by [Fraud](/fraud/overview).
+
+- `Why did the location check for [user ID] at [timestamp] fail? Summarize the failure reasons and the context behind them.`
+- `Investigate [user ID]. Review location history, device and network signals, and associated activity.`
+- `Do [user ID A], [user ID B], and [user ID C] have anything in common? Look for shared devices, networks, and physical locations.`
+- `Show me other activity at [address]. Is the suspicious activity part of a broader pattern?`
+- `For [device ID], show warning and error logs from 15 minutes before to 15 minutes after [timestamp]. Summarize any recorded permission, location, or network errors.`
+- `Summarize the findings and export the user IDs as a CSV.`
+
+### Geofencing
+
+Analyze geofence, place, and trip events from [Geofencing](/geofencing/overview).
+
+- `What's the current status and ETA for trip [trip ID]? Show the tracked route on a map if available.`
+- `Which trips to [destination geofence tag and external ID] are currently approaching, and which are marked delayed?`
+- `For [geofence tag and external ID], show daily entry, exit, and dwell event counts over the last 7 days, along with unique tracked users.`
+- `Compare [geofence A] and [geofence B] during the same local hours last week. Show entries, unique tracked users, and median duration for visits with a matched entry and exit.`
+- `In [market] last week, how many unique tracked users had a recorded visit to [chain A], [chain B], or both? For those observed at both, which chain did they visit first?`
+- `Which recorded places within half a mile of [address] most often preceded an entry into [geofence] within 60 minutes? Rank the top five by unique tracked users.`
+- `Yesterday, how many unique tracked users had a recorded location within 300 meters of [address], and how many entered [geofence] within 30 minutes of their first nearby observation? Show both counts and the percentage. Where the data supports it, exclude first observations that were already inside the geofence.`
+- `Over the last 7 days, how many tracked users entered [geofence] and then logged [conversion event name] within 60 minutes? Show how many entered, how many converted, and the conversion rate.`
+- `Which [geofence tag] locations had the longest wait times last week? Rank them by median time between entry and exit.`
+- `Build a segment of users who visited [geofence A] or [geofence B] in the last 30 days, and export the user IDs.`
+
+### Available tools
+
+The assistant selects these tools for you. Every tool is read-only, and the tools that your assistant lists depend on the permissions you grant and on what is enabled for your account.
+
+| Tool | What it does |
+| --- | --- |
+| `query_data` | Runs a query against one dataset and returns a completed query ID, up to three preview records, and a temporary JSON download link. The datasets are locations (permission `locations:read`, with fraud detail on request), events and conversions (`events:read`), and SDK device logs (`logs:read`). A logs query must name a user, device, installation, or session. |
+| `get_query_page` | Reads another page of records from a completed query. |
+| `render_locations_map` | Displays the results of a completed locations query on an interactive map in a client that supports MCP apps, such as Claude and ChatGPT. |
+| `geocode` | Converts an address to coordinates, or coordinates to an address. |
+| `get_dashboard_urls` | Formats links to users, devices, events, locations, geofences, and trips in the Radar dashboard from IDs in query results. |
+| `list_trips` | Lists trips in the project with their current status. |
+| `get_trip` | Returns one trip by ID, including its status, destination, and ETA. |
+| `render_trip_map` | Displays a trip's tracked route on an interactive map in a client that supports MCP apps. |
 
 ## Limitations
 
