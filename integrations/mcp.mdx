@@ -108,18 +108,6 @@ Analyze geofence, place, and trip events from [Geofencing](/geofencing/overview)
 - `Which [geofence tag] locations had the longest wait times last week? Rank them by median time between entry and exit.`
 - `Build a segment of users who visited [geofence A] or [geofence B] in the last 30 days, and export the user IDs.`
 
-### Maps
-
-Display recorded locations and addresses with [Maps](/maps/overview).
-
-- `Map the recorded locations for [user ID] between [start time] and [end time]. Which points were closest to [address], and when were they recorded?`
-
-### Data requirements
-
-- Place comparisons need recorded place events for the relevant chains or categories. See [Geofences and Places](/geofencing/geofences-and-places).
-- Questions that connect several events need a shared user or device ID.
-- For counts and rates, ask the assistant to read every result page and to split any query that reaches the 1,000-record cap into smaller time windows. Ask it to flag any remaining gaps. See [Limitations](#limitations).
-
 ### Available tools
 
 The assistant selects these tools for you. Every tool is read-only, and the tools that your assistant lists depend on the permissions you grant and on what is enabled for your account.
@@ -134,8 +122,6 @@ The assistant selects these tools for you. Every tool is read-only, and the tool
 | `list_trips` | Lists trips in the project with their current status. |
 | `get_trip` | Returns one trip by ID, including its status, destination, and ETA. |
 | `render_trip_map` | Displays a trip's tracked route on an interactive map in a client that supports MCP apps. |
-
-Use the trip tools for a trip's current status, ETA, and route. For historical trip events, such as approaching or arrival events over a time range, the assistant queries the events dataset with `query_data`.
 
 ## Limitations
 
