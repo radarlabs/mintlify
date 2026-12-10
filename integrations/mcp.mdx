@@ -77,20 +77,15 @@ The connection works when the records match. If something goes wrong:
 | A query returns no records. | Check the authorized project and environment, the user or device ID, and the time range. |
 | A query times out. | Narrow the time range and add a user, device, or geography filter. |
 
-### Geo-compliance
+### Geo-compliance and fraud
 
-Investigate location checks from [Geo-compliance](/geo-compliance/overview).
+Investigate location checks from [Geo-compliance](/geo-compliance/overview) and users and devices flagged by [Fraud](/fraud/overview).
 
 - `Why did the location check for [user ID] at [timestamp] fail? Summarize the failure reasons and the context behind them.`
-- `For [device ID], show warning and error logs from 15 minutes before to 15 minutes after [timestamp]. Summarize any recorded permission, location, or network errors.`
-
-### Fraud
-
-Investigate users and devices flagged by [Fraud](/fraud/overview).
-
 - `Investigate [user ID]. Review location history, device and network signals, and associated activity.`
 - `Do [user ID A], [user ID B], and [user ID C] have anything in common? Look for shared devices, networks, and physical locations.`
 - `Show me other activity at [address]. Is the suspicious activity part of a broader pattern?`
+- `For [device ID], show warning and error logs from 15 minutes before to 15 minutes after [timestamp]. Summarize any recorded permission, location, or network errors.`
 - `Summarize the findings and export the user IDs as a CSV.`
 
 ### Geofencing

@@ -321,7 +321,7 @@ Each implementation guide has a `## Build with an agent` section near the end, b
 Pages that give readers questions to copy into an AI assistant, such as the MCP server page, follow these rules. These aren't the coding-agent prompts in [Agent prompts](#agent-prompts).
 
 - Keep every example under one section.
-- Group the questions by product, in sidebar order: Geo-compliance, Fraud, Geofencing, Maps. Each group is a `###` heading named for the product, followed by one sentence that links to that product's overview.
+- Group the questions by product, in sidebar order: Geo-compliance, Fraud, Geofencing, Maps. Each group is a `###` heading named for the product, followed by one sentence that links to that product's overview. Combine closely related products into one group when that reads better, such as Geo-compliance and fraud.
 - Leave out a product that has no strong example. Don't pad a group to fill it.
 - Format each question as inline code. Mark the values readers replace with brackets, such as `[user ID]` and `[geofence tag and external ID]`.
 
