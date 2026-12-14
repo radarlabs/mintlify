@@ -11,9 +11,9 @@ Radar syncs your [Yext](https://www.yext.com) locations into Radar as [geofences
 
 ## Configuration
 
-On the [Integrations](https://dashboard.radar.com/integrations) page of the Radar dashboard, select **Yes** for **Enabled** in the **Yext** section. The default settings below apply unless you change them in [Additional Settings](#additional-settings).
+On the [Integrations](https://dashboard.radar.com/integrations) page of the Radar dashboard, select **Yes** for **Enabled** in the **Yext** section. The default settings below apply unless you change them in [Additional settings](#additional-settings).
 
-### Default Settings
+### Default settings
 
 Radar maps these Yext location fields to geofence fields:
 
@@ -31,7 +31,7 @@ Radar sets these geofence fields to default values:
 | `tag` | string | `location` | The geofence tag. |
 | `radius` | number | `100` for `circle`, `15` for `isochrone` | The radius in meters for `circle`, or the travel time in minutes for `isochrone`. |
 
-### Additional Settings
+### Additional settings
 
 You can override these defaults for the geofences Radar syncs from Yext:
 
@@ -42,7 +42,7 @@ You can override these defaults for the geofences Radar syncs from Yext:
 
 You can also map up to 16 Yext fields to geofence metadata. Enter each field in dot notation as a **Yext Key**. For example, if a Yext location has `"schemaTypes": ["Restaurant"]`, enter `schemaTypes.0` to store `"Restaurant"` in the geofence metadata. When a mapped field is missing from a location, or its value is undefined or `null`, Radar doesn't copy it to the geofence.
 
-### Syncing Data
+### Syncing data
 
 Click **Connect & Sync** to open Yext and authorize Radar. Yext then returns you to the Integrations page, which shows whether the authorization succeeded. When it succeeds, Radar starts syncing your Yext locations to geofences in both the Test and Live environments.
 
