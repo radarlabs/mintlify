@@ -4,51 +4,71 @@ description: "Sync locations from Yext into Radar as geofences."
 ---
 
 <Info>
-  The Yext integration is available on the [**Enterprise plan**](https://radar.com/pricing).
+  The Yext integration is available on the [Enterprise plan](https://radar.com/pricing).
 </Info>
 
-Radar can sync locations from [Yext](http://www.yext.com) as geofences in Radar.
+By the end of this page, Radar will sync your [Yext](https://www.yext.com) locations into Radar as [geofences](/geofencing/geofences-and-places). Radar keeps them in sync when you create or update locations in Yext.
+
+## Prerequisites
+
+- A Radar project on the Enterprise plan.
+- A Yext account that has the locations you want to sync.
 
 ## Configuration
 
-On the Radar [Integrations page](https://dashboard.radar.com/integrations) under _Yext_, set _Enabled_ to _Yes_ and optionally configure any additional settings.
+<Steps>
+  <Step title="Turn on the integration">
+    On the [Integrations](https://dashboard.radar.com/integrations) page of the Radar dashboard, select **Yes** for **Enabled** in the **Yext** section.
+  </Step>
+  <Step title="Choose the geofence defaults">
+    Radar uses the [field mapping](#field-mapping) and [default values](#default-values) below. To change them, see [Override the defaults](#override-the-defaults).
+  </Step>
+  <Step title="Connect Yext and start the sync">
+    Click **Connect & Sync** and authorize Radar in Yext. Yext returns you to the Integrations page, which shows whether the authorization succeeded. When it succeeds, Radar starts syncing your Yext locations to geofences in both the Test environment and the Live environment.
+  </Step>
+</Steps>
 
-### Default Settings
+After the first sync, Radar updates geofences when you create or update locations in Yext.
 
-Radar will use the following default mappings when syncing Yext locations to Radar geofences:
+## Field mapping
 
-| Yext Location Field | Radar Geofence Field | Type    |
-| ------------------- | -------------------- | ------- |
-| `locationName`      | `description`        | string  |
-| `id`                | `externalId`         | string  |
-| `closed.isClosed`   | `enabled`            | boolean |
+Radar maps these Yext location fields to geofence fields.
 
-Radar will use the following default values when syncing Yext locations to Radar geofences:
+| Yext field | Geofence field | Type | Description |
+| --- | --- | --- | --- |
+| `locationName` | `description` | string | The location name. |
+| `id` | `externalId` | string | The Yext location ID. |
+| `closed.isClosed` | `enabled` | boolean | The location's closed status. |
 
-| Radar Geofence Field | Default Value                               | Type                                                  |
-| -------------------- | ------------------------------------------- | ----------------------------------------------------- |
-| `type`               | `circle`                                    | string (`circle` or `isochrone`)                      |
-| `tag`                | `location`                                  | string                                                |
-| `radius`             | `100` (for `circle`) `15` (for `isochrone`) | number (meters for `circle`, minutes for `isochrone`) |
+## Default values
 
-### Additional Settings
+Radar sets these geofence fields to default values.
 
-You can choose to override certain defaults with additional configuration settings for the [geofences](/geofencing/geofences-and-places) synced from Yext.
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `type` | string | `circle` | The geofence type, `circle` or `isochrone`. |
+| `tag` | string | `location` | The geofence tag. |
+| `radius` | number | `100` for `circle`, `15` for `isochrone` | The radius in meters for `circle`, or the travel time in minutes for `isochrone`. |
 
-The available overrides include:
+## Override the defaults
 
-- Default geofence `type`
-- Default geofence `radius`
-- An override for the mapping of the `description` field to a different Yext field than `locationName` (e.g. `address`)
-- An override for the default `tag` value that will be mapped to a Yext field (e.g. `schemaTypes.0`)
+In the **Yext** section of the [Integrations](https://dashboard.radar.com/integrations) page, you can override these defaults:
 
-Additionally, you can map up to 16 Yext fields to Radar geofence metadata. Use _dot notation_ to access nested Yext fields. For example, if you have a Yext location with the following property: `"schemaTypes": ["Restaurant"]`, you can store the value `"Restaurant"` by adding `schemaTypes.0` as a _Yext Key_. If you include a Yext field in the metadata mapping and that field is not found, or the value in Yext is undefined or `null`, the value will not be copied over to the geofence.
+- The default geofence `type`
+- The default geofence `radius`
+- The Yext field that maps to `description` in place of `locationName`, for example `address`
+- The Yext field that maps to `tag` in place of the default value, for example `schemaTypes.0`
 
-### Syncing Data
+You can also map Yext fields to geofence metadata. Enter each field in dot notation as a **Yext Key**. For example, if a Yext location has `"schemaTypes": ["Restaurant"]`, enter `schemaTypes.0` to store `"Restaurant"` in the geofence metadata. When a mapped field is missing from a location, or its value is undefined or `null`, Radar doesn't copy it to the geofence.
 
-Once configured, click _Connect & Sync_ and you will be redirected to Yext, where you can authorize Radar. Then, you will be redirected back to the Radar [Integrations page](https://dashboard.radar.com/integrations) with an indication of whether the authorization succeeded or failed. If the authorization succeeded, your Yext locations will immediately begin syncing to Radar [geofences](/geofencing/geofences-and-places).
+To apply changes after the first sync, click **Update & Sync**. Radar runs a full sync of every Yext location.
 
-Radar will automatically keep geofences in sync when you create or update locations in Yext. Radar will sync geofences both to the _Test_ and _Live_ environments. **If you update the geometry of a geofence in Radar that has been synced with Yext, your changes will not be overwritten in Radar with subsequent updates from Yext.**
+## Test the integration
 
-Update any of the defaults after the initial sync by changing the integration settings and clicking _Update & Sync_. Once clicked, a full sync of every Yext location will occur. **A change in these default overrides will only be reflected for newly created locations in Yext. Previously synced locations turned geofences will not be updated to the new defaults.**
+After the sync starts, open the [Geofences](https://dashboard.radar.com/geofencing/geofences) page. Each synced location appears as a geofence with the tag `location`, or your override, and its Yext location ID as the external ID.
 
+## Limitations
+
+- You can map up to 16 Yext fields to geofence metadata.
+- New defaults apply only to locations you create in Yext after the change. Geofences that Radar already synced keep their previous defaults.
+- If you edit a synced geofence's geometry in Radar, later updates from Yext don't overwrite it.
