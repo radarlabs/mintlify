@@ -5,16 +5,16 @@ description: "Install, configure, and call the flutter_radar package, with nativ
 
 By the end of this page, you will have `flutter_radar` installed, the native iOS and Android projects configured, and a reference for every method and stream the package exposes.
 
-This page documents `flutter_radar` 4.0.0. The source is on [GitHub](https://github.com/radarlabs/flutter-radar) and the package is on [pub.dev](https://pub.dev/packages/flutter_radar). To upgrade from an earlier version, see the package's [migration guide](https://github.com/radarlabs/flutter-radar/blob/master/MIGRATION.MD).
+This page documents `flutter_radar` 5.0.0. The source is on [GitHub](https://github.com/radarlabs/flutter-radar) and the package is on [pub.dev](https://pub.dev/packages/flutter_radar). To upgrade from an earlier version, see the package's [migration guide](https://github.com/radarlabs/flutter-radar/blob/master/MIGRATION.MD).
 
 ## Versions and feature availability
 
-| Item | `flutter_radar` 4.0.0 |
+| Item | `flutter_radar` 5.0.0 |
 | --- | --- |
 | Dart SDK | 3.7.0 or later, below 4.0.0. |
-| Flutter | 3.29.0 or later. |
-| iOS SDK | `RadarSDK` 4.0.0, `RadarSDKMotion` 4.0.0, and `RadarSDKFraud` 1.6.0, bundled in the plugin as XCFrameworks. Minimum iOS 15.0. |
-| Android SDK | `io.radar:sdk:5.0.0` and `io.radar:sdk-fraud:1.3.1`, declared by the plugin's Gradle file. Minimum API level 23. |
+| Flutter | 3.44.8 or later, with Swift Package Manager on for iOS. |
+| iOS SDK | `RadarSDK` 4.1.0, `RadarSDKMotion` 4.1.0, and `RadarSDKFraud` 1.6.0, declared by the plugin's Swift package. Minimum iOS 15.0. |
+| Android SDK | `io.radar:sdk:5.1.0` and `io.radar:sdk-fraud:1.3.1`, declared by the plugin's Gradle file. Minimum API level 23. |
 
 | Feature | Available | Notes |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Add the package to your `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_radar: ^4.0.0
+  flutter_radar: ^5.0.0
 ```
 
 Then, update dependencies:
@@ -44,7 +44,7 @@ flutter pub get
 
 ### iOS
 
-1. The plugin requires iOS 15.0 or later. If `ios/Podfile` sets a `platform :ios` below `'15.0'`, raise it. The plugin bundles `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud`.
+1. The plugin requires iOS 15.0 or later, and gets `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud` through Swift Package Manager. Swift Package Manager is on by default from Flutter 3.44.0. If your app turned it off, turn it on. See the package's [migration guide](https://github.com/radarlabs/flutter-radar/blob/master/MIGRATION.MD). The plugin does not support CocoaPods.
 
 2. Add location usage descriptions to `ios/Runner/Info.plist`. These strings appear in the permission prompts.
 
@@ -117,7 +117,7 @@ Use your test publishable key (`prj_test_pk_...`) in development and your live p
 
 Call `Radar.initialize()` before any other Radar method. It also connects the listener streams.
 
-`Radar.isInitialized()` returns `true` after initialization. `Radar.sdkVersion()` returns the version of the native Radar SDK, such as `4.0.0`.
+`Radar.isInitialized()` returns `true` after initialization. `Radar.sdkVersion()` returns the version of the native Radar SDK, such as `4.1.0`.
 
 ### Identify user
 
@@ -487,7 +487,7 @@ The package exposes these verified location methods:
 
 | Method | Description |
 | --- | --- |
-| `trackVerified({beacons, desiredAccuracy, reason, transactionId})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. |
+| `trackVerified({beacons, desiredAccuracy, reason, transactionId, verificationLevel})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. With `verificationLevel: RadarVerificationLevel.ip`, the check uses the device location when the app has location permission, and runs an IP-only check without a permission prompt when it does not. The token's `verificationLevel` tells you which check ran. |
 | `getVerifiedLocationToken()` | Returns the last token if it's still valid, or runs a new check. |
 | `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. |
 | `stopTrackingVerified()` | Stops periodic verified checks. |
