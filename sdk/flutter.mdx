@@ -33,7 +33,7 @@ Add the package to your `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_radar: ^4.0.0
+  flutter_radar: ^5.0.0
 ```
 
 Then, update dependencies:
@@ -119,7 +119,7 @@ Use your test publishable key (`prj_test_pk_...`) in development and your live p
 
 Call `Radar.initialize()` before any other Radar method. It also connects the listener streams.
 
-`Radar.isInitialized()` returns `true` after initialization. `Radar.sdkVersion()` returns the version of the native Radar SDK, such as `4.0.0`.
+`Radar.isInitialized()` returns `true` after initialization. `Radar.sdkVersion()` returns the version of the native Radar SDK, such as `4.1.0`.
 
 ### Identify user
 
@@ -492,7 +492,7 @@ The package exposes these verified location methods:
 | --- | --- |
 | `trackVerified({beacons, desiredAccuracy, reason, transactionId, verificationLevel})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. |
 | `getVerifiedLocationToken()` | Returns the last token if it's still valid, or runs a new check. |
-| `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. |
+| `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. Needs JWS or JWE token responses. When the project returns ID-only responses, tracking stops and reports `RadarStatus.errorBadRequest`. |
 | `stopTrackingVerified()` | Stops periodic verified checks. |
 | `isTrackingVerified()` | Returns whether periodic verified checks are running. |
 | `clearVerifiedLocationToken()` | Clears the last token. |
@@ -523,7 +523,7 @@ try {
 
 Reading `passed` or `failureReasons` in the app isn't validation. Send the token to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens).
 
-The plugin bundles the fraud plugin for both platforms. On Android, pass `RadarInitializeOptions(fraud: true)` to `Radar.initialize()`. Verified location methods and `revealRisk()` also need SSL pinning and attestation set up in your native projects. See [Fraud plugin setup](/sdk/fraud).
+The plugin includes the fraud plugin for both platforms. On Android, pass `RadarInitializeOptions(fraud: true)` to `Radar.initialize()`. Verified location methods and `revealRisk()` also need SSL pinning and attestation set up in your native projects. See [Fraud plugin setup](/sdk/fraud).
 
 ### Beacons
 
