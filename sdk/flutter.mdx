@@ -5,16 +5,16 @@ description: "Install, configure, and call the flutter_radar package, with nativ
 
 By the end of this page, you will have `flutter_radar` installed, the native iOS and Android projects configured, and a reference for every method and stream the package exposes.
 
-This page documents `flutter_radar` 4.0.0. The source is on [GitHub](https://github.com/radarlabs/flutter-radar) and the package is on [pub.dev](https://pub.dev/packages/flutter_radar). To upgrade from an earlier version, see the package's [migration guide](https://github.com/radarlabs/flutter-radar/blob/master/MIGRATION.MD).
+This page documents `flutter_radar` 5.0.0. The source is on [GitHub](https://github.com/radarlabs/flutter-radar) and the package is on [pub.dev](https://pub.dev/packages/flutter_radar). To upgrade from an earlier version, see the package's [migration guide](https://github.com/radarlabs/flutter-radar/blob/master/MIGRATION.MD).
 
 ## Versions and feature availability
 
-| Item | `flutter_radar` 4.0.0 |
+| Item | `flutter_radar` 5.0.0 |
 | --- | --- |
 | Dart SDK | 3.7.0 or later, below 4.0.0. |
-| Flutter | 3.29.0 or later. |
-| iOS SDK | `RadarSDK` 4.0.0, `RadarSDKMotion` 4.0.0, and `RadarSDKFraud` 1.6.0, bundled in the plugin as XCFrameworks. Minimum iOS 15.0. |
-| Android SDK | `io.radar:sdk:5.0.0` and `io.radar:sdk-fraud:1.3.1`, declared by the plugin's Gradle file. Minimum API level 23. |
+| Flutter | 3.44.8 or later. |
+| iOS SDK | `RadarSDK` 4.1.0, `RadarSDKMotion` 4.1.0, and `RadarSDKFraud` 1.6.0, added by the plugin through Swift Package Manager. Minimum iOS 15.0. |
+| Android SDK | `io.radar:sdk:5.1.0` and `io.radar:sdk-fraud:1.3.1`, declared by the plugin's Gradle file. Minimum API level 23. |
 
 | Feature | Available | Notes |
 | --- | --- | --- |
@@ -44,7 +44,9 @@ flutter pub get
 
 ### iOS
 
-1. The plugin requires iOS 15.0 or later. If `ios/Podfile` sets a `platform :ios` below `'15.0'`, raise it. The plugin bundles `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud`.
+1. The plugin gets `RadarSDK`, `RadarSDKMotion`, and `RadarSDKFraud` through Swift Package Manager and doesn't support CocoaPods. Swift Package Manager is on by default in the Flutter versions the plugin supports. If you turned it off, remove `enable-swift-package-manager: false` from your app's `pubspec.yaml`, or run `flutter config --enable-swift-package-manager` if you turned it off for all projects. Flutter adds the package to your Xcode project the next time you run `flutter build ios` or `flutter run`.
+
+   The plugin requires iOS 15.0 or later. If your app's iOS deployment target is below 15.0, raise it. If your `Podfile` adds a `RadarSDK` pod, remove that line.
 
 2. Add location usage descriptions to `ios/Runner/Info.plist`. These strings appear in the permission prompts.
 
@@ -224,6 +226,7 @@ Methods that call the Radar API return a typed result and throw a `RadarExceptio
 - **`errorPlugin`**: a required plugin is missing
 - **`errorRateLimit`**: too many requests (rate limit exceeded)
 - **`errorServer`**: internal server error
+- **`errorUnsupportedSdkVersion`**: SDK version no longer supported by Radar (upgrade the package)
 - **`errorUnknown`**: unknown error
 
 A `PlatformException` means the plugin itself failed, not the Radar request. A location the SDK obtained before a request failed is still delivered to `Radar.onClientLocation` and the background handler.
@@ -487,7 +490,7 @@ The package exposes these verified location methods:
 
 | Method | Description |
 | --- | --- |
-| `trackVerified({beacons, desiredAccuracy, reason, transactionId})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. |
+| `trackVerified({beacons, desiredAccuracy, reason, transactionId, verificationLevel})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. |
 | `getVerifiedLocationToken()` | Returns the last token if it's still valid, or runs a new check. |
 | `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. |
 | `stopTrackingVerified()` | Stops periodic verified checks. |
@@ -515,6 +518,8 @@ try {
   debugPrint('trackVerified failed: ${e.status}');
 }
 ```
+
+`verificationLevel` is `RadarVerificationLevel.precise` (the default) or `RadarVerificationLevel.ip`. `ip` uses the device location when the app has location permission. Otherwise, it runs an IP-only check with no location request and no permission prompt, and ignores `beacons` and `desiredAccuracy`. The token's `verificationLevel` tells you which check ran. When `requiredVerificationLevel` is `RadarVerificationLevel.precise`, the app must run a precise check next. See [Start with an IP-only location check](/geo-compliance/ip-only-checks).
 
 Reading `passed` or `failureReasons` in the app isn't validation. Send the token to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens).
 
