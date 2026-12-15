@@ -120,7 +120,7 @@ await runCheck('ip');
 
 ## Start without a permission prompt
 
-Set `verificationLevel` to `.ip` on iOS, `RadarVerificationLevel.IP` on Android, `'ip'` on React Native (SDK 4.42.0 or later), or `'ip'` on web. On web, also set `skipVerifyApp: true`; IP-only checks don't use the Radar Verify companion app.
+Set `verificationLevel` to `.ip` on iOS, `RadarVerificationLevel.IP` on Android, `'ip'` on React Native (SDK 4.42.0 or later), `'ip'` on Capacitor (`capacitor-radar` 6.1.0 or later), or `'ip'` on web. On web, also set `skipVerifyApp: true`; IP-only checks don't use the Radar Verify companion app.
 
 If location permission is already granted, the SDK uses the device location and runs a precise check. Android also requires location services to be on to take that path. Otherwise, it runs an IP-only check without requesting device coordinates or ranging beacons. Web also uses the IP-only path when the browser can't query permission status.
 
