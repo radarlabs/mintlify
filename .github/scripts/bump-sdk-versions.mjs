@@ -101,7 +101,6 @@ if (ios) {
     files: [
       "sdk/ios.mdx",
       "geofencing/fraud.mdx",
-      "tutorials/building-a-delivery-tracking-app.mdx",
     ],
     re: /(radar-sdk-ios-spm\.git", ")\d+\.\d+\.\d+("\.\.<")\d+\.\d+\.\d+(")/g,
     to: `$1${full(ios)}$2${nextMinor(ios)}$3`,
@@ -130,7 +129,7 @@ if (iosFraud) {
 if (flutter) {
   rules.push({
     label: "Flutter pubspec (flutter_radar)",
-    files: ["sdk/flutter.mdx", "tutorials/displaying-radar-maps-with-flutter.mdx"],
+    files: ["sdk/flutter.mdx"],
     re: /(flutter_radar: \^)\d+\.\d+\.\d+/g,
     to: `$1${full(flutter)}`,
   });
@@ -148,10 +147,6 @@ if (webjs) {
         "sdk/web.mdx",
         "geofencing/fraud.mdx",
         "maps/maps.mdx",
-        "maps/autocomplete.mdx",
-        "tutorials/building-a-web-store-locator.mdx",
-        "tutorials/building-an-on-premise-mode.mdx",
-        "tutorials/localizing-a-website-based-on-current-country-or-city.mdx",
       ],
       re: /(js\.radar\.com\/v)\d+\.\d+\.\d+(\/radar\.min\.js)/g,
       to: `$1${full(webjs)}$2`,
