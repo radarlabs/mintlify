@@ -492,7 +492,7 @@ The package exposes these verified location methods:
 | --- | --- |
 | `trackVerified({beacons, desiredAccuracy, reason, transactionId, verificationLevel})` | Runs a verified location check and returns a `RadarVerifiedLocationToken`. |
 | `getVerifiedLocationToken()` | Returns the last token if it's still valid, or runs a new check. |
-| `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. Needs JWS or JWE token responses. When the project returns ID-only responses, tracking stops and reports `RadarStatus.errorBadRequest`. |
+| `startTrackingVerified(Duration interval, bool beacons)` | Starts periodic verified checks. `interval` is sent in whole seconds. Needs JWS or JWE token responses. The returned `Future` completes when tracking starts, so a later failure doesn't throw. When the project returns ID-only responses, tracking stops and `Radar.onError` emits a `RadarErrorUpdate` with `RadarStatus.errorBadRequest`. Listen to `Radar.onError` before you call `startTrackingVerified()`. |
 | `stopTrackingVerified()` | Stops periodic verified checks. |
 | `isTrackingVerified()` | Returns whether periodic verified checks are running. |
 | `clearVerifiedLocationToken()` | Clears the last token. |
