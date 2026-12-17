@@ -12,7 +12,7 @@ Request the lowest scope that supports your feature. Foreground means When In Us
 
 | Scenario | iOS | Android |
 | --- | --- | --- |
-| App-open use, for example nearby stores or `Radar.trackOnce()` on launch | Foreground. Add `NSLocationWhenInUseUsageDescription` to `Info.plist`. | Foreground. The Radar SDK manifest already declares both permissions. |
+| App-open use, for example nearby stores or `Radar.trackOnce()` on launch | Foreground. Add `NSLocationWhenInUseUsageDescription` to `Info.plist`. | Foreground. The Radar SDK manifest already declares both permissions. To use the Android location button instead, see [Precise location and Google Play policy](/sdk/android#precise-location-and-google-play-policy). |
 | Background geofencing or messaging with `Radar.startTracking()` | Foreground, then background. Add `NSLocationAlwaysAndWhenInUseUsageDescription`, and the Location updates and Background fetch background modes if you use the responsive or continuous preset. | Foreground, then background. Add `ACCESS_BACKGROUND_LOCATION` to your manifest. |
 | User-started trip, for example pickup or delivery | Foreground, with the same background modes and the background location indicator. | Foreground, with a location foreground service and its notification. |
 | Workforce tracking during a shift | Same as a trip, or background if tracking must start without the worker opening the app. | Same as iOS. |
