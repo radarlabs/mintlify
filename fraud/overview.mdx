@@ -228,7 +228,7 @@ Radar reports what it observed, and your backend decides what your product does.
 Radar has two kinds of rules, both configured in the dashboard.
 
 - **Block rules**: Match one user ID, device ID, IP address, or MAC address, and fail every check for that value (**Blocked**) or pass every check for it (**Bypassed**). A blocked user fails verified location checks with `user.fraud.blocked` set to `true` and a failure reason such as `fraud_blocked_user_id`. To manage block rules from your backend, see the [Fraud API](/api/fraud#block-users-and-devices).
-- **Fraud rules**: Match criteria on each location check, such as failure reasons, users for a device, or the check `reason`. A rule can open a case, block the associated users, block the associated devices, or a combination.
+- **Fraud rules**: Match criteria on each location check, such as failure reasons, users for a device, the device make or model, or the check `reason`. A rule can open a case, block the associated users, block the associated devices, or a combination.
 
 Bypass rules are for internal testing only. Never apply them to real users.
 

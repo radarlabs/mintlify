@@ -220,30 +220,18 @@ Encrypted responses are available for `Radar.trackVerified()` and `Radar.revealR
 
 ### Create and upload a key
 
-Create an EC P-256 key pair, and convert the public key to a JSON Web Key (JWK). The private key must never leave your backend.
+Create an EC P-256 key pair. The private key must never leave your backend.
 
 ```bash
 openssl ecparam -genkey -name prime256v1 -noout -out private-key.pem
 openssl ec -in private-key.pem -pubout -out public-key.pem
-node -e "const fs = require('fs'); const crypto = require('crypto'); const key = crypto.createPublicKey(fs.readFileSync('public-key.pem')); console.log(JSON.stringify(key.export({ format: 'jwk' }), null, 2));" > public-key.jwk
 ```
 
-The public JWK has four fields:
-
-```json
-{
-  "kty": "EC",
-  "x": "...",
-  "y": "...",
-  "crv": "P-256"
-}
-```
-
-1. Under **Response encryption keys** on the [Settings](https://dashboard.radar.com/settings#response-keys) page of the Radar dashboard, select **Add**.
-2. Choose the **Live** or **Test** environment, then upload your public JWK file or paste its contents.
+1. Under **Response encryption keys** on the [Settings](https://dashboard.radar.com/settings#response-keys) page of the Radar dashboard, click **Add**.
+2. Select the **Live** or **Test** environment. Upload `public-key.pem`, or paste its contents into **Public key**, including the `BEGIN PUBLIC KEY` and `END PUBLIC KEY` lines. Click **Add**.
 3. After your backend has the private key, open the menu on the key's row and select **Activate**. A new key is disabled until you activate it.
 
-Response encryption keys must be in JWK format, not PEM format. If you paste a PEM file, or a JWK that includes the private `d` field, the dashboard shows the error `Enter a public P-256 JWK without private key material.` Only one key is active for each environment, and Live and Test keys are separate. You need the owner role to add, activate, or delete keys.
+The dashboard also accepts the public key as a JSON Web Key (JWK) with the fields `kty`, `crv`, `x`, and `y`. It rejects private keys, certificates, keys on other curves, and a JWK that includes the private `d` field. Only one key is active for each environment, and Live and Test keys are separate. You need the owner role to add, activate, or delete keys.
 
 ### Decrypt and verify a token
 
