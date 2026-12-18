@@ -270,7 +270,8 @@
         "group": "Fraud",
         "pages": [
           "fraud/overview",
-          "fraud/assess-risk"
+          "fraud/assess-risk",
+          "fraud/investigate-and-manage"
         ]
       },
       {
