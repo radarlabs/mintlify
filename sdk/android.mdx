@@ -239,6 +239,58 @@ For when to ask, how to explain each prompt, and how to handle denial and approx
 
 If a permission prompt doesn't appear, check that the permission is in your merged manifest and that the device hasn't already recorded a choice for your app in Settings.
 
+### Precise location and Google Play policy
+
+The SDK manifest declares `ACCESS_FINE_LOCATION`, so your merged manifest requests precise location. Google Play's [location permissions policy](https://support.google.com/googleplay/android-developer/answer/17033915) requires a Play Console declaration for apps that request `ACCESS_FINE_LOCATION`. For apps that target Android 17 (API level 37) and later, the policy requires the Android [location button](https://developer.android.com/guide/topics/permissions/private-alternatives/location-button) for one-time precise location. Choose the setup that matches your use case:
+
+| Use case | App manifest | Play Console |
+| --- | --- | --- |
+| Geofencing, places, beacons, trips, or other background tracking | No change | Declare precise location. For geofencing, choose **Area specific actions (geofencing)**. |
+| Precise location only for a one-time action while the app is open, for example finding nearby stores | Add the location button permissions | No precise location declaration |
+| No precise location | Remove `ACCESS_FINE_LOCATION` | No precise location declaration |
+
+Most Radar apps keep `ACCESS_FINE_LOCATION`, because geofence entry, place detection, and beacons need precise location.
+
+To use the location button, add the `onlyForLocationButton` flag to `ACCESS_FINE_LOCATION` and declare `USE_LOCATION_BUTTON` in your app manifest. The merged manifest keeps your app's flag. The flag needs `compileSdk` 37 or later.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:usesPermissionFlags="onlyForLocationButton" />
+    <uses-permission android:name="android.permission.USE_LOCATION_BUTTON" />
+</manifest>
+```
+
+Add the button with the AndroidX [location button library](https://developer.android.com/guide/topics/permissions/private-alternatives/location-button), and call `Radar.trackOnce()` when the user grants permission. The button must have a view ID and must be in an activity that supports the Activity Result API, such as `ComponentActivity`. The grant lasts until the user closes the app, so the user taps the button again in each session.
+
+```kotlin
+import androidx.core.locationbutton.LocationButton
+
+val locationButton = LocationButton(this).apply {
+    // The button uses its view ID to deliver the permission result.
+    id = View.generateViewId()
+    setOnPermissionResultListener { granted ->
+        if (granted) {
+            Radar.trackOnce { status, location, events, user ->
+                // do something with location, events, user
+            }
+        }
+    }
+}
+```
+
+To use the SDK with approximate location only, remove `ACCESS_FINE_LOCATION` from your merged manifest. Geofence entry and place detection become unreliable, and beacons don't work.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        tools:node="remove" />
+</manifest>
+```
+
 ## Foreground tracking
 
 Once the user has granted foreground permission, you can track the user's location in the foreground.
