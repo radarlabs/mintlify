@@ -116,10 +116,15 @@ An override changes what a check returns for one user, so that you can test how 
 
 ## Automate a response with fraud rules
 
-A fraud rule watches every location check for criteria you choose and acts when a check matches. A rule can:
+A fraud rule watches location checks for criteria you choose and acts when they match. Under **Criteria**, choose what the rule evaluates:
 
-- **Create a case**: Opens a case for an analyst to review.
-- **Block the associated users, devices, or both**: Stops repeat attempts immediately.
+- **each location check**: Acts when a single check matches.
+- **every geographic area**: Acts when matching checks cluster in one area. Set the minimum number of location checks or distinct users, and the time window. For example, act on 10 checks with a spoofing failure reason in the same area within 1 hour. Area rules must be enabled for your project. Contact your Radar account team.
+
+A rule can take one or more actions:
+
+- **Open case**: Opens a case for an analyst to review.
+- **Block associated users** and **Block associated devices**: Stop repeat attempts immediately.
 
 Criteria include:
 
