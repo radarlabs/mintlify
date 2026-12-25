@@ -199,11 +199,13 @@ code, pre, kbd, samp {
 div[data-component-part="callout-content"] {
   height: fit-content;
   font-size: 1rem !important;
+  line-height: 1.75rem; /* same as body paragraphs */
 }
 
 div[data-component-part="callout-icon"] {
   height: 1rem;
   width: 1rem;
+  margin-top: .375rem; /* centers the icon on the first 1.75rem line */
 }
 
 /* custom callout icon styling, only for types we have replacement icons for */
