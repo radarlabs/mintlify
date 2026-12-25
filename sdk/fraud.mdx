@@ -31,7 +31,7 @@ What each platform supports:
 | --- | --- | --- | --- | --- |
 | Verified location checks | Yes | Yes | Yes | Yes |
 | Device risk checks with `revealRisk()` | Yes | Yes | Yes | Yes |
-| Device attestation (optional) | Yes, with App Attest | Yes, with the Play Integrity API | No | Yes, per platform |
+| Additional device and app integrity checks | Yes, with App Attest (optional) | Yes, with the Play Integrity API (optional) | No | Yes, per platform |
 | Companion app path | No | No | Yes, with Radar Verify for Mac and Windows | No |
 
 The Cordova plugin (3.9.1) and the .NET MAUI package (`RadarIO.Xamarin` 3.9.3) pair with the 3.9 native SDKs, which predate the fraud plugins on this page. They expose the `trackVerified()`, `trackVerifiedToken()`, and `startTrackingVerified()` methods of those SDKs, and they don't expose `revealRisk()`. See the verified location section of the [Cordova SDK](/sdk/cordova#verified-location) or [.NET MAUI SDK](/sdk/maui#verified-location) reference.
@@ -69,7 +69,7 @@ Starting with iOS SDK 4.1.0, `Radar.trackVerified()` always retries against a se
 
 ### Configure App Attest
 
-App Attest is optional. The SDK builds and runs verified location checks without it, and it needs no extra dependency. Set it up to get the `fraud_compromised_app_attest` [failure reason](/api/geolocation-tokens).
+App Attest is optional. It adds device and app integrity checks on iOS, reported with the `fraud_compromised_app_attest` [failure reason](/api/geolocation-tokens). Verified location checks work without it.
 
 1. Enable [App Attest](https://developer.apple.com/documentation/devicecheck/preparing-to-use-the-app-attest-service) for your app.
 2. Under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page, enter your valid App IDs as a comma-separated list, for example `A1B2C3D4E5.com.example.app1,A1B2C3D4E5.com.example.app2`.
@@ -170,7 +170,7 @@ Starting with Android SDK 5.1.0, `Radar.trackVerified()` always retries against 
 
 ### Configure the Play Integrity API
 
-The Play Integrity API is optional. The SDK builds and runs verified location checks without it. Set it up to get the `fraud_compromised_play_integrity_api` [failure reason](/api/geolocation-tokens).
+The Play Integrity API is optional. It adds device and app integrity checks on Android, reported with the `fraud_compromised_play_integrity_api` [failure reason](/api/geolocation-tokens). The SDK builds and verified location checks work without it.
 
 First, enable the [Play Integrity API](https://developer.android.com/google/play/integrity) under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page. Then add the dependency to the `dependencies` section of your app's `build.gradle` file:
 
@@ -469,7 +469,7 @@ Radar.initialize('prj_test_pk_...', true);
 
 Starting with React Native SDK 4.42.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar. The `trackVerifiedAutoFailover` option is removed. In React Native SDK 4.38.0 through 4.39.x, pass `trackVerifiedAutoFailover` in the options argument to set failover explicitly.
 
-Device attestation is optional. To set it up, see [Configure App Attest](#configure-app-attest) for iOS and [Configure the Play Integrity API](#configure-the-play-integrity-api) for Android.
+For additional device and app integrity checks, you can also [configure App Attest](#configure-app-attest) on iOS and [configure the Play Integrity API](#configure-the-play-integrity-api) on Android.
 
 ## Authenticate the SDK with auth tokens
 
