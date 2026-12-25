@@ -56,7 +56,7 @@ The dashboard shows the reasons for a score: the fraud signals seen in the lookb
 
 ### Use the score
 
-Because both approaches report low, medium, and high, a fraud rule that uses a risk level works with either. You can also have Radar block a user or device automatically at a high risk score. A check blocked this way fails with `fraud_blocked_risk_score_auto_block`.
+A fraud rule that uses a risk level works with either approach. You can also have Radar block a user or device automatically at a high risk score. A check blocked this way fails with `fraud_blocked_risk_score_auto_block`.
 
 A risk level isn't proof of fraud. To decide what each level means in your product, see [Understand risk scores and decisions](/fraud/overview#understand-risk-scores-and-decisions).
 
@@ -70,7 +70,7 @@ Three pages hold the data. Each has a **Filters** button, and the Users and Devi
 | [Users](https://dashboard.radar.com/geofencing/users) | Every user | User ID, associated device IDs, risk score, number of devices, blocked, bypassed, first and last seen |
 | [Devices](https://dashboard.radar.com/geofencing/devices) | Every device that has run a check | Device ID, associated user IDs, risk score, number of users, blocked, bypassed, device type, OS version, SDK version, location authorization |
 
-On the Locations page, you can show a map with the list, and filter to the checks inside a polygon that you draw.
+On the Locations page, you can also filter to the checks inside a polygon that you draw on a map.
 
 Open a check to see a map of the location with its accuracy radius and the jurisdiction boundaries, and whether the check passed. A failed check lists its failure reasons. The page also has these sections:
 
@@ -79,8 +79,6 @@ Open a check to see a map of the location with its accuracy radius and the juris
 - **Fraud**: The fraud checks, the risk score, and the associated users or devices.
 - **IP address**: The IP address and whether it is a known VPN or proxy.
 - **Token**: The geolocation token, the pass or fail result, and when the token expires.
-
-From the check, open the user or the device.
 
 A user page and a device page each have three tabs:
 
@@ -183,5 +181,4 @@ Two tools show activity across many users or devices.
 - [Fraud overview and quickstart](/fraud/overview)
 - [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons)
 - [Fraud API](/api/fraud) and [Labels API](/api/labels)
-- [Zones and beacons](/sdk/fraud#zones-and-beacons)
 - [Test, troubleshoot, and go live](/fundamentals/testing-and-launch)
