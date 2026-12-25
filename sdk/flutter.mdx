@@ -523,7 +523,7 @@ try {
 
 Reading `passed` or `failureReasons` in the app isn't validation. Send the token to your backend and validate it there. See [Geolocation token schema](/api/geolocation-tokens).
 
-The plugin includes the fraud plugin for both platforms. On Android, pass `RadarInitializeOptions(fraud: true)` to `Radar.initialize()`. Verified location methods and `revealRisk()` also need SSL pinning and attestation set up in your native projects. See [Fraud plugin setup](/sdk/fraud).
+The plugin includes the fraud plugin for both platforms. On Android, pass `RadarInitializeOptions(fraud: true)` to `Radar.initialize()`. Verified location methods and `revealRisk()` also need SSL pinning set up in your native projects. Device attestation is optional. See [Fraud plugin setup](/sdk/fraud).
 
 ### Beacons
 

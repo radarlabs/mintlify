@@ -3,7 +3,7 @@ title: "Fraud plugin setup"
 description: "Install and configure the Radar fraud plugin on iOS, Android, web, and React Native so that verified location checks and device risk checks can run."
 ---
 
-Verified location checks (`Radar.trackVerified()`) and device risk checks (`Radar.revealRisk()`) need a fraud plugin in addition to the core SDK. By the end of this page, the plugin will be installed for your platform, device attestation will be configured, and a verified location check will return a token instead of `ERROR_PLUGIN`.
+Verified location checks (`Radar.trackVerified()`) and device risk checks (`Radar.revealRisk()`) need a fraud plugin in addition to the core SDK. By the end of this page, the plugin will be installed for your platform and a verified location check will return a token instead of `ERROR_PLUGIN`.
 
 <Info>
   Fraud detection and verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
@@ -31,7 +31,7 @@ What each platform supports:
 | --- | --- | --- | --- | --- |
 | Verified location checks | Yes | Yes | Yes | Yes |
 | Device risk checks with `revealRisk()` | Yes | Yes | Yes | Yes |
-| Device attestation | Yes, with App Attest | Yes, with the Play Integrity API | No | Yes, per platform |
+| Device attestation (optional) | Yes, with App Attest | Yes, with the Play Integrity API | No | Yes, per platform |
 | Companion app path | No | No | Yes, with Radar Verify for Mac and Windows | No |
 
 The Cordova plugin (3.9.1) and the .NET MAUI package (`RadarIO.Xamarin` 3.9.3) pair with the 3.9 native SDKs, which predate the fraud plugins on this page. They expose the `trackVerified()`, `trackVerifiedToken()`, and `startTrackingVerified()` methods of those SDKs, and they don't expose `revealRisk()`. See the verified location section of the [Cordova SDK](/sdk/cordova#verified-location) or [.NET MAUI SDK](/sdk/maui#verified-location) reference.
@@ -69,7 +69,7 @@ Starting with iOS SDK 4.1.0, `Radar.trackVerified()` always retries against a se
 
 ### Configure App Attest
 
-App Attest supports the `compromised` flag on iOS.
+App Attest is optional. The SDK builds and runs verified location checks without it, and it needs no extra dependency. Set it up to get the `fraud_compromised_app_attest` [failure reason](/api/geolocation-tokens).
 
 1. Enable [App Attest](https://developer.apple.com/documentation/devicecheck/preparing-to-use-the-app-attest-service) for your app.
 2. Under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page, enter your valid App IDs as a comma-separated list, for example `A1B2C3D4E5.com.example.app1,A1B2C3D4E5.com.example.app2`.
@@ -469,7 +469,7 @@ Radar.initialize('prj_test_pk_...', true);
 
 Starting with React Native SDK 4.42.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar. The `trackVerifiedAutoFailover` option is removed. In React Native SDK 4.38.0 through 4.39.x, pass `trackVerifiedAutoFailover` in the options argument to set failover explicitly.
 
-Complete the [App Attest](#configure-app-attest) steps for iOS. On Android, the [Play Integrity API](#configure-the-play-integrity-api) is optional.
+Device attestation is optional. To set it up, see [Configure App Attest](#configure-app-attest) for iOS and [Configure the Play Integrity API](#configure-the-play-integrity-api) for Android.
 
 ## Authenticate the SDK with auth tokens
 

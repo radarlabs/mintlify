@@ -84,7 +84,7 @@ Radar Verify is a desktop companion app for Mac and Windows. It works with the w
 | --- | --- | --- |
 | Web SDK with `@radarlabs/plugin-fraud`, desktop browser | Yes. Radar Verify for Mac and Windows. | Default. `skipVerifyApp` is `false`. If the app isn't installed or isn't running, the call fails with `ERROR_VERIFY_APP`. |
 | Web SDK with `@radarlabs/plugin-fraud`, no download | Not used. The check runs in the browser with browser signals only. | Pass `skipVerifyApp: true`. |
-| iOS, Android, and the mobile wrappers | Not applicable. Device attestation uses App Attest on iOS and, optionally, the Play Integrity API on Android. | Not applicable |
+| iOS, Android, and the mobile wrappers | Not applicable. Optional device attestation uses App Attest on iOS and the Play Integrity API on Android. | Not applicable |
 | Native desktop apps | Not applicable. A Mac SDK (macOS 12.4 or later), a Windows SDK (Windows 10 or later with .NET 8 or later), and an Electron plugin are available on request. | Contact your Radar account team for access. |
 
 To compare the two web paths and their signals, see [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path).
