@@ -3,7 +3,7 @@ title: "Fraud plugin setup"
 description: "Install and configure the Radar fraud plugin on iOS, Android, web, and React Native so that verified location checks and device risk checks can run."
 ---
 
-Verified location checks (`Radar.trackVerified()`) and device risk checks (`Radar.revealRisk()`) need a fraud plugin in addition to the core SDK. By the end of this page, the plugin will be installed for your platform, device attestation will be configured, and a verified location check will return a token instead of `ERROR_PLUGIN`.
+Verified location checks (`Radar.trackVerified()`) and device risk checks (`Radar.revealRisk()`) need a fraud plugin in addition to the core SDK. By the end of this page, the plugin will be installed for your platform and a verified location check will return a token instead of `ERROR_PLUGIN`.
 
 <Info>
   Fraud detection and verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
@@ -31,7 +31,7 @@ What each platform supports:
 | --- | --- | --- | --- | --- |
 | Verified location checks | Yes | Yes | Yes | Yes |
 | Device risk checks with `revealRisk()` | Yes | Yes | Yes | Yes |
-| Device attestation | Yes, with App Attest | Yes, with the Play Integrity API | No | Yes, per platform |
+| Additional device and app integrity checks | Yes, with App Attest (optional) | Yes, with the Play Integrity API (optional) | No | Yes, per platform |
 | Companion app path | No | No | Yes, with Radar Verify for Mac and Windows | No |
 
 The Cordova plugin (3.9.1) and the .NET MAUI package (`RadarIO.Xamarin` 3.9.3) pair with the 3.9 native SDKs, which predate the fraud plugins on this page. They expose the `trackVerified()`, `trackVerifiedToken()`, and `startTrackingVerified()` methods of those SDKs, and they don't expose `revealRisk()`. See the verified location section of the [Cordova SDK](/sdk/cordova#verified-location) or [.NET MAUI SDK](/sdk/maui#verified-location) reference.
@@ -69,7 +69,7 @@ Starting with iOS SDK 4.1.0, `Radar.trackVerified()` always retries against a se
 
 ### Configure App Attest
 
-App Attest supports the `compromised` flag on iOS.
+App Attest is optional. It adds device and app integrity checks on iOS, reported with the `fraud_compromised_app_attest` [failure reason](/api/geolocation-tokens). Verified location checks work without it.
 
 1. Enable [App Attest](https://developer.apple.com/documentation/devicecheck/preparing-to-use-the-app-attest-service) for your app.
 2. Under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page, enter your valid App IDs as a comma-separated list, for example `A1B2C3D4E5.com.example.app1,A1B2C3D4E5.com.example.app2`.
@@ -141,17 +141,14 @@ See [identity pinning on iOS](https://developer.apple.com/news/?id=g9ejcf8y).
 
 ### Install the Android plugin
 
-Add the core SDK, the plugin, and the Play Integrity API to the `dependencies` section of your app's `build.gradle` file:
+Add the core SDK and the plugin to the `dependencies` section of your app's `build.gradle` file:
 
 ```gradle build.gradle
 dependencies {
   implementation 'io.radar:sdk:5.1.+'
   implementation 'io.radar:sdk-fraud:1.3.1'
-  implementation 'com.google.android.play:integrity:1.6.0'
 }
 ```
-
-The plugin compiles against the Play Integrity API and doesn't bundle it, so add that dependency before you call `Radar.trackVerified()`.
 
 ### Initialize the SDK on Android
 
@@ -173,7 +170,15 @@ Starting with Android SDK 5.1.0, `Radar.trackVerified()` always retries against 
 
 ### Configure the Play Integrity API
 
-The Play Integrity API supports the `compromised` flag on Android. Enable the [Play Integrity API](https://developer.android.com/google/play/integrity) under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page.
+The Play Integrity API is optional. It adds device and app integrity checks on Android, reported with the `fraud_compromised_play_integrity_api` [failure reason](/api/geolocation-tokens). The SDK builds and verified location checks work without it.
+
+First, enable the [Play Integrity API](https://developer.android.com/google/play/integrity) under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page. Then add the dependency to the `dependencies` section of your app's `build.gradle` file:
+
+```gradle build.gradle
+dependencies {
+  implementation 'com.google.android.play:integrity:1.6.0'
+}
+```
 
 If the device or app doesn't meet [basic integrity checks](https://developer.android.com/google/play/integrity/verdict#device-integrity-field), `user.fraud.compromised` is `true`. If `Radar.trackVerified()` returns `ERROR_FORBIDDEN`, check the SDK logs. The Google Play services version on the device may be out of date.
 
@@ -440,12 +445,11 @@ For native desktop apps, a Mac SDK (macOS 12.4 or later), a Windows SDK (Windows
     pod 'RadarSDKFraud', :path => '../node_modules/react-native-radar'
     ```
 
-    Add the Android plugin and the Play Integrity API to the `dependencies` section of `android/app/build.gradle`:
+    Add the Android plugin to the `dependencies` section of `android/app/build.gradle`:
 
     ```gradle build.gradle
     dependencies {
       implementation 'io.radar:sdk-fraud:1.3.1'
-      implementation 'com.google.android.play:integrity:1.6.0'
     }
     ```
 
@@ -465,7 +469,7 @@ Radar.initialize('prj_test_pk_...', true);
 
 Starting with React Native SDK 4.42.0, `Radar.trackVerified()` always retries against a secondary host when the primary host doesn't return a response from Radar. The `trackVerifiedAutoFailover` option is removed. In React Native SDK 4.38.0 through 4.39.x, pass `trackVerifiedAutoFailover` in the options argument to set failover explicitly.
 
-Complete the [App Attest](#configure-app-attest) and [Play Integrity API](#configure-the-play-integrity-api) steps for the native platforms.
+For additional device and app integrity checks, you can also [configure App Attest](#configure-app-attest) on iOS and [configure the Play Integrity API](#configure-the-play-integrity-api) on Android.
 
 ## Authenticate the SDK with auth tokens
 

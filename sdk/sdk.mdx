@@ -64,7 +64,7 @@ Verified location checks (`Radar.trackVerified()`) and device and network risk a
 | SDK | Verified location checks | Risk assessments with `revealRisk()` | Plugin and pairing |
 | --- | --- | --- | --- |
 | iOS | Yes | Yes | `RadarSDKFraud` 1.6.x with `RadarSDK` 3.44.0 to 3.46.x or 4.0.x to 4.2.x. The plugin requires iOS 15 or later. |
-| Android | Yes | Yes | `io.radar:sdk-fraud` 1.3.x with `io.radar:sdk` 3.39.0 to 4.3.x or 5.0.x to 5.1.x, plus the Play Integrity API dependency. |
+| Android | Yes | Yes | `io.radar:sdk-fraud` 1.3.x with `io.radar:sdk` 3.39.0 to 4.3.x or 5.0.x to 5.1.x. The Play Integrity API dependency is optional. |
 | Web | Yes | Yes | `@radarlabs/plugin-fraud` 1.6.x with `radar-sdk-js` 5.1.0 or later, or plugin 2.1.x with core 5.4.0 or later. Methods are on `Radar.fraud`. |
 | React Native | Yes | Yes | `react-native-radar` 4.x ships the iOS plugin (1.6.0 in 4.43.0), linked only when you opt in. You add the Android plugin, or the Expo config plugin adds it. |
 | Capacitor | Yes | Yes | `capacitor-radar` 6.0.0 includes `RadarSDKFraud` 1.6.0 and `io.radar:sdk-fraud` 1.3.1 with iOS SDK 4.0.0 and Android SDK 5.0.0. On Android, pass `fraud: true` in the initialize options. See the [Capacitor reference](/sdk/capacitor#verified-location). |
@@ -84,7 +84,7 @@ Radar Verify is a desktop companion app for Mac and Windows. It works with the w
 | --- | --- | --- |
 | Web SDK with `@radarlabs/plugin-fraud`, desktop browser | Yes. Radar Verify for Mac and Windows. | Default. `skipVerifyApp` is `false`. If the app isn't installed or isn't running, the call fails with `ERROR_VERIFY_APP`. |
 | Web SDK with `@radarlabs/plugin-fraud`, no download | Not used. The check runs in the browser with browser signals only. | Pass `skipVerifyApp: true`. |
-| iOS, Android, and the mobile wrappers | Not applicable. Device attestation uses App Attest on iOS and the Play Integrity API on Android. | Not applicable |
+| iOS, Android, and the mobile wrappers | Not applicable. App Attest on iOS and the Play Integrity API on Android are optional, for additional device and app integrity checks. | Not applicable |
 | Native desktop apps | Not applicable. A Mac SDK (macOS 12.4 or later), a Windows SDK (Windows 10 or later with .NET 8 or later), and an Electron plugin are available on request. | Contact your Radar account team for access. |
 
 To compare the two web paths and their signals, see [Choose the companion app or the no-download path](/geo-compliance/verify-location#choose-the-companion-app-or-the-no-download-path).
@@ -113,7 +113,7 @@ Keep these pairs on compatible versions and update them together.
 | If you use | Pair it with | Where the versions are listed |
 | --- | --- | --- |
 | iOS SDK and verified location or risk assessments | `RadarSDKFraud` | [Fraud plugin setup](/sdk/fraud#compatibility) |
-| Android SDK and verified location or risk assessments | `io.radar:sdk-fraud` and the Play Integrity API | [Fraud plugin setup](/sdk/fraud#compatibility) |
+| Android SDK and verified location or risk assessments | `io.radar:sdk-fraud` | [Fraud plugin setup](/sdk/fraud#compatibility) |
 | Web SDK and verified location or risk assessments | `@radarlabs/plugin-fraud` | [Fraud plugin setup](/sdk/fraud#web) |
 | Web SDK and maps | `@radarlabs/plugin-maps` and `maplibre-gl` | [Web SDK](/sdk/web#install) |
 | Web SDK and address autocomplete UI | `@radarlabs/plugin-autocomplete` | [Web SDK](/sdk/web#install) |
