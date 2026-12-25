@@ -262,7 +262,8 @@
         "group": "Geo-compliance",
         "pages": [
           "geo-compliance/overview",
-          "geo-compliance/verify-location"
+          "geo-compliance/verify-location",
+          "geo-compliance/ip-only-checks"
         ]
       },
       {
@@ -349,13 +350,16 @@
           "integrations/mixpanel",
           "integrations/segment",
           "integrations/mparticle",
+          "integrations/yext",
           "integrations/airship",
+          "integrations/attentive",
           "integrations/braze",
           "integrations/cordial",
           "integrations/iterable",
           "integrations/moengage",
           "integrations/salesforce",
           "integrations/olo",
+          "integrations/socure",
           "integrations/mcp"
         ]
       }
