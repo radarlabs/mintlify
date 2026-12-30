@@ -1,0 +1,3 @@
+# Request a review from the docs owner on every pull request.
+# Code owner review is not required to merge: see the org rulesets.
+* @nickpatrick
