@@ -1,0 +1,303 @@
+---
+title: "Detect account takeover on a new device"
+sidebarTitle: "Detect account takeover"
+description: "Run a verified location check at login, and step up when a device you have never seen reports a location inconsistent with the account's other devices."
+---
+
+By the end of this recipe, your login will run a verified location check, and your backend will step up authentication when the check comes from a device you have never seen for that account and Radar reports `fraud_jumped_multiple_devices`, which means another device signed in with the same account is somewhere the user couldn't have travelled from. Either signal alone is weak. Together they describe a session that someone else is holding.
+
+<Info>
+  Verified location checks are available on the [Enterprise plan](https://radar.com/pricing).
+</Info>
+
+## Complete example
+
+Your app runs the check after credentials are accepted and before the session is usable, then sends the token to your backend.
+
+<CodeGroup>
+
+```swift Swift
+import CoreLocation
+import RadarSDK
+
+final class LoginFlow: NSObject, CLLocationManagerDelegate {
+  private let locationManager = CLLocationManager()
+
+  // Called after your backend accepts the password, with the session still pending.
+  func afterCredentials(userId: String) {
+    Radar.initialize(publishableKey: "prj_test_pk_...")
+    Radar.setUserId(userId)
+
+    locationManager.delegate = self
+    locationManager.requestWhenInUseAuthorization()
+  }
+
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    let status = manager.authorizationStatus
+    guard status == .authorizedWhenInUse || status == .authorizedAlways else {
+      // Permission is a signal too. Your backend decides what an absent check means.
+      api.completeLogin(geolocationToken: nil) { outcome in handle(outcome) }
+      return
+    }
+
+    Radar.trackVerified(
+      beacons: false,
+      desiredAccuracy: .medium,
+      reason: "login",
+      transactionId: nil
+    ) { (status, token) in
+      api.completeLogin(geolocationToken: token?.token) { outcome in handle(outcome) }
+    }
+  }
+
+  private func handle(_ outcome: LoginOutcome) {
+    switch outcome {
+    case .signedIn: showHome()
+    case .stepUp: showSecondFactor()
+    case .rejected(let reasons): showFailure(reasons)
+    }
+  }
+}
+```
+
+```kotlin Kotlin
+import android.Manifest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import io.radar.sdk.Radar
+import io.radar.sdk.RadarInitializeOptions
+
+class LoginActivity : AppCompatActivity() {
+  private val requestLocation =
+    registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+      if (grants.values.any { it }) {
+        Radar.trackVerified(reason = "login") { _, token ->
+          api.completeLogin(token?.token) { outcome -> handle(outcome) }
+        }
+      } else {
+        // Permission is a signal too. Your backend decides what an absent check means.
+        api.completeLogin(null) { outcome -> handle(outcome) }
+      }
+    }
+
+  // Called after your backend accepts the password, with the session still pending.
+  fun afterCredentials(userId: String) {
+    Radar.initialize(
+      context = this,
+      publishableKey = "prj_test_pk_...",
+      options = RadarInitializeOptions(fraud = true)
+    )
+    Radar.setUserId(userId)
+
+    requestLocation.launch(
+      arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+      )
+    )
+  }
+
+  private fun handle(outcome: LoginOutcome) {
+    when (outcome) {
+      is LoginOutcome.SignedIn -> showHome()
+      is LoginOutcome.StepUp -> showSecondFactor()
+      is LoginOutcome.Rejected -> showFailure(outcome.reasons)
+    }
+  }
+}
+```
+
+```javascript React Native
+import Radar from 'react-native-radar';
+
+// Called after your backend accepts the password, with the session still pending.
+async function afterCredentials(userId) {
+  Radar.initialize('prj_test_pk_...', true);
+  Radar.setUserId(userId);
+
+  let geolocationToken = null;
+
+  const permission = await Radar.requestPermissions(false);
+  if (permission === 'GRANTED_FOREGROUND' || permission === 'GRANTED_BACKGROUND') {
+    try {
+      const { token } = await Radar.trackVerified({ reason: 'login' });
+      geolocationToken = token.token;
+    } catch (err) {
+      // No token. Your backend decides what an absent check means.
+    }
+  }
+
+  const outcome = await api.completeLogin({ geolocationToken });
+
+  if (outcome.status === 'signed_in') showHome();
+  else if (outcome.status === 'step_up') showSecondFactor();
+  else showFailure(outcome.failureReasons);
+}
+```
+
+</CodeGroup>
+
+Your backend verifies the token, then compares the device and the reasons against what it has stored for the account.
+
+```javascript Node.js
+import { jwtVerify } from 'jose';
+import { devices, labels } from './store.js';
+
+const secret = new TextEncoder().encode(process.env.RADAR_JWT_SECRET_KEY);
+const requireLive = process.env.NODE_ENV === 'production';
+
+app.post('/api/login/complete', requirePendingLogin, async (req, res) => {
+  const userId = req.pendingLogin.userId;
+
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(req.body.geolocationToken ?? '', secret, {
+      algorithms: ['HS256'],
+    }));
+  } catch (err) {
+    // No check, or one you can't trust. Unknown isn't safe.
+    return res.json({ status: 'step_up' });
+  }
+
+  if (payload.user?.userId !== userId || (requireLive && payload.user?.live !== true)) {
+    return res.json({ status: 'step_up' });
+  }
+
+  if (payload.passed !== true) {
+    return res.status(403).json({ status: 'rejected', failureReasons: payload.failureReasons });
+  }
+
+  // A downgraded signal arrives as a warning, so read both lists.
+  const reasons = [...(payload.failureReasons ?? []), ...(payload.warningReasons ?? [])];
+  const jumped = reasons.includes('fraud_jumped_multiple_devices');
+  const knownDevice = await devices.has(userId, payload.user.deviceId);
+
+  if (jumped && !knownDevice) {
+    await labels.recordSuspectedTakeover(userId, payload._id);
+    return res.json({ status: 'step_up', reason: 'new_device_location_conflict' });
+  }
+
+  // Register the device once the login is complete, so the next login compares against it.
+  if (!knownDevice) {
+    return res.json({ status: 'step_up', reason: 'new_device' });
+  }
+
+  await startSession(req, userId);
+  res.json({ status: 'signed_in' });
+});
+```
+
+## Prerequisites
+
+- Fraud is enabled for your project under **Fraud** on the [Settings](https://dashboard.radar.com/settings#fraud-settings) page of the Radar dashboard.
+- The Radar SDK and fraud plugin in your app. See [Fraud plugin setup](/sdk/fraud).
+- A Test publishable key in your app, and the project's JWT secret key on your backend only. See [Choose the right API key](/fundamentals/authentication-and-access#choose-the-right-api-key).
+- A store of the `user.deviceId` values you have seen for each account, and a second authentication factor to step up to.
+
+## Run the check at login
+
+Call `Radar.setUserId()` with your account ID after the password is accepted, and run the check before the session is usable. Pass `reason` as `login`, so these checks are easy to filter in the dashboard.
+
+`fraud_jumped_multiple_devices` compares one device's location with another device's location for the same user ID, so it needs both the location and the user ID. A device and network risk assessment, `Radar.revealRisk()`, doesn't carry either, and never reports this signal. To assess risk at login without asking for location permission, see [Assess risk and verify location](/fraud/assess-risk).
+
+Ask for foreground location permission here, and say why. See [Understand foreground and background location permissions](/fundamentals/location-permissions). A user who declines produces no token, which your backend treats as unknown, not as safe.
+
+## Compare the device to the ones you have seen
+
+`user.deviceId` is in every verified token. Store the value after a completed login, and compare the new token's value to that set. Compare device IDs from verified tokens only with other device IDs from verified tokens.
+
+`user.fraud.devicesForThisUser` is Radar's own count of devices for this user ID, and `user.fraud.usersForThisDevice` is the count of users on this device. They are useful context in an investigation, and they aren't a substitute for your record of which devices completed a login.
+
+A new device on its own is ordinary. People buy phones and reinstall apps, which is why the example steps up a new device rather than rejecting it.
+
+## Read the location jumping signal
+
+Radar reports location jumping two ways:
+
+| Field | Meaning |
+| --- | --- |
+| `fraud_jumped_multiple_devices` | This device's location is inconsistent with another device's location for the same user ID. |
+| `fraud_jumped_single_device` | This device's own location moved too far too fast, which points at spoofing rather than at a second person. |
+| `user.fraud.jumped` | Either jumping check failed. |
+| `user.fraud.lastJumpedAt` | When the user last failed a jumping check. |
+
+Depending on your project's configuration, a reason can fail the check or be downgraded to a warning that leaves `passed` as `true`. Read `failureReasons` and `warningReasons` together, as the example does, so a downgraded signal isn't missed.
+
+The innocent case is a real one: a user travelling with a phone and a tablet, or stale coordinates from location services. See [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons).
+
+## Decide what the combination means
+
+| Device | `fraud_jumped_multiple_devices` | What it suggests | Example response |
+| --- | --- | --- | --- |
+| Known | Absent | The usual login. | Sign in. |
+| Known | Present | The account's own devices disagree. One session may not be the user's. | Step up, and show the user their active sessions. |
+| New | Absent | A new phone, a reinstall, or a second device. | Step up with your ordinary new-device flow, then store the device. |
+| New | Present | A device you have never seen is active while another device is somewhere it couldn't have travelled from. | Step up, hold sensitive actions, and notify the account owner. |
+
+Stepping up is a decision about this login. Blocking the user because of one check isn't, because a legitimate traveller produces the same row. Confirm the outcome before you act on the account.
+
+## Record the outcome and automate the response
+
+When you confirm a takeover, or confirm that nothing was wrong, record it with the [Labels API](/api/labels), so the label counts toward Radar's risk scores for that user and device.
+
+To act without a login in progress, create a fraud rule that matches `fraud_jumped_multiple_devices` and opens a case with the associated users, devices, and checks. A rule can also block the associated users or devices. See [Configure rules and actions](/fraud/overview#configure-rules-and-actions).
+
+To investigate one account, open the user on the [Users](https://dashboard.radar.com/geofencing/users) page and compare the location history of its devices. See [Inspect a check](/fraud/overview#inspect-a-check).
+
+## Handle results and errors
+
+| Result or error | What it means | What to do |
+| --- | --- | --- |
+| `passed` is `true`, no jumping reason, known device | Nothing was flagged. | Sign the user in. |
+| `fraud_jumped_multiple_devices` with a new device | The pattern this recipe looks for. | Step up, hold sensitive actions, and notify the account owner. |
+| `fraud_jumped_single_device` | One device's own location moved too far too fast. | Treat it as possible spoofing. See [Fraud overview and quickstart](/fraud/overview). |
+| `passed` is `false` | A jurisdiction or fraud check failed. | Reject the login and return `failureReasons`. |
+| No token, or a token you can't verify | The user declined permission, the check errored, or the token is invalid or expired. | Step up. Unknown isn't safe. |
+| A reason you don't recognize | Some reasons aren't published. | Record it without failing. |
+
+## Test the integration
+
+Use the Test environment and a named test user.
+
+- **Passing case**: Sign in twice from the same device. Confirm that the first login steps up as a new device and that the second signs in directly.
+- **Failing case**: Open the test user in the dashboard, open its menu, and select **Set override** to override the failure reasons with `fraud_jumped_multiple_devices`. Sign in from a device you haven't registered for that user, and confirm that your backend responds with `step_up`. Remove the override when you finish.
+
+See [Force a pass or a fail](/fundamentals/testing-and-launch#force-a-pass-or-a-fail).
+
+## Production checklist
+
+- [ ] The login check runs before the session is usable, with `reason` set to `login`.
+- [ ] The token is verified on your backend with an explicit `HS256` allowlist, and its expiry, `user.userId`, and `user.live` are checked.
+- [ ] `failureReasons` and `warningReasons` are both read, so a downgraded signal isn't missed.
+- [ ] A device is stored only after a completed login, and device IDs are compared only with other verified-token device IDs.
+- [ ] A missing, invalid, or expired token steps up instead of signing in.
+- [ ] Confirmed outcomes are recorded as labels.
+
+## Build with an agent
+
+Copy this prompt into a coding agent that has access to your repository.
+
+```text
+Add a Radar verified location check to the login flow in this repository.
+Read https://docs.radar.com/recipes/detect-account-takeover.md, then
+https://docs.radar.com/api/geolocation-tokens.md and
+https://docs.radar.com/sdk/fraud.md.
+Client: after credentials are accepted, set the user ID, request foreground
+location permission, call Radar.trackVerified() with reason "login", and send the
+token to the backend. Send no token when permission is declined or the check errors.
+Backend: verify the token (HS256 only, project JWT secret key from an environment
+variable, expiry, user.userId, user.live), reject when passed is false, then read
+failureReasons and warningReasons together. Step up when
+fraud_jumped_multiple_devices is present and user.deviceId isn't a device stored
+for the account. Store the device only after a completed login.
+Add backend tests: known device signs in, new device steps up, new device plus
+fraud_jumped_multiple_devices steps up, and a missing or invalid token steps up.
+```
+
+## See also
+
+- [Assess risk and verify location](/fraud/assess-risk)
+- [Failure and warning reasons](/api/geolocation-tokens#failure-and-warning-reasons)
+- [Fraud overview and quickstart](/fraud/overview)
+- [Labels API](/api/labels)
+- [Detect promotion abuse across users and devices](/recipes/detect-promo-abuse)
