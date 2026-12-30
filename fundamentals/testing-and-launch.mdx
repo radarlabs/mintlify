@@ -137,6 +137,10 @@ Before you enforce a new check, run it alongside the one it replaces: your curre
 - **Switch**: Enforce in stages, behind a server-side flag that your backend reads on each restricted request.
 - **Roll back**: Rollback is the same flag turned off. Keep the previous integration deployable until the final stage is complete.
 
+## Confirm regulatory approval
+
+Before you enforce verified location checks in a state-regulated jurisdiction, confirm that you have every independent test lab certification and state approval that your vertical needs.
+
 ## Go-live checklist
 
 - [ ] Production builds use the Live publishable key, and production backends use the Live secret key from a secret store.
@@ -147,3 +151,4 @@ Before you enforce a new check, run it alongside the one it replaces: your curre
 - [ ] You reproduced one successful and one failed workflow on a physical iPhone and a physical Android device, and tested every row in [Test the failure paths](#test-the-failure-paths).
 - [ ] The permission flow passes the checks in [Verify your permission flow](/fundamentals/location-permissions#verify-your-permission-flow).
 - [ ] Your backend, not the client, makes the final decision for protected actions.
+- [ ] Required regulator approvals and test lab certifications are on file for each launch jurisdiction and platform.
