@@ -965,6 +965,14 @@ Add the Bluetooth permissions to your manifest:
 </manifest>
 ```
 
+On Android 12 and later, treat the user's choice as **Unknown** if you can't tell whether they saw the Bluetooth prompt. Android can return `PERMISSION_DENIED` for `BLUETOOTH_SCAN` in all three cases:
+
+- Your app doesn't declare the permission in its manifest.
+- Your app declares the permission but hasn't requested it.
+- The user denied the request repeatedly, so [Android stopped showing the prompt](https://developer.android.com/training/permissions/requesting#handle-denial).
+
+Before the first request and after repeated denials, `shouldShowRequestPermissionRationale()` can return `false`. Without a record of a previous grant or denial, you can't tell these two cases apart. Bluetooth scan permission doesn't tell you whether Bluetooth is on.
+
 To range beacons in the foreground, call:
 
 ```kotlin
